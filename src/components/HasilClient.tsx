@@ -1,0 +1,685 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ClientUser } from "./AppShell";
+import {
+  ClipboardList,
+  Lock,
+  Plus,
+  AlertTriangle,
+  ArrowRight,
+} from "lucide-react";
+
+const DIMENSIONS = [
+  "Organisasi",
+  "Pekerjaan",
+  "Pengembangan Diri & Karir",
+  "Lingkungan Kerja",
+  "Benefit & Kompensasi",
+  "Komitmen & Nilai Perusahaan",
+];
+
+interface AggregateRow {
+  id: number;
+  round: string;
+  unit_name: string | null;
+  job_level: string | null;
+  dimension: string;
+  respondent_count: number;
+  avg_csi: number | null;
+  satisfied_pct: number | null;
+  suppressed: boolean;
+  suppression_label: string | null;
+}
+
+interface IssueRow {
+  id: number;
+  problem_statement: string;
+  evidence: string | null;
+  root_cause: string | null;
+  is_hypothesis: number;
+  impact_score: number;
+  urgency_score: number;
+  cost_score: number;
+  risk_score: number;
+  feasibility_score: number;
+  priority_level: string;
+  intervention_plan: string | null;
+  pic: string | null;
+  schedule: string | null;
+  estimated_cost: number | null;
+  output_target: string | null;
+  outcome_indicator: string | null;
+  eval_method: string | null;
+  status: string;
+  fgd_session_ids: number[];
+}
+
+export default function HasilClient({ user }: { user: ClientUser }) {
+  const [locked, setLocked] = useState(true);
+  const [lockMessage, setLockMessage] = useState("");
+  const [threshold, setThreshold] = useState(5);
+  const [results, setResults] = useState<AggregateRow[]>([]);
+  const [issues, setIssues] = useState<IssueRow[]>([]);
+  const [units, setUnits] = useState<Array<{ id: number; name: string }>>([]);
+  const [fgdSessions, setFgdSessions] = useState<
+    Array<{ id: number; session_date: string; group_name: string }>
+  >([]);
+  const [loading, setLoading] = useState(true);
+  const [msg, setMsg] = useState("");
+
+  // Form tambah hasil agregat
+  const [showImport, setShowImport] = useState(false);
+  const [impRound, setImpRound] = useState("P1");
+  const [impDim, setImpDim] = useState(DIMENSIONS[0]);
+  const [impUnitId, setImpUnitId] = useState("");
+  const [impLevel, setImpLevel] = useState("");
+  const [impCount, setImpCount] = useState("10");
+  const [impCsi, setImpCsi] = useState("79.0");
+  const [impSat, setImpSat] = useState("66.4");
+
+  // Form tambah masalah prioritas
+  const [showAddIssue, setShowAddIssue] = useState(false);
+  const [prob, setProb] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const [rootCause, setRootCause] = useState("");
+  const [isHypothesis, setIsHypothesis] = useState(true);
+  const [priorityLevel, setPriorityLevel] = useState("TINGGI");
+  const [impact, setImpact] = useState(4);
+  const [urgency, setUrgency] = useState(4);
+  const [costScore, setCostScore] = useState(3);
+  const [riskScore, setRiskScore] = useState(3);
+  const [feasibility, setFeasibility] = useState(4);
+  const [intervention, setIntervention] = useState("");
+  const [pic, setPic] = useState("Kabag Legal & Personalia");
+  const [schedule, setSchedule] = useState("Des 2026 – Feb 2027");
+  const [estCost, setEstCost] = useState("");
+  const [outputTarget, setOutputTarget] = useState("");
+  const [outcomeInd, setOutcomeInd] = useState("");
+  const [evalMethod, setEvalMethod] = useState("");
+
+  const canEdit = user.role !== "PIMPINAN";
+
+  async function loadData() {
+    setLoading(true);
+    const res = await fetch("/api/results");
+    if (res.ok) {
+      const data = await res.json();
+      setLocked(Boolean(data.locked));
+      setLockMessage(data.lockMessage || "");
+      setThreshold(data.threshold || 5);
+      setResults(data.results || []);
+      setIssues(data.issues || []);
+      setUnits(data.units || []);
+      setFgdSessions(data.fgdSessions || []);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function handleAddResult(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    const res = await fetch("/api/results", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "import_results",
+        rows: [
+          {
+            round: impRound,
+            dimension: impDim,
+            unit_id: impUnitId ? Number(impUnitId) : null,
+            job_level: impLevel || null,
+            respondent_count: Number(impCount),
+            avg_csi: impCsi,
+            satisfied_pct: impSat,
+          },
+        ],
+      }),
+    });
+    if (res.ok) {
+      setMsg("Hasil agregat berhasil ditambahkan.");
+      setShowImport(false);
+      loadData();
+    }
+  }
+
+  async function handleAddIssue(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    const res = await fetch("/api/results", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        problem_statement: prob,
+        evidence,
+        root_cause: rootCause,
+        is_hypothesis: isHypothesis,
+        priority_level: priorityLevel,
+        impact_score: impact,
+        urgency_score: urgency,
+        cost_score: costScore,
+        risk_score: riskScore,
+        feasibility_score: feasibility,
+        intervention_plan: intervention,
+        pic,
+        schedule,
+        estimated_cost: estCost ? Number(estCost) : null,
+        output_target: outputTarget,
+        outcome_indicator: outcomeInd,
+        eval_method: evalMethod,
+      }),
+    });
+    if (res.ok) {
+      setShowAddIssue(false);
+      setProb("");
+      setEvidence("");
+      setRootCause("");
+      setIntervention("");
+      setMsg("Masalah Prioritas berhasil ditambahkan.");
+      loadData();
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="p-6 bg-white rounded-xl border border-slate-200 text-sm text-slate-500">
+        Memeriksa status gerbang dan hasil evaluasi...
+      </div>
+    );
+  }
+
+  if (locked) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+          <ClipboardList className="w-5 h-5 text-emerald-700" />
+          Hasil & Tindak Lanjut Evaluasi
+        </h1>
+        <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-6 text-center space-y-3">
+          <Lock className="w-10 h-10 text-amber-700 mx-auto" />
+          <h2 className="text-lg font-bold text-slate-900">{lockMessage}</h2>
+          <p className="text-sm text-slate-600 max-w-lg mx-auto">
+            Sesuai aturan tata kelola KPI SDM-CUS-002, halaman hasil dan tindak
+            lanjut evaluasi hanya dapat dibuka setelah Gerbang A (Definisi KPI),
+            Gerbang B (Instrumen Terverifikasi), dan Gerbang D (Survei Putaran 1
+            Ditutup) terpenuhi.
+          </p>
+          <Link
+            href="/gerbang"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg"
+          >
+            Buka Gerbang Keputusan <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <ClipboardList className="w-5 h-5 text-emerald-700" />
+            Hasil & Tindak Lanjut Evaluasi
+          </h1>
+          <p className="text-sm text-slate-600 mt-0.5">
+            Skor agregat 6 dimensi (ambang minimum n ≥ {threshold}) dan daftar
+            Masalah Prioritas beserta intervensi.
+          </p>
+        </div>
+
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setShowImport(!showImport)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Input Hasil Agregat
+            </button>
+            <button
+              onClick={() => setShowAddIssue(!showAddIssue)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Tambah Masalah Prioritas
+            </button>
+          </div>
+        )}
+      </div>
+
+      {msg && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+          {msg}
+        </div>
+      )}
+
+      <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+        <AlertTriangle className="w-4 h-4 shrink-0" />
+        <span>
+          Perhatian Metodologis: Apabila <em>response rate</em> masih rendah,
+          hasil harus diberi label{" "}
+          <strong>&quot;swapilih/tidak mewakili seluruh pegawai&quot;</strong>.
+          Data per unit/level dengan n &lt; {threshold} disembunyikan otomatis.
+        </span>
+      </div>
+
+      {showImport && canEdit && (
+        <form
+          onSubmit={handleAddResult}
+          className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
+        >
+          <select
+            value={impRound}
+            onChange={(e) => setImpRound(e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+          >
+            <option value="P1">Putaran 1 (P1)</option>
+            <option value="P2">Putaran 2 (P2)</option>
+          </select>
+          <select
+            value={impDim}
+            onChange={(e) => setImpDim(e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+          >
+            {DIMENSIONS.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+          <select
+            value={impUnitId}
+            onChange={(e) => setImpUnitId(e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+          >
+            <option value="">Agregat Seluruh Yayasan</option>
+            {units.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            placeholder="Level Jabatan (opsional)"
+            value={impLevel}
+            onChange={(e) => setImpLevel(e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+          />
+          <input
+            type="number"
+            required
+            placeholder="Jumlah Responden (n)"
+            value={impCount}
+            onChange={(e) => setImpCount(e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+          />
+          <input
+            type="number"
+            step="0.1"
+            placeholder="Rata-rata CSI (%)"
+            value={impCsi}
+            onChange={(e) => setImpCsi(e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+          />
+          <input
+            type="number"
+            step="0.1"
+            placeholder="% Pegawai Puas"
+            value={impSat}
+            onChange={(e) => setImpSat(e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+          />
+          <div className="sm:col-span-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowImport(false)}
+              className="px-3 py-2 text-xs border border-slate-300 rounded-lg cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+            >
+              Simpan Hasil
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Tabel Hasil Agregat */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200">
+          <h2 className="text-base font-semibold text-slate-900">
+            Skor Agregat per Dimensi & Unit/Level
+          </h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th className="py-2.5 px-3">Putaran</th>
+                <th className="py-2.5 px-3">Dimensi</th>
+                <th className="py-2.5 px-3">Unit / Level</th>
+                <th className="py-2.5 px-3">n</th>
+                <th className="py-2.5 px-3">Rata-rata CSI</th>
+                <th className="py-2.5 px-3">% Puas</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {results.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-4 px-3 text-center text-xs text-slate-500"
+                  >
+                    Belum ada data hasil agregat yang diimpor.
+                  </td>
+                </tr>
+              ) : (
+                results.map((r) => (
+                  <tr key={r.id}>
+                    <td className="py-2.5 px-3 font-semibold text-xs">
+                      {r.round}
+                    </td>
+                    <td className="py-2.5 px-3 font-medium">{r.dimension}</td>
+                    <td className="py-2.5 px-3 text-xs text-slate-600">
+                      {r.unit_name || "Seluruh Yayasan"}
+                      {r.job_level ? ` • ${r.job_level}` : ""}
+                    </td>
+                    <td className="py-2.5 px-3 text-xs">{r.respondent_count}</td>
+                    {r.suppressed ? (
+                      <td
+                        colSpan={2}
+                        className="py-2.5 px-3 text-xs font-semibold text-amber-800 bg-amber-50"
+                      >
+                        {r.suppression_label}
+                      </td>
+                    ) : (
+                      <>
+                        <td className="py-2.5 px-3 font-semibold">
+                          {r.avg_csi !== null ? `${r.avg_csi}%` : "-"}
+                        </td>
+                        <td className="py-2.5 px-3 font-semibold">
+                          {r.satisfied_pct !== null ? `${r.satisfied_pct}%` : "-"}
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Form Tambah Masalah Prioritas */}
+      {showAddIssue && canEdit && (
+        <form
+          onSubmit={handleAddIssue}
+          className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+        >
+          <h2 className="text-sm font-bold text-slate-900">
+            Tambah Masalah Prioritas & Rencana Intervensi
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              required
+              placeholder="Pernyataan Masalah"
+              value={prob}
+              onChange={(e) => setProb(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="text"
+              placeholder="Bukti Pendukung (data survei / FGD)"
+              value={evidence}
+              onChange={(e) => setEvidence(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="text"
+              placeholder="Akar Masalah / Hipotesis"
+              value={rootCause}
+              onChange={(e) => setRootCause(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <div className="flex items-center gap-4 px-3 py-2 border border-slate-300 rounded-lg text-xs">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isHypothesis}
+                  onChange={(e) => setIsHypothesis(e.target.checked)}
+                />
+                Masih berupa Hipotesis (belum terverifikasi)
+              </label>
+            </div>
+            <input
+              type="text"
+              placeholder="Rencana Intervensi / Quick Win"
+              value={intervention}
+              onChange={(e) => setIntervention(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                placeholder="PIC"
+                value={pic}
+                onChange={(e) => setPic(e.target.value)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+              <select
+                value={priorityLevel}
+                onChange={(e) => setPriorityLevel(e.target.value)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="TINGGI">Prioritas TINGGI</option>
+                <option value="SEDANG">Prioritas SEDANG</option>
+                <option value="RENDAH">Prioritas RENDAH</option>
+              </select>
+            </div>
+            <input
+              type="text"
+              placeholder="Jadwal Pelaksanaan"
+              value={schedule}
+              onChange={(e) => setSchedule(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="number"
+              placeholder="Estimasi Biaya (Rp)"
+              value={estCost}
+              onChange={(e) => setEstCost(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="text"
+              placeholder="Output yang Diharapkan"
+              value={outputTarget}
+              onChange={(e) => setOutputTarget(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="text"
+              placeholder="Indikator Hasil & Metode Evaluasi"
+              value={`${outcomeInd}${evalMethod ? ` (${evalMethod})` : ""}`}
+              onChange={(e) => {
+                setOutcomeInd(e.target.value);
+                setEvalMethod("Pulse survey & FGD");
+              }}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+          </div>
+          <div className="grid grid-cols-5 gap-2 text-xs">
+            <label>
+              Dampak (1-5)
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={impact}
+                onChange={(e) => setImpact(Number(e.target.value))}
+                className="w-full mt-1 px-2 py-1 border border-slate-300 rounded"
+              />
+            </label>
+            <label>
+              Urgensi (1-5)
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={urgency}
+                onChange={(e) => setUrgency(Number(e.target.value))}
+                className="w-full mt-1 px-2 py-1 border border-slate-300 rounded"
+              />
+            </label>
+            <label>
+              Biaya (1-5)
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={costScore}
+                onChange={(e) => setCostScore(Number(e.target.value))}
+                className="w-full mt-1 px-2 py-1 border border-slate-300 rounded"
+              />
+            </label>
+            <label>
+              Risiko (1-5)
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={riskScore}
+                onChange={(e) => setRiskScore(Number(e.target.value))}
+                className="w-full mt-1 px-2 py-1 border border-slate-300 rounded"
+              />
+            </label>
+            <label>
+              Kelayakan (1-5)
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={feasibility}
+                onChange={(e) => setFeasibility(Number(e.target.value))}
+                className="w-full mt-1 px-2 py-1 border border-slate-300 rounded"
+              />
+            </label>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddIssue(false)}
+              className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-1.5 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+            >
+              Simpan Masalah Prioritas
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Daftar Masalah Prioritas */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">
+            Daftar Masalah Prioritas & Rencana Intervensi ({issues.length})
+          </h2>
+          {fgdSessions.length > 0 && (
+            <span className="text-xs text-slate-500">
+              Tersedia {fgdSessions.length} sesi FGD
+            </span>
+          )}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th className="py-2.5 px-3">Masalah & Bukti</th>
+                <th className="py-2.5 px-3">Akar Masalah / Hipotesis</th>
+                <th className="py-2.5 px-3">Prioritas (D/U/B/R/K)</th>
+                <th className="py-2.5 px-3">Intervensi & PIC</th>
+                <th className="py-2.5 px-3">Output & Indikator</th>
+                <th className="py-2.5 px-3">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {issues.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-4 px-3 text-center text-xs text-slate-500"
+                  >
+                    Belum ada Masalah Prioritas yang dicatat.
+                  </td>
+                </tr>
+              ) : (
+                issues.map((iss) => (
+                  <tr key={iss.id}>
+                    <td className="py-2.5 px-3 min-w-[200px]">
+                      <p className="font-semibold text-slate-900">
+                        {iss.problem_statement}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Bukti: {iss.evidence || "-"}
+                      </p>
+                    </td>
+                    <td className="py-2.5 px-3 text-xs">
+                      <span
+                        className={`inline-block mb-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          iss.is_hypothesis
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-emerald-100 text-emerald-800"
+                        }`}
+                      >
+                        {iss.is_hypothesis ? "HIPOTESIS" : "TERVERIFIKASI"}
+                      </span>
+                      <p className="text-slate-700">{iss.root_cause || "-"}</p>
+                    </td>
+                    <td className="py-2.5 px-3 text-xs">
+                      <span className="font-bold">{iss.priority_level}</span>
+                      <div className="text-slate-500">
+                        {iss.impact_score}/{iss.urgency_score}/{iss.cost_score}/
+                        {iss.risk_score}/{iss.feasibility_score}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-xs">
+                      <p className="font-medium text-slate-800">
+                        {iss.intervention_plan || "-"}
+                      </p>
+                      <p className="text-slate-500">
+                        {iss.pic} • {iss.schedule}
+                      </p>
+                    </td>
+                    <td className="py-2.5 px-3 text-xs text-slate-600">
+                      <div>Output: {iss.output_target || "-"}</div>
+                      <div>Indikator: {iss.outcome_indicator || "-"}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-xs font-semibold">
+                      {iss.status}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

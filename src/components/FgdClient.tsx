@@ -1,0 +1,835 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ClientUser } from "./AppShell";
+import {
+  MessageSquare,
+  Lock,
+  Plus,
+  Upload,
+  ExternalLink,
+  Info,
+} from "lucide-react";
+
+const DIMENSIONS = [
+  "Organisasi",
+  "Pekerjaan",
+  "Pengembangan Diri & Karir",
+  "Lingkungan Kerja",
+  "Benefit & Kompensasi",
+  "Komitmen & Nilai Perusahaan",
+];
+
+const THEME_CATEGORIES = [
+  "Kompensasi",
+  "Beban Kerja",
+  "Atasan",
+  "Fasilitas",
+  "Pengembangan",
+  "Budaya",
+  "Lainnya",
+];
+
+interface FgdGroup {
+  id: number;
+  name: string;
+  level_mapping_desc: string;
+  target_participants: number;
+}
+
+interface FgdQuestion {
+  id: number;
+  dimension: string;
+  group_name: string | null;
+  core_question: string;
+  probing_notes: string | null;
+  purpose: string | null;
+  sort_order: number;
+}
+
+interface FgdSession {
+  id: number;
+  group_id: number;
+  group_name: string;
+  session_date: string;
+  session_time: string;
+  location: string;
+  duration_minutes: number;
+  facilitator: string;
+  notetaker: string;
+  participant_count: number;
+  participant_notes_internal?: string | null;
+  logistics_needs: string | null;
+  invitation_status: string;
+  recording_or_doc_path: string | null;
+  status: string;
+}
+
+interface FgdNote {
+  id: number;
+  session_id: number;
+  core_question: string | null;
+  structured_notes: string;
+  created_by: string;
+}
+
+interface FgdTheme {
+  id: number;
+  session_id: number;
+  group_name: string;
+  theme_category: string;
+  frequency: number;
+  anonymized_quote: string;
+}
+
+export default function FgdClient({ user }: { user: ClientUser }) {
+  const [tab, setTab] = useState<"questions" | "groups" | "sessions" | "themes">(
+    "questions"
+  );
+  const [unlocked, setUnlocked] = useState(false);
+  const [groups, setGroups] = useState<FgdGroup[]>([]);
+  const [questions, setQuestions] = useState<FgdQuestion[]>([]);
+  const [sessions, setSessions] = useState<FgdSession[]>([]);
+  const [notes, setNotes] = useState<FgdNote[]>([]);
+  const [themes, setThemes] = useState<FgdTheme[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [msg, setMsg] = useState("");
+
+  // Form states
+  const [qDim, setQDim] = useState(DIMENSIONS[0]);
+  const [qGroupId, setQGroupId] = useState("");
+  const [qCore, setQCore] = useState("");
+  const [qProbe, setQProbe] = useState("");
+  const [qPurpose, setQPurpose] = useState("");
+
+  const [gName, setGName] = useState("");
+  const [gDesc, setGDesc] = useState("");
+  const [gTarget, setGTarget] = useState("7");
+
+  const [sGroupId, setSGroupId] = useState("");
+  const [sDate, setSDate] = useState("2026-12-15");
+  const [sTime, setSTime] = useState("09:00");
+  const [sLoc, setSLoc] = useState("Ruang Rapat Yayasan");
+  const [sDur, setSDur] = useState("90");
+  const [sFac, setSFac] = useState("Kabag Recruitment & Pengembangan");
+  const [sNote, setSNote] = useState("Staf SDM");
+  const [sCount, setSCount] = useState("7");
+  const [sInternal, setSInternal] = useState("");
+  const [sLog, setSLog] = useState("Konsumsi, proyektor, alat tulis");
+
+  const [noteSessionId, setNoteSessionId] = useState("");
+  const [noteText, setNoteText] = useState("");
+
+  const [tSessionId, setTSessionId] = useState("");
+  const [tCat, setTCat] = useState(THEME_CATEGORIES[0]);
+  const [tFreq, setTFreq] = useState("1");
+  const [tQuote, setTQuote] = useState("");
+
+  const canEdit = user.role !== "PIMPINAN";
+  const isAdmin = user.role === "ADMIN";
+
+  async function loadData() {
+    setLoading(true);
+    const res = await fetch("/api/fgd");
+    if (res.ok) {
+      const d = await res.json();
+      setUnlocked(Boolean(d.fgdExecutionUnlocked));
+      setGroups(d.groups || []);
+      setQuestions(d.questions || []);
+      setSessions(d.sessions || []);
+      setNotes(d.notes || []);
+      setThemes(d.themes || []);
+      if (d.groups?.length && !sGroupId) setSGroupId(String(d.groups[0].id));
+      if (d.sessions?.length && !noteSessionId) {
+        setNoteSessionId(String(d.sessions[0].id));
+        setTSessionId(String(d.sessions[0].id));
+      }
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function postFgd(payload: Record<string, unknown>, successMsg: string) {
+    setMsg("");
+    const res = await fetch("/api/fgd", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Gagal menyimpan data FGD.");
+      return false;
+    }
+    setMsg(successMsg);
+    loadData();
+    return true;
+  }
+
+  async function handleSessionUpload(
+    sessionId: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    const up = await fetch("/api/upload", { method: "POST", body: fd });
+    if (up.ok) {
+      const upData = await up.json();
+      await fetch("/api/fgd", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "session_upload",
+          id: sessionId,
+          recording_or_doc_path: upData.filePath,
+          status: "Selesai",
+        }),
+      });
+      loadData();
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+          <MessageSquare className="w-5 h-5 text-emerald-700" />
+          Modul FGD (Focus Group Discussion)
+        </h1>
+        <p className="text-sm text-slate-600 mt-0.5">
+          Bank pertanyaan per dimensi, pengelompokan level jabatan, pengaturan
+          sesi, notulen terstruktur, dan analisis tema kualitatif.
+        </p>
+      </div>
+
+      {/* Peringatan Kualitatif & Kerahasiaan */}
+      <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-start gap-2">
+        <Info className="w-4 h-4 shrink-0 mt-0.5" />
+        <div>
+          <strong>Temuan Kualitatif:</strong> Seluruh hasil FGD ditandai sebagai{" "}
+          <em>&quot;temuan kualitatif&quot;</em>. Aplikasi tidak menarik
+          kesimpulan kausal otomatis.{" "}
+          {!canEdit &&
+            "Daftar/identitas peserta FGD disembunyikan untuk peran Pimpinan (hanya menampilkan jumlah peserta)."}
+        </div>
+      </div>
+
+      {!unlocked && (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+          <Lock className="w-4 h-4 shrink-0" />
+          <span>
+            Pembuatan & pelaksanaan sesi FGD <strong>terkunci</strong> sampai{" "}
+            <strong>Gerbang C</strong> (Protokol Kerahasiaan) dan{" "}
+            <strong>Gerbang D</strong> (Survei Putaran 1 Ditutup) terpenuhi.
+            Anda tetap dapat menyiapkan bank pertanyaan dan kelompok jabatan.
+          </span>
+        </div>
+      )}
+
+      {msg && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+          {msg}
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+        {[
+          { key: "questions", label: `Bank Pertanyaan (${questions.length})` },
+          { key: "groups", label: `Kelompok Jabatan (${groups.length})` },
+          { key: "sessions", label: `Sesi & Notulen (${sessions.length})` },
+          { key: "themes", label: `Analisis Tema (${themes.length})` },
+        ].map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key as typeof tab)}
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg cursor-pointer ${
+              tab === t.key
+                ? "bg-emerald-700 text-white"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="p-6 bg-white rounded-xl border border-slate-200 text-sm text-slate-500">
+          Memuat data FGD...
+        </div>
+      ) : (
+        <>
+          {/* TAB 1: Bank Pertanyaan */}
+          {tab === "questions" && (
+            <div className="space-y-4">
+              {canEdit && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const ok = await postFgd(
+                      {
+                        type: "question",
+                        dimension: qDim,
+                        target_group_id: qGroupId || null,
+                        core_question: qCore,
+                        probing_notes: qProbe,
+                        purpose: qPurpose,
+                      },
+                      "Pertanyaan FGD berhasil ditambahkan."
+                    );
+                    if (ok) {
+                      setQCore("");
+                      setQProbe("");
+                      setQPurpose("");
+                    }
+                  }}
+                  className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-2 gap-3"
+                >
+                  <select
+                    value={qDim}
+                    onChange={(e) => setQDim(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    {DIMENSIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={qGroupId}
+                    onChange={(e) => setQGroupId(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="">Semua Level Jabatan</option>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Pertanyaan Inti"
+                    value={qCore}
+                    onChange={(e) => setQCore(e.target.value)}
+                    className="sm:col-span-2 px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Pertanyaan Pendalaman (Probing)"
+                    value={qProbe}
+                    onChange={(e) => setQProbe(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Tujuan Pertanyaan"
+                    value={qPurpose}
+                    onChange={(e) => setQPurpose(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <div className="sm:col-span-2 flex justify-end">
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Tambah Pertanyaan
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                    <tr>
+                      <th className="py-2.5 px-3">Dimensi</th>
+                      <th className="py-2.5 px-3">Target Level</th>
+                      <th className="py-2.5 px-3">Pertanyaan Inti & Probing</th>
+                      <th className="py-2.5 px-3">Tujuan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {questions.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="py-4 px-3 text-center text-xs text-slate-500"
+                        >
+                          Belum ada pertanyaan FGD.
+                        </td>
+                      </tr>
+                    ) : (
+                      questions.map((q) => (
+                        <tr key={q.id}>
+                          <td className="py-2.5 px-3 text-xs font-semibold">
+                            {q.dimension}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-slate-600">
+                            {q.group_name || "Semua Kelompok"}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <p className="font-medium text-slate-900">
+                              {q.core_question}
+                            </p>
+                            {q.probing_notes && (
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Probing: {q.probing_notes}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-slate-600">
+                            {q.purpose || "-"}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: Kelompok Level Jabatan */}
+          {tab === "groups" && (
+            <div className="space-y-4">
+              {isAdmin && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const ok = await postFgd(
+                      {
+                        type: "group",
+                        name: gName,
+                        level_mapping_desc: gDesc,
+                        target_participants: Number(gTarget || 7),
+                      },
+                      "Kelompok jabatan FGD ditambahkan."
+                    );
+                    if (ok) {
+                      setGName("");
+                      setGDesc("");
+                    }
+                  }}
+                  className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nama Kelompok FGD"
+                    value={gName}
+                    onChange={(e) => setGName(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Pemetaan Level Jabatan"
+                    value={gDesc}
+                    onChange={(e) => setGDesc(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min={4}
+                      max={15}
+                      value={gTarget}
+                      onChange={(e) => setGTarget(e.target.value)}
+                      className="w-24 px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    />
+                    <button
+                      type="submit"
+                      className="flex-1 px-3 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                    >
+                      Tambah Kelompok
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {groups.map((g) => (
+                  <div
+                    key={g.id}
+                    className="bg-white rounded-xl border border-slate-200 p-4"
+                  >
+                    <div className="flex justify-between items-start">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {g.name}
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800 font-semibold">
+                        Usulan: {g.target_participants} orang
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Pemetaan: {g.level_mapping_desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: Sesi & Notulen */}
+          {tab === "sessions" && (
+            <div className="space-y-4">
+              {canEdit && unlocked && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    await postFgd(
+                      {
+                        type: "session",
+                        group_id: Number(sGroupId),
+                        session_date: sDate,
+                        session_time: sTime,
+                        location: sLoc,
+                        duration_minutes: Number(sDur),
+                        facilitator: sFac,
+                        notetaker: sNote,
+                        participant_count: Number(sCount),
+                        participant_notes_internal: sInternal,
+                        logistics_needs: sLog,
+                      },
+                      "Sesi FGD berhasil dijadwalkan."
+                    );
+                  }}
+                  className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
+                >
+                  <select
+                    value={sGroupId}
+                    onChange={(e) => setSGroupId(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={sDate}
+                    onChange={(e) => setSDate(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="time"
+                    value={sTime}
+                    onChange={(e) => setSTime(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Lokasi"
+                    value={sLoc}
+                    onChange={(e) => setSLoc(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Fasilitator"
+                    value={sFac}
+                    onChange={(e) => setSFac(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Notulis"
+                    value={sNote}
+                    onChange={(e) => setSNote(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Jumlah Peserta (6-8)"
+                    value={sCount}
+                    onChange={(e) => setSCount(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Kebutuhan (konsumsi, ruang, alat)"
+                    value={sLog}
+                    onChange={(e) => setSLog(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Catatan Peserta Internal SDM (tersembunyi dari Pimpinan)"
+                    value={sInternal}
+                    onChange={(e) => setSInternal(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <div className="sm:col-span-3 flex justify-end">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                    >
+                      Jadwalkan Sesi FGD
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="space-y-3">
+                {sessions.length === 0 ? (
+                  <div className="bg-white rounded-xl border border-slate-200 p-5 text-xs text-slate-500">
+                    Belum ada sesi FGD yang dijadwalkan.
+                  </div>
+                ) : (
+                  sessions.map((s) => (
+                    <div
+                      key={s.id}
+                      className="bg-white rounded-xl border border-slate-200 p-4 space-y-2"
+                    >
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900">
+                            Sesi #{s.id}: {s.group_name}
+                          </h3>
+                          <p className="text-xs text-slate-600">
+                            {s.session_date} ({s.session_time}, {s.duration_minutes}{" "}
+                            menit) • {s.location}
+                          </p>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 self-start">
+                          {s.status} • {s.participant_count} Peserta
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600">
+                        Fasilitator: {s.facilitator} • Notulis: {s.notetaker} •
+                        Kebutuhan: {s.logistics_needs || "-"}
+                      </p>
+                      {canEdit && s.participant_notes_internal && (
+                        <p className="text-xs text-amber-800 bg-amber-50 p-2 rounded border border-amber-200">
+                          Catatan Peserta Internal SDM:{" "}
+                          {s.participant_notes_internal}
+                        </p>
+                      )}
+                      <div className="flex items-center gap-3 pt-1">
+                        {s.recording_or_doc_path && (
+                          <a
+                            href={s.recording_or_doc_path}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-emerald-700 hover:underline"
+                          >
+                            Rekaman / Dokumen <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                        {canEdit && unlocked && (
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 rounded cursor-pointer">
+                            <Upload className="w-3 h-3" /> Unggah Rekaman/Notulen
+                            <input
+                              type="file"
+                              onChange={(e) => handleSessionUpload(s.id, e)}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {canEdit && unlocked && sessions.length > 0 && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const ok = await postFgd(
+                      {
+                        type: "note",
+                        session_id: Number(noteSessionId),
+                        structured_notes: noteText,
+                      },
+                      "Notulen terstruktur disimpan."
+                    );
+                    if (ok) setNoteText("");
+                  }}
+                  className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+                >
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Catat Notulen Terstruktur
+                  </h3>
+                  <select
+                    value={noteSessionId}
+                    onChange={(e) => setNoteSessionId(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    {sessions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        Sesi #{s.id} — {s.group_name} ({s.session_date})
+                      </option>
+                    ))}
+                  </select>
+                  <textarea
+                    required
+                    rows={3}
+                    placeholder="Ringkasan poin diskusi terstruktur..."
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                  >
+                    Simpan Notulen
+                  </button>
+                </form>
+              )}
+
+              {notes.length > 0 && (
+                <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-2">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Daftar Notulen FGD
+                  </h3>
+                  {notes.map((n) => (
+                    <div
+                      key={n.id}
+                      className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                    >
+                      <span className="font-semibold">Sesi #{n.session_id}</span>{" "}
+                      ({n.created_by}): {n.structured_notes}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: Analisis Tema Kualitatif */}
+          {tab === "themes" && (
+            <div className="space-y-4">
+              {canEdit && unlocked && sessions.length > 0 && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const ok = await postFgd(
+                      {
+                        type: "theme",
+                        session_id: Number(tSessionId),
+                        theme_category: tCat,
+                        frequency: Number(tFreq),
+                        anonymized_quote: tQuote,
+                      },
+                      "Tema kualitatif & kutipan anonim ditambahkan."
+                    );
+                    if (ok) setTQuote("");
+                  }}
+                  className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
+                >
+                  <select
+                    value={tSessionId}
+                    onChange={(e) => setTSessionId(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    {sessions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        Sesi #{s.id} — {s.group_name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={tCat}
+                    onChange={(e) => setTCat(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    {THEME_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="Frekuensi"
+                    value={tFreq}
+                    onChange={(e) => setTFreq(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Kutipan anonim (tanpa nama/identitas)"
+                    value={tQuote}
+                    onChange={(e) => setTQuote(e.target.value)}
+                    className="sm:col-span-3 px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <div className="sm:col-span-3 flex justify-end">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                    >
+                      Simpan Kode Tema
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div className="px-5 py-3 border-b border-slate-200 flex justify-between items-center">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Matriks Tema & Kutipan Anonim
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">
+                    Temuan Kualitatif
+                  </span>
+                </div>
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                    <tr>
+                      <th className="py-2.5 px-3">Kelompok FGD</th>
+                      <th className="py-2.5 px-3">Tema</th>
+                      <th className="py-2.5 px-3">Frekuensi</th>
+                      <th className="py-2.5 px-3">Kutipan Anonim</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {themes.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="py-4 px-3 text-center text-xs text-slate-500"
+                        >
+                          Belum ada pengkodean tema kualitatif.
+                        </td>
+                      </tr>
+                    ) : (
+                      themes.map((t) => (
+                        <tr key={t.id}>
+                          <td className="py-2.5 px-3 text-xs font-medium">
+                            {t.group_name}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs font-semibold">
+                            {t.theme_category}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs">{t.frequency}</td>
+                          <td className="py-2.5 px-3 text-xs italic text-slate-700">
+                            &quot;{t.anonymized_quote}&quot;
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
