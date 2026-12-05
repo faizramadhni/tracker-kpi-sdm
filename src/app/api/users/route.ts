@@ -36,8 +36,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!["ADMIN", "KOORDINATOR", "STAF_SDM", "PIMPINAN"].includes(role)) {
+    if (!["SUPER_ADMIN", "ADMIN", "KOORDINATOR", "STAF_SDM", "PIMPINAN"].includes(role)) {
       return NextResponse.json({ error: "Peran tidak valid." }, { status: 400 });
+    }
+    if (role === "SUPER_ADMIN" && currentUser.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Hanya Super Admin yang dapat membuat akun Super Admin." },
+        { status: 403 }
+      );
     }
 
     const db = getDb();

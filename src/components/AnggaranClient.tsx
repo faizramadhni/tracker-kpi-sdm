@@ -34,7 +34,7 @@ export default function AnggaranClient({ user }: { user: ClientUser }) {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
 
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
 
   async function loadData() {
     setLoading(true);

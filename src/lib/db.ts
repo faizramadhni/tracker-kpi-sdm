@@ -3,7 +3,12 @@ import path from "node:path";
 import fs from "node:fs";
 import { hashPassword } from "./auth-utils";
 
-export type UserRole = "ADMIN" | "KOORDINATOR" | "STAF_SDM" | "PIMPINAN";
+export type UserRole =
+  | "SUPER_ADMIN"
+  | "ADMIN"
+  | "KOORDINATOR"
+  | "STAF_SDM"
+  | "PIMPINAN";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "tracker_kpi.db");
@@ -21,7 +26,7 @@ function createSchema(db: DatabaseSync) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
-      role TEXT NOT NULL CHECK (role IN ('ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN')),
+      role TEXT NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN')),
       job_title TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       is_active INTEGER NOT NULL DEFAULT 1,
@@ -608,9 +613,69 @@ export function getDb(): DatabaseSync {
     const db = new DatabaseSync(DB_PATH);
     createSchema(db);
     seedDatabase(db);
+    ensureSuperAdminAndOfficialAccounts(db);
     global.__kpiDb = db;
   }
   return global.__kpiDb;
+}
+
+function ensureSuperAdminAndOfficialAccounts(db: DatabaseSync) {
+  const tableDef = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'")
+    .get() as { sql: string } | undefined;
+
+  if (tableDef && !tableDef.sql.includes("SUPER_ADMIN")) {
+    db.exec(`
+      PRAGMA foreign_keys = OFF;
+      CREATE TABLE users_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN')),
+        job_title TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO users_new (id, username, name, role, job_title, password_hash, is_active, created_at)
+      SELECT id, username, name, role, job_title, password_hash, is_active, created_at FROM users;
+      DROP TABLE users;
+      ALTER TABLE users_new RENAME TO users;
+      PRAGMA foreign_keys = ON;
+    `);
+  }
+
+  const officialUsers: Array<[string, string, UserRole, string, string]> = [
+    ["faiz", "Faiz Ramadhani", "SUPER_ADMIN", "Staff Bidang SDM (NIY: 24041541)", "24041541"],
+    ["redo", "Redo Pratama Harista", "ADMIN", "Kepala Bidang SDM (NIY: 17041065)", "17041065"],
+    ["joni", "Joni Herman", "ADMIN", "Kepala Bagian Recruitment dan Pengembangan (NIY: 20021247)", "20021247"],
+    ["alfurqan", "Alfurqanul Hakim", "ADMIN", "Kepala Bagian Legal Personalia (NIY: 22021414)", "22021414"],
+  ];
+
+  const insertUser = db.prepare(`
+    INSERT INTO users (username, name, role, job_title, password_hash)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(username) DO UPDATE SET
+      name = excluded.name,
+      role = excluded.role,
+      job_title = excluded.job_title
+  `);
+
+  for (const [uname, fullName, role, title, niy] of officialUsers) {
+    insertUser.run(uname, fullName, role, title, hashPassword(niy));
+  }
+
+  // Sinkronkan juga ke kerangka sampel internal SDM (tabel employees)
+  const sdmUnit = db
+    .prepare("SELECT id FROM units ORDER BY id ASC LIMIT 1")
+    .get() as { id: number } | undefined;
+  const insertEmp = db.prepare(`
+    INSERT OR IGNORE INTO employees (nip, nama, unit_id, job_level, employment_status)
+    VALUES (?, ?, ?, ?, 'Aktif')
+  `);
+  for (const [, fullName, , title, niy] of officialUsers) {
+    insertEmp.run(niy, fullName, sdmUnit?.id ?? null, title);
+  }
 }
 
 export function logAudit(params: {

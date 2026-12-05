@@ -43,24 +43,35 @@ export async function requireApiUser(allowedRoles?: UserRole[]) {
       ),
     };
   }
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return {
-      user: null,
-      errorResponse: NextResponse.json(
-        { error: "Akses ditolak. Peran Anda tidak memiliki izin untuk tindakan ini." },
-        { status: 403 }
-      ),
-    };
+  if (allowedRoles) {
+    const effectiveRoles = allowedRoles.includes("ADMIN")
+      ? [...allowedRoles, "SUPER_ADMIN"]
+      : allowedRoles;
+    if (!effectiveRoles.includes(user.role)) {
+      return {
+        user: null,
+        errorResponse: NextResponse.json(
+          { error: "Akses ditolak. Peran Anda tidak memiliki izin untuk tindakan ini." },
+          { status: 403 }
+        ),
+      };
+    }
   }
   return { user, errorResponse: null };
 }
 
 export function isSdmRole(role: UserRole): boolean {
-  return role === "ADMIN" || role === "KOORDINATOR" || role === "STAF_SDM";
+  return (
+    role === "SUPER_ADMIN" ||
+    role === "ADMIN" ||
+    role === "KOORDINATOR" ||
+    role === "STAF_SDM"
+  );
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-  ADMIN: "Admin (Kepala Bidang SDM)",
+  SUPER_ADMIN: "Super Admin (Developer / SDM)",
+  ADMIN: "Admin (Kepala Bidang / Kabag SDM)",
   KOORDINATOR: "Koordinator (Kabag SDM)",
   STAF_SDM: "Staf SDM",
   PIMPINAN: "Pimpinan (Hanya Lihat Agregat)",

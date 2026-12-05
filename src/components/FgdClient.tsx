@@ -126,7 +126,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tQuote, setTQuote] = useState("");
 
   const canEdit = user.role !== "PIMPINAN";
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
 
   async function loadData() {
     setLoading(true);

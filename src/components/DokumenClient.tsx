@@ -76,7 +76,10 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
   const [empTenure, setEmpTenure] = useState("1");
 
   const isSdm = user.role !== "PIMPINAN";
-  const canVerify = user.role === "ADMIN" || user.role === "KOORDINATOR";
+  const canVerify =
+    user.role === "SUPER_ADMIN" ||
+    user.role === "ADMIN" ||
+    user.role === "KOORDINATOR";
 
   async function loadData() {
     setLoading(true);

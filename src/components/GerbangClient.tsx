@@ -38,7 +38,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
     Record<string, { notes: string; evidence_url: string }>
   >({});
 
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
 
   async function loadData() {
     setLoading(true);

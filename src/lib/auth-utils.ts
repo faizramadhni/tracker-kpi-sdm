@@ -23,7 +23,7 @@ export interface SessionPayload {
   userId: number;
   username: string;
   name: string;
-  role: "ADMIN" | "KOORDINATOR" | "STAF_SDM" | "PIMPINAN";
+  role: "SUPER_ADMIN" | "ADMIN" | "KOORDINATOR" | "STAF_SDM" | "PIMPINAN";
   exp: number;
 }
 

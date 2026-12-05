@@ -25,11 +25,12 @@ export interface ClientUser {
   userId: number;
   username: string;
   name: string;
-  role: "ADMIN" | "KOORDINATOR" | "STAF_SDM" | "PIMPINAN";
+  role: "SUPER_ADMIN" | "ADMIN" | "KOORDINATOR" | "STAF_SDM" | "PIMPINAN";
 }
 
 const ROLE_BADGE: Record<ClientUser["role"], { label: string; cls: string }> = {
-  ADMIN: { label: "Admin (Kabid SDM)", cls: "bg-emerald-100 text-emerald-800" },
+  SUPER_ADMIN: { label: "Super Admin", cls: "bg-purple-100 text-purple-800" },
+  ADMIN: { label: "Admin (SDM)", cls: "bg-emerald-100 text-emerald-800" },
   KOORDINATOR: { label: "Koordinator", cls: "bg-blue-100 text-blue-800" },
   STAF_SDM: { label: "Staf SDM", cls: "bg-indigo-100 text-indigo-800" },
   PIMPINAN: { label: "Pimpinan (Hanya Lihat)", cls: "bg-amber-100 text-amber-800" },

@@ -51,7 +51,7 @@ export default function AuditLogClient({
         const d = await logRes.json();
         setLogs(d.logs || []);
       }
-      if (currentUser.role === "ADMIN") {
+      if (currentUser.role === "ADMIN" || currentUser.role === "SUPER_ADMIN") {
         const uRes = await fetch("/api/users");
         if (uRes.ok) {
           const uData = await uRes.json();
@@ -115,7 +115,7 @@ export default function AuditLogClient({
         </button>
       </div>
 
-      {currentUser.role === "ADMIN" && (
+      {(currentUser.role === "ADMIN" || currentUser.role === "SUPER_ADMIN") && (
         <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
@@ -162,7 +162,10 @@ export default function AuditLogClient({
                 onChange={(e) => setRole(e.target.value)}
                 className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
-                <option value="ADMIN">ADMIN (Kepala Bidang SDM)</option>
+                {currentUser.role === "SUPER_ADMIN" && (
+                  <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                )}
+                <option value="ADMIN">ADMIN (Pimpinan SDM)</option>
                 <option value="KOORDINATOR">KOORDINATOR (Kabag SDM)</option>
                 <option value="STAF_SDM">STAF_SDM</option>
                 <option value="PIMPINAN">PIMPINAN (Hanya Lihat Agregat)</option>
