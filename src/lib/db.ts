@@ -291,37 +291,37 @@ function seedDatabase(db: DatabaseSync) {
   ).cnt;
   if (userCount > 0) return;
 
-  // 1. Users
+  // 1. Users (gunakan NIY sebagai username & kata sandi awal untuk SDM)
   const insertUser = db.prepare(
     "INSERT INTO users (username, name, role, job_title, password_hash) VALUES (?, ?, ?, ?, ?)"
   );
   insertUser.run(
-    "admin",
-    "Kepala Bidang SDM",
+    "24041541",
+    "Faiz Ramadhani",
+    "SUPER_ADMIN",
+    "Staff Bidang SDM",
+    hashPassword("24041541")
+  );
+  insertUser.run(
+    "17041065",
+    "Redo Pratama Harista",
     "ADMIN",
     "Kepala Bidang SDM",
-    hashPassword("admin123")
+    hashPassword("17041065")
   );
   insertUser.run(
-    "kabag.legal",
-    "Kabag Legal & Personalia",
-    "KOORDINATOR",
-    "Kepala Bagian Legal & Personalia",
-    hashPassword("sdm123")
+    "20021247",
+    "Joni Herman",
+    "ADMIN",
+    "Kepala Bagian Recruitment dan Pengembangan",
+    hashPassword("20021247")
   );
   insertUser.run(
-    "kabag.rek",
-    "Kabag Recruitment & Pengembangan",
-    "KOORDINATOR",
-    "Kepala Bagian Recruitment & Pengembangan",
-    hashPassword("sdm123")
-  );
-  insertUser.run(
-    "staf.sdm",
-    "Staf Bidang SDM",
-    "STAF_SDM",
-    "Staf SDM",
-    hashPassword("sdm123")
+    "22021414",
+    "Alfurqanul Hakim",
+    "ADMIN",
+    "Kepala Bagian Legal Personalia",
+    hashPassword("22021414")
   );
   insertUser.run(
     "pimpinan",
@@ -645,11 +645,16 @@ function ensureSuperAdminAndOfficialAccounts(db: DatabaseSync) {
     `);
   }
 
-  const officialUsers: Array<[string, string, UserRole, string, string]> = [
-    ["faiz", "Faiz Ramadhani", "SUPER_ADMIN", "Staff Bidang SDM (NIY: 24041541)", "24041541"],
-    ["redo", "Redo Pratama Harista", "ADMIN", "Kepala Bidang SDM (NIY: 17041065)", "17041065"],
-    ["joni", "Joni Herman", "ADMIN", "Kepala Bagian Recruitment dan Pengembangan (NIY: 20021247)", "20021247"],
-    ["alfurqan", "Alfurqanul Hakim", "ADMIN", "Kepala Bagian Legal Personalia (NIY: 22021414)", "22021414"],
+  // Hapus akun duplikat/demo lama agar daftar pengguna bersih dan berbasis NIY
+  db.prepare(
+    "DELETE FROM users WHERE username IN ('admin', 'kabag.legal', 'kabag.rek', 'staf.sdm', 'faiz', 'redo', 'joni', 'alfurqan')"
+  ).run();
+
+  const officialUsers: Array<[string, string, UserRole, string]> = [
+    ["24041541", "Faiz Ramadhani", "SUPER_ADMIN", "Staff Bidang SDM"],
+    ["17041065", "Redo Pratama Harista", "ADMIN", "Kepala Bidang SDM"],
+    ["20021247", "Joni Herman", "ADMIN", "Kepala Bagian Recruitment dan Pengembangan"],
+    ["22021414", "Alfurqanul Hakim", "ADMIN", "Kepala Bagian Legal Personalia"],
   ];
 
   const insertUser = db.prepare(`
@@ -661,19 +666,22 @@ function ensureSuperAdminAndOfficialAccounts(db: DatabaseSync) {
       job_title = excluded.job_title
   `);
 
-  for (const [uname, fullName, role, title, niy] of officialUsers) {
-    insertUser.run(uname, fullName, role, title, hashPassword(niy));
+  for (const [niy, fullName, role, title] of officialUsers) {
+    insertUser.run(niy, fullName, role, title, hashPassword(niy));
   }
 
-  // Sinkronkan juga ke kerangka sampel internal SDM (tabel employees)
+  // Sinkronkan juga ke kerangka sampel internal SDM (tabel employees) dengan jabatan rapi
   const sdmUnit = db
     .prepare("SELECT id FROM units ORDER BY id ASC LIMIT 1")
     .get() as { id: number } | undefined;
   const insertEmp = db.prepare(`
-    INSERT OR IGNORE INTO employees (nip, nama, unit_id, job_level, employment_status)
+    INSERT INTO employees (nip, nama, unit_id, job_level, employment_status)
     VALUES (?, ?, ?, ?, 'Aktif')
+    ON CONFLICT(nip) DO UPDATE SET
+      nama = excluded.nama,
+      job_level = excluded.job_level
   `);
-  for (const [, fullName, , title, niy] of officialUsers) {
+  for (const [niy, fullName, , title] of officialUsers) {
     insertEmp.run(niy, fullName, sdmUnit?.id ?? null, title);
   }
 }

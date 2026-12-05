@@ -199,7 +199,7 @@ export default function AuditLogClient({
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-y border-slate-200">
                 <tr>
-                  <th className="py-2.5 px-3">Username</th>
+                  <th className="py-2.5 px-3">NIY / Username</th>
                   <th className="py-2.5 px-3">Nama</th>
                   <th className="py-2.5 px-3">Peran</th>
                   <th className="py-2.5 px-3">Jabatan</th>

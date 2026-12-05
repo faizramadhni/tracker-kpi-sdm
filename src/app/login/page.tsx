@@ -68,7 +68,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Nama Pengguna
+              NIY / Nama Pengguna
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -77,7 +77,7 @@ export default function LoginPage() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Contoh: admin"
+                placeholder="Masukkan NIY (contoh: 24041541)"
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
             </div>
@@ -110,26 +110,18 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-6 pt-5 border-t border-slate-200">
-          <p className="text-xs font-semibold text-slate-500 mb-2">
-            Akun Uji Coba Awal (RBAC):
+          <p className="text-xs font-semibold text-slate-500 mb-1.5">
+            Panduan Masuk Awal:
           </p>
-          <div className="grid grid-cols-1 gap-1.5 text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">
-            <div>
-              <span className="font-semibold">Admin:</span>{" "}
-              <code>admin</code> / <code>admin123</code>
-            </div>
-            <div>
-              <span className="font-semibold">Koordinator:</span>{" "}
-              <code>kabag.legal</code> / <code>sdm123</code>
-            </div>
-            <div>
-              <span className="font-semibold">Staf SDM:</span>{" "}
-              <code>staf.sdm</code> / <code>sdm123</code>
-            </div>
-            <div>
-              <span className="font-semibold">Pimpinan:</span>{" "}
-              <code>pimpinan</code> / <code>pimpinan123</code>
-            </div>
+          <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+            <p>
+              Untuk pegawai Bidang SDM, gunakan <strong>NIY</strong> sebagai{" "}
+              <em>NIY / Nama Pengguna</em> dan <em>Kata Sandi</em> awal.
+            </p>
+            <p className="text-slate-500">
+              Setelah masuk, segera ubah kata sandi Anda melalui menu{" "}
+              <strong>Ubah Kata Sandi</strong> di bilah samping.
+            </p>
           </div>
         </div>
       </div>
