@@ -9,6 +9,7 @@ import {
   Plus,
   AlertTriangle,
   ArrowRight,
+  Upload,
 } from "lucide-react";
 
 const DIMENSIONS = [
@@ -120,6 +121,28 @@ export default function HasilClient({ user }: { user: ClientUser }) {
   useEffect(() => {
     loadData();
   }, []);
+
+  async function handleSimakImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMsg("");
+    const csvText = await file.text();
+    const res = await fetch("/api/simak-import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ csvText, round: "P1" }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setMsg(
+        `Berhasil mengimpor CSV SIMAK: ${data.totalRespondents} responden dari ${data.totalUnits} unit kerja (rata-rata CSI ${data.avgCsiOverall}%).`
+      );
+      loadData();
+    } else {
+      setMsg(data.error || "Gagal mengimpor CSV SIMAK.");
+    }
+    e.target.value = "";
+  }
 
   async function handleAddResult(e: React.FormEvent) {
     e.preventDefault();
@@ -237,6 +260,15 @@ export default function HasilClient({ user }: { user: ClientUser }) {
 
         {canEdit && (
           <div className="flex flex-wrap gap-2">
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-700 text-white rounded-lg hover:bg-blue-800 cursor-pointer">
+              <Upload className="w-4 h-4" /> Impor CSV SIMAK
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleSimakImport}
+                className="hidden"
+              />
+            </label>
             <button
               onClick={() => setShowImport(!showImport)}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"

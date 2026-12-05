@@ -1,0 +1,302 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
+import { getDb, logAudit } from "@/lib/db";
+
+interface SimakRow {
+  unit: string;
+  csiPct: number;
+  enpsCat: string;
+  aspects: Record<string, number>;
+}
+
+const ASPECT_COLS: Array<{ headerMatch: string; dimension: string }> = [
+  { headerMatch: "Aspek Organisasi", dimension: "Organisasi" },
+  { headerMatch: "Aspek Pekerjaan", dimension: "Pekerjaan" },
+  {
+    headerMatch: "Pengembangan Diri",
+    dimension: "Pengembangan Diri & Karir",
+  },
+  { headerMatch: "Lingkungan Kerja", dimension: "Lingkungan Kerja" },
+  { headerMatch: "Benefit", dimension: "Benefit & Kompensasi" },
+  {
+    headerMatch: "Komitmen",
+    dimension: "Komitmen & Nilai Perusahaan",
+  },
+];
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cell.trim());
+        cell = "";
+      } else if (ch === "\r" && next === "\n") {
+        row.push(cell.trim());
+        if (row.some((c) => c !== "")) rows.push(row);
+        row = [];
+        cell = "";
+        i++;
+      } else if (ch === "\n") {
+        row.push(cell.trim());
+        if (row.some((c) => c !== "")) rows.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell.trim());
+    if (row.some((c) => c !== "")) rows.push(row);
+  }
+  return rows;
+}
+
+export async function POST(req: NextRequest) {
+  const { user, errorResponse } = await requireApiUser([
+    "ADMIN",
+    "KOORDINATOR",
+    "STAF_SDM",
+  ]);
+  if (errorResponse || !user) return errorResponse;
+
+  try {
+    const body = await req.json();
+    const csvText = String(body.csvText || "").replace(/^\uFEFF/, "");
+    const round = body.round === "P2" ? "P2" : "P1";
+
+    if (!csvText) {
+      return NextResponse.json(
+        { error: "Berkas CSV tidak boleh kosong." },
+        { status: 400 }
+      );
+    }
+
+    const parsed = parseCsv(csvText);
+    const headerIdx = parsed.findIndex(
+      (r) =>
+        r.some((c) => c.toLowerCase().includes("unit kerja")) &&
+        r.some((c) => c.toLowerCase().includes("csi index"))
+    );
+
+    if (headerIdx === -1) {
+      return NextResponse.json(
+        {
+          error:
+            "Format header CSV ekspor SIMAK tidak ditemukan (harus memuat kolom 'Unit Kerja' dan 'CSI Index (%)').",
+        },
+        { status: 400 }
+      );
+    }
+
+    const header = parsed[headerIdx];
+    const colUnit = header.findIndex((c) =>
+      c.toLowerCase().includes("unit kerja")
+    );
+    const colCsi = header.findIndex((c) =>
+      c.toLowerCase().includes("csi index")
+    );
+    const colEnpsCat = header.findIndex((c) =>
+      c.toLowerCase().includes("kategori enps")
+    );
+
+    const aspectIndices: Array<{ idx: number; dimension: string }> = [];
+    for (const ac of ASPECT_COLS) {
+      const idx = header.findIndex((c) =>
+        c.toLowerCase().includes(ac.headerMatch.toLowerCase())
+      );
+      if (idx !== -1) aspectIndices.push({ idx, dimension: ac.dimension });
+    }
+
+    // Ekstrak baris responden TANPA menyimpan Nama Pegawai & Email
+    const respondents: SimakRow[] = [];
+    for (let i = headerIdx + 1; i < parsed.length; i++) {
+      const cols = parsed[i];
+      const firstCell = (cols[0] || "").trim();
+      // Berhenti saat mencapai bagian ringkasan "Metrik,Nilai"
+      if (firstCell.toLowerCase() === "metrik") break;
+      if (!/^\d+$/.test(firstCell)) continue;
+
+      const unit = (cols[colUnit] || "Unit Lain / Belum Terdata").trim();
+      const csiPct = parseFloat(cols[colCsi] || "0");
+      if (isNaN(csiPct)) continue;
+
+      const enpsCat = colEnpsCat !== -1 ? (cols[colEnpsCat] || "").trim() : "";
+      const aspects: Record<string, number> = {};
+      for (const ai of aspectIndices) {
+        const val = parseFloat(cols[ai.idx] || "0");
+        if (!isNaN(val) && val > 0) aspects[ai.dimension] = val;
+      }
+
+      respondents.push({ unit, csiPct, enpsCat, aspects });
+    }
+
+    if (respondents.length === 0) {
+      return NextResponse.json(
+        { error: "Tidak ada baris responden yang valid pada CSV." },
+        { status: 400 }
+      );
+    }
+
+    const db = getDb();
+    const thresholdRow = db
+      .prepare("SELECT value FROM system_settings WHERE key = 'kpi_csi_threshold'")
+      .get() as { value: string } | undefined;
+    const csiThreshold = Number(thresholdRow?.value || 80);
+
+    // Pastikan semua unit terdaftar & perbarui monitoring snapshot
+    const getUnit = db.prepare("SELECT id, active_employees FROM units WHERE LOWER(name) = LOWER(?)");
+    const insertUnit = db.prepare(
+      "INSERT INTO units (name, active_employees) VALUES (?, ?)"
+    );
+    const insertMon = db.prepare(
+      "INSERT INTO survey_monitoring_snapshots (unit_id, invited_count, responded_count, recorded_by) VALUES (?, ?, ?, ?)"
+    );
+
+    const byUnit = new Map<string, SimakRow[]>();
+    for (const r of respondents) {
+      const arr = byUnit.get(r.unit) || [];
+      arr.push(r);
+      byUnit.set(r.unit, arr);
+    }
+
+    const unitIdMap = new Map<string, number>();
+    for (const [unitName, rows] of byUnit.entries()) {
+      let u = getUnit.get(unitName) as
+        | { id: number; active_employees: number }
+        | undefined;
+      if (!u) {
+        const res = insertUnit.run(unitName, rows.length);
+        u = { id: Number(res.lastInsertRowid), active_employees: rows.length };
+      }
+      unitIdMap.set(unitName, u.id);
+      const invited = Math.max(u.active_employees, rows.length);
+      insertMon.run(u.id, invited, rows.length, user.name);
+    }
+
+    // Hitung agregat eNPS keseluruhan
+    const totalN = respondents.length;
+    const promoCount = respondents.filter((r) =>
+      r.enpsCat.toLowerCase().includes("promoter")
+    ).length;
+    const pasifCount = respondents.filter((r) =>
+      r.enpsCat.toLowerCase().includes("pasif")
+    ).length;
+    const detCount = respondents.filter((r) =>
+      r.enpsCat.toLowerCase().includes("detractor")
+    ).length;
+
+    const promoPct = Number(((promoCount / totalN) * 100).toFixed(1));
+    const pasifPct = Number(((pasifCount / totalN) * 100).toFixed(1));
+    const detPct = Number(((detCount / totalN) * 100).toFixed(1));
+
+    // Bersihkan hasil putaran yang sama agar tidak dobel saat re-impor
+    db.prepare("DELETE FROM survey_aggregate_results WHERE round = ?").run(round);
+
+    const insertRes = db.prepare(`
+      INSERT INTO survey_aggregate_results
+      (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct,
+       enps_promoter_pct, enps_passive_pct, enps_detractor_pct)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    // 1. Agregat keseluruhan Yayasan per 6 Dimensi
+    for (const ac of ASPECT_COLS) {
+      const vals = respondents
+        .map((r) => r.aspects[ac.dimension])
+        .filter((v): v is number => v !== undefined);
+      if (vals.length === 0) continue;
+
+      const avg15 = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const avgCsiPct = Number(((avg15 / 5) * 100).toFixed(1));
+      const satCount = vals.filter((v) => (v / 5) * 100 >= csiThreshold).length;
+      const satPct = Number(((satCount / vals.length) * 100).toFixed(1));
+
+      insertRes.run(
+        round,
+        null,
+        null,
+        ac.dimension,
+        vals.length,
+        avgCsiPct,
+        satPct,
+        promoPct,
+        pasifPct,
+        detPct
+      );
+    }
+
+    // 2. Agregat per Unit Kerja (CSI keseluruhan unit, otomatis terkena filter n < threshold di /hasil)
+    for (const [unitName, rows] of byUnit.entries()) {
+      const uid = unitIdMap.get(unitName)!;
+      const avgUnitCsi = Number(
+        (rows.reduce((a, b) => a + b.csiPct, 0) / rows.length).toFixed(1)
+      );
+      const satUnitPct = Number(
+        (
+          (rows.filter((r) => r.csiPct >= csiThreshold).length / rows.length) *
+          100
+        ).toFixed(1)
+      );
+
+      insertRes.run(
+        round,
+        uid,
+        null,
+        "Ringkasan CSI Unit",
+        rows.length,
+        avgUnitCsi,
+        satUnitPct,
+        null,
+        null,
+        null
+      );
+    }
+
+    logAudit({
+      userId: user.userId,
+      userName: user.name,
+      userRole: user.role,
+      action: "CREATE",
+      entityType: "SIMAK_IMPORT",
+      entityId: round,
+      summary: `Mengimpor CSV ekspor SIMAK (${round}): ${totalN} responden dari ${byUnit.size} unit kerja (tanpa menyimpan nama/email responden)`,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      totalRespondents: totalN,
+      totalUnits: byUnit.size,
+      avgCsiOverall: Number(
+        (
+          respondents.reduce((a, b) => a + b.csiPct, 0) / respondents.length
+        ).toFixed(1)
+      ),
+    });
+  } catch (err) {
+    console.error("SIMAK import error:", err);
+    return NextResponse.json(
+      { error: "Gagal memproses berkas CSV ekspor SIMAK." },
+      { status: 500 }
+    );
+  }
+}

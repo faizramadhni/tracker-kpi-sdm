@@ -130,6 +130,30 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
     }
   }
 
+  async function handleSimakCsvUpload(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMsg("");
+    const csvText = await file.text();
+    const res = await fetch("/api/simak-import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ csvText, round: "P1" }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setMsg(
+        `Berhasil mengimpor CSV SIMAK: ${data.totalRespondents} responden dari ${data.totalUnits} unit kerja (rata-rata CSI ${data.avgCsiOverall}%). Nama & email responden tidak disimpan.`
+      );
+      loadData();
+    } else {
+      setMsg(data.error || "Gagal mengimpor CSV SIMAK.");
+    }
+    e.target.value = "";
+  }
+
   async function handleAddNudge(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/monitoring", {
@@ -336,21 +360,35 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
 
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
             <h2 className="text-sm font-bold text-slate-900">
-              Impor CSV Agregat (Tanpa Nama Responden)
+              Impor CSV Agregat atau Export SIMAK
             </h2>
             <p className="text-xs text-slate-600">
-              Format kolom CSV: <code>unit,jumlah_undangan,jumlah_respons</code>
+              Pilih <strong>Impor CSV SIMAK</strong> untuk langsung mengunggah
+              hasil ekspor survei SIMAK (nama & email otomatis dibuang), atau
+              unggah CSV sederhana: <code>unit,jumlah_undangan,jumlah_respons</code>
             </p>
-            <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg cursor-pointer">
-              <Upload className="w-4 h-4" />
-              Pilih Berkas CSV
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                onChange={handleCsvUpload}
-                className="hidden"
-              />
-            </label>
+            <div className="flex flex-wrap gap-2">
+              <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer">
+                <Upload className="w-4 h-4" />
+                Impor CSV Export SIMAK
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleSimakCsvUpload}
+                  className="hidden"
+                />
+              </label>
+              <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg cursor-pointer">
+                <Upload className="w-4 h-4" />
+                Impor CSV Unit Sederhana
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleCsvUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
         </div>
       )}
