@@ -150,6 +150,64 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    if (body.type === "import_questions") {
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      if (rows.length === 0) {
+        return NextResponse.json(
+          { error: "Tidak ada baris pertanyaan yang valid untuk diimpor." },
+          { status: 400 }
+        );
+      }
+
+      const allGroups = db
+        .prepare("SELECT id, name FROM fgd_job_groups")
+        .all() as Array<{ id: number; name: string }>;
+
+      const stmt = db.prepare(
+        "INSERT INTO fgd_questions (dimension, target_group_id, core_question, probing_notes, purpose, sort_order) VALUES (?, ?, ?, ?, ?, ?)"
+      );
+
+      let inserted = 0;
+      for (const r of rows) {
+        const coreQ = String(r.core_question || "").trim();
+        const dim = String(r.dimension || "").trim();
+        if (!coreQ || !dim) continue;
+
+        let groupId: number | null = r.target_group_id
+          ? Number(r.target_group_id)
+          : null;
+        if (!groupId && r.target_group_name) {
+          const targetName = String(r.target_group_name).trim().toLowerCase();
+          const matched = allGroups.find((g) =>
+            g.name.toLowerCase().includes(targetName)
+          );
+          if (matched) groupId = matched.id;
+        }
+
+        stmt.run(
+          dim,
+          groupId,
+          coreQ,
+          r.probing_notes ? String(r.probing_notes).trim() : null,
+          r.purpose ? String(r.purpose).trim() : null,
+          Number(r.sort_order || inserted + 1)
+        );
+        inserted++;
+      }
+
+      logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "CREATE",
+        entityType: "FGD_QUESTION",
+        entityId: inserted,
+        summary: `Mengimpor ${inserted} pertanyaan FGD ke bank pertanyaan`,
+      });
+
+      return NextResponse.json({ ok: true, inserted });
+    }
+
     // Cek Gerbang C & D sebelum membuat/melaksanakan sesi FGD
     const gatesRows = db
       .prepare("SELECT code, status FROM decision_gates WHERE code IN ('C', 'D')")

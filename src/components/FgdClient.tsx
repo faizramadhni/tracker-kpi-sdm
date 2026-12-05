@@ -9,6 +9,8 @@ import {
   Upload,
   ExternalLink,
   Info,
+  Download,
+  Sparkles,
 } from "lucide-react";
 
 const DIMENSIONS = [
@@ -29,6 +31,117 @@ const THEME_CATEGORIES = [
   "Budaya",
   "Lainnya",
 ];
+
+// Template pertanyaan FGD yang diturunkan langsung dari 6 aspek (25+1 butir) instrumen survei
+const SURVEY_BASED_FGD_TEMPLATE = [
+  {
+    sort_order: 1,
+    dimension: "Organisasi",
+    target_group_name: "Semua Kelompok",
+    core_question:
+      "Berdasarkan pengalaman Anda di Yayasan Dar el-Iman, hal apa yang paling membuat Anda merasa bangga atau sebaliknya kurang nyaman bekerja di organisasi ini?",
+    probing_notes:
+      "Gali butir 1-4: perlakuan organisasi kepada pegawai, rasa bangga menyebut tempat kerja, dan kepuasan menyeluruh.",
+    purpose: "Memahami faktor pendorong & penghambat citra serta kepuasan terhadap organisasi",
+  },
+  {
+    sort_order: 2,
+    dimension: "Pekerjaan",
+    target_group_name: "Semua Kelompok",
+    core_question:
+      "Apakah jenis tugas, kejelasan ekspektasi kerja, serta sarana/peralatan yang Anda miliki saat ini sudah mendukung kelancaran pekerjaan sehari-hari?",
+    probing_notes:
+      "Gali butir 5-10: kesesuaian kecakapan dengan tugas, ruang berkreasi, beban kerja, dan ketersediaan alat/sarana kerja.",
+    purpose: "Mengidentifikasi kendala operasional, beban tugas, dan kesenjangan sarana kerja",
+  },
+  {
+    sort_order: 3,
+    dimension: "Pengembangan Diri & Karir",
+    target_group_name: "Semua Kelompok",
+    core_question:
+      "Bagaimana pandangan Anda mengenai kesempatan berkembang, pelatihan kompetensi, kejelasan jenjang karir/promosi, serta umpan balik berkala dari atasan?",
+    probing_notes:
+      "Gali butir 11-15: objektivitas promosi, frekuensi pembinaan atasan, dan kebutuhan pelatihan yang paling mendesak.",
+    purpose: "Memetakan kebutuhan pelatihan, pola pembinaan atasan, dan keadilan peluang karir",
+  },
+  {
+    sort_order: 4,
+    dimension: "Lingkungan Kerja",
+    target_group_name: "Semua Kelompok",
+    core_question:
+      "Bagaimana kualitas kerjasama tim, cara penyelesaian masalah di unit Anda, efektivitas kebijakan/peraturan, serta kenyamanan fasilitas fisik ruang kerja?",
+    probing_notes:
+      "Gali butir 16-19: dinamika tim, peraturan yang dirasa menghambat/membantu, serta kondisi fisik (penerangan, AC, meja kursi).",
+    purpose: "Menemukan isu iklim kerja, kebijakan internal, dan perbaikan fasilitas fisik",
+  },
+  {
+    sort_order: 5,
+    dimension: "Benefit & Kompensasi",
+    target_group_name: "Semua Kelompok",
+    core_question:
+      "Apa masukan paling realistis terkait sistem pengupahan, besaran gaji, dan paket benefit (kesehatan, THR, tunjangan/bonus) dibanding tanggung jawab kerja saat ini?",
+    probing_notes:
+      "Gali butir 20-22: kejelasan skema pengupahan, transparansi komponen gaji, dan prioritas benefit non-tunai.",
+    purpose: "Menggali persepsi keadilan kompensasi dan prioritas perbaikan benefit",
+  },
+  {
+    sort_order: 6,
+    dimension: "Komitmen & Nilai Perusahaan",
+    target_group_name: "Semua Kelompok",
+    core_question:
+      "Sejauh mana optimisme Anda terhadap masa depan Yayasan serta penerapan tata nilai dan daya juang pegawai di unit kerja Anda?",
+    probing_notes:
+      "Gali butir 23-26: kesenjangan antara nilai Yayasan dengan praktik harian, serta saran konkret untuk manajemen.",
+    purpose: "Mengukur internalisasi nilai Yayasan dan menghimpun usulan perbaikan prioritas",
+  },
+];
+
+function parseCsvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cell.trim());
+        cell = "";
+      } else if (ch === "\r" && next === "\n") {
+        row.push(cell.trim());
+        if (row.some((c) => c !== "")) rows.push(row);
+        row = [];
+        cell = "";
+        i++;
+      } else if (ch === "\n") {
+        row.push(cell.trim());
+        if (row.some((c) => c !== "")) rows.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell.trim());
+    if (row.some((c) => c !== "")) rows.push(row);
+  }
+  return rows;
+}
 
 interface FgdGroup {
   id: number;
@@ -169,6 +282,80 @@ export default function FgdClient({ user }: { user: ClientUser }) {
     return true;
   }
 
+  function handleDownloadQuestionTemplate() {
+    const headers = [
+      "urutan",
+      "dimensi",
+      "target_kelompok",
+      "pertanyaan_inti",
+      "probing",
+      "tujuan",
+    ];
+    const escapeCell = (val: string | number) =>
+      `"${String(val).replace(/"/g, '""')}"`;
+
+    const lines = [
+      headers.join(","),
+      ...SURVEY_BASED_FGD_TEMPLATE.map((r) =>
+        [
+          r.sort_order,
+          r.dimension,
+          r.target_group_name,
+          r.core_question,
+          r.probing_notes,
+          r.purpose,
+        ]
+          .map(escapeCell)
+          .join(",")
+      ),
+    ];
+
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "template-pertanyaan-fgd.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleImportQuestionsCsv(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const parsed = parseCsvRows(text.replace(/^\uFEFF/, ""));
+    if (parsed.length < 2) {
+      setMsg("Berkas CSV kosong atau hanya berisi header.");
+      return;
+    }
+
+    const rows = parsed.slice(1).map((cols, idx) => ({
+      sort_order: Number(cols[0]) || idx + 1,
+      dimension: cols[1] || "Organisasi",
+      target_group_name: cols[2] || "",
+      core_question: cols[3] || "",
+      probing_notes: cols[4] || "",
+      purpose: cols[5] || "",
+    })).filter((r) => r.core_question);
+
+    await postFgd(
+      { type: "import_questions", rows },
+      `Berhasil mengimpor ${rows.length} pertanyaan FGD dari CSV.`
+    );
+    e.target.value = "";
+  }
+
+  async function handleLoadSurveyTemplate() {
+    await postFgd(
+      { type: "import_questions", rows: SURVEY_BASED_FGD_TEMPLATE },
+      `Berhasil memuat ${SURVEY_BASED_FGD_TEMPLATE.length} pertanyaan FGD standar (berbasis 6 dimensi & 25 butir survei).`
+    );
+  }
+
   async function handleSessionUpload(
     sessionId: number,
     e: React.ChangeEvent<HTMLInputElement>
@@ -268,6 +455,48 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           {/* TAB 1: Bank Pertanyaan */}
           {tab === "questions" && (
             <div className="space-y-4">
+              {canEdit && (
+                <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      Template & Impor Pertanyaan FGD (Berbasis Form Survei 6 Dimensi)
+                    </p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Unduh template CSV yang sudah dipetakan dari 25 butir survei,
+                      sesuaikan bila perlu, lalu impor ke Bank Pertanyaan.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleDownloadQuestionTemplate}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Unduh Template CSV
+                    </button>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-700 hover:bg-blue-800 text-white rounded-lg cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      Impor CSV
+                      <input
+                        type="file"
+                        accept=".csv,text/csv"
+                        onChange={handleImportQuestionsCsv}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleLoadSurveyTemplate}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Muat Template 6 Dimensi
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {canEdit && (
                 <form
                   onSubmit={async (e) => {
