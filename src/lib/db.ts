@@ -18,6 +18,9 @@ function getPoolConfig(): mysql.PoolOptions {
   const sslEnabled =
     process.env.MYSQL_SSL === "true" || process.env.MYSQL_SSL === "1";
 
+  const allowPublicKeyRetrieval =
+    process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL !== "false" && !sslEnabled;
+
   if (connectionUrl) {
     return {
       uri: connectionUrl,
@@ -26,6 +29,7 @@ function getPoolConfig(): mysql.PoolOptions {
       queueLimit: 0,
       dateStrings: true,
       charset: "utf8mb4",
+      allowPublicKeyRetrieval,
       ...(sslEnabled ? { ssl: { rejectUnauthorized: false } } : {}),
     };
   }
@@ -41,6 +45,7 @@ function getPoolConfig(): mysql.PoolOptions {
     queueLimit: 0,
     dateStrings: true,
     charset: "utf8mb4",
+    allowPublicKeyRetrieval,
     ...(sslEnabled ? { ssl: { rejectUnauthorized: false } } : {}),
   };
 }

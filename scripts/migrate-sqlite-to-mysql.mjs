@@ -64,10 +64,14 @@ function getMysqlConfig() {
   const sslEnabled =
     process.env.MYSQL_SSL === "true" || process.env.MYSQL_SSL === "1";
 
+  const allowPublicKeyRetrieval =
+    process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL !== "false" && !sslEnabled;
+
   if (url) {
     return {
       uri: url,
       charset: "utf8mb4",
+      allowPublicKeyRetrieval,
       ...(sslEnabled ? { ssl: { rejectUnauthorized: false } } : {}),
     };
   }
@@ -78,6 +82,7 @@ function getMysqlConfig() {
     password: process.env.MYSQL_PASSWORD || "",
     database: process.env.MYSQL_DATABASE || "tracker_kpi",
     charset: "utf8mb4",
+    allowPublicKeyRetrieval,
     ...(sslEnabled ? { ssl: { rejectUnauthorized: false } } : {}),
   };
 }
