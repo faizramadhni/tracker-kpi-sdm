@@ -103,6 +103,34 @@ export async function GET() {
   }
   upcomingDates.sort((a, b) => a.date.localeCompare(b.date));
 
+  const hasP1Agg = await queryOne<{
+    tot_n: number | null;
+    weighted_csi: number | null;
+    weighted_sat: number | null;
+  }>(
+    `
+      SELECT
+        SUM(respondent_count) as tot_n,
+        SUM(avg_csi * respondent_count) as weighted_csi,
+        SUM(satisfied_pct * respondent_count) as weighted_sat
+      FROM survey_aggregate_results
+      WHERE round = 'P1' AND unit_id IS NOT NULL AND avg_csi IS NOT NULL
+    `
+  );
+
+  const p1TotN = Number(hasP1Agg?.tot_n || 0);
+  const dynamicAvgCsi =
+    p1TotN > 0 && hasP1Agg?.weighted_csi != null
+      ? Number((Number(hasP1Agg?.weighted_csi) / p1TotN).toFixed(1))
+      : 79.0;
+  const dynamicSatPct =
+    p1TotN > 0 && hasP1Agg?.weighted_sat != null
+      ? Number((Number(hasP1Agg?.weighted_sat) / p1TotN).toFixed(1))
+      : 66.4;
+
+  const gateAOk = gates.some((g) => g.code === "A" && g.status === "TERPENUHI");
+  const gateDOk = gates.some((g) => g.code === "D" && g.status === "TERPENUHI");
+
   return NextResponse.json({
     summary: {
       totalStages,
@@ -122,12 +150,12 @@ export async function GET() {
     upcomingDates: upcomingDates.slice(0, 5),
     mainTasks,
     provisionalBaseline: {
-      label: "SEMENTARA - BELUM VALID",
-      respondents: 125,
-      activeEmployees: 518,
-      responseRatePct: 24.1,
-      avgCsiPct: 79.0,
-      csiGe80Pct: 66.4,
+      label: gateAOk && gateDOk ? "DATA PUTARAN 1 TERKINI" : "SEMENTARA - BELUM VALID",
+      respondents: currentResponded,
+      activeEmployees: currentInvited,
+      responseRatePct: responseRate,
+      avgCsiPct: dynamicAvgCsi,
+      csiGe80Pct: dynamicSatPct,
     },
   });
 }
