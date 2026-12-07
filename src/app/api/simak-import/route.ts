@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import * as XLSX from "xlsx";
 import { requireApiUser } from "@/lib/auth";
 import { queryOne, withTransaction, logAudit } from "@/lib/db";
 
@@ -72,6 +73,38 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
+function findHeaderRowIndex(rows: string[][]): number {
+  return rows.findIndex(
+    (r) =>
+      r.some((c) => c.toLowerCase().includes("unit kerja")) &&
+      r.some((c) => c.toLowerCase().includes("csi index"))
+  );
+}
+
+function parseExcelBuffer(buffer: Buffer): string[][] {
+  const workbook = XLSX.read(buffer, { type: "buffer" });
+  const prioritizedSheets = [
+    ...workbook.SheetNames.filter((n) => n.toLowerCase().includes("respon")),
+    ...workbook.SheetNames.filter((n) => !n.toLowerCase().includes("respon")),
+  ];
+
+  for (const sheetName of prioritizedSheets) {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) continue;
+    const rawRows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+      header: 1,
+      defval: "",
+    });
+    const rows = rawRows
+      .map((r) => (Array.isArray(r) ? r.map((c) => String(c ?? "").trim()) : []))
+      .filter((r) => r.some((c) => c !== ""));
+    if (findHeaderRowIndex(rows) !== -1) {
+      return rows;
+    }
+  }
+  return [];
+}
+
 export async function POST(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser([
     "ADMIN",
@@ -81,29 +114,59 @@ export async function POST(req: NextRequest) {
   if (errorResponse || !user) return errorResponse;
 
   try {
-    const body = await req.json();
-    const csvText = String(body.csvText || "").replace(/^\uFEFF/, "");
-    const round = body.round === "P2" ? "P2" : "P1";
+    const contentType = req.headers.get("content-type") || "";
+    let round: "P1" | "P2" = "P1";
+    let parsed: string[][] = [];
+    let sourceLabel = "CSV";
 
-    if (!csvText) {
-      return NextResponse.json(
-        { error: "Berkas CSV tidak boleh kosong." },
-        { status: 400 }
-      );
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const file = formData.get("file");
+      round = formData.get("round") === "P2" ? "P2" : "P1";
+
+      if (!(file instanceof File)) {
+        return NextResponse.json(
+          { error: "Berkas Excel/CSV wajib diunggah." },
+          { status: 400 }
+        );
+      }
+
+      const lowerName = file.name.toLowerCase();
+      if (lowerName.endsWith(".xlsx") || lowerName.endsWith(".xls")) {
+        const buffer = Buffer.from(await file.arrayBuffer());
+        parsed = parseExcelBuffer(buffer);
+        sourceLabel = "Excel";
+      } else {
+        const csvText = (await file.text()).replace(/^\uFEFF/, "");
+        if (!csvText.trim()) {
+          return NextResponse.json(
+            { error: "Berkas CSV tidak boleh kosong." },
+            { status: 400 }
+          );
+        }
+        parsed = parseCsv(csvText);
+      }
+    } else {
+      const body = await req.json();
+      const csvText = String(body.csvText || "").replace(/^\uFEFF/, "");
+      round = body.round === "P2" ? "P2" : "P1";
+
+      if (!csvText) {
+        return NextResponse.json(
+          { error: "Berkas CSV tidak boleh kosong." },
+          { status: 400 }
+        );
+      }
+      parsed = parseCsv(csvText);
     }
 
-    const parsed = parseCsv(csvText);
-    const headerIdx = parsed.findIndex(
-      (r) =>
-        r.some((c) => c.toLowerCase().includes("unit kerja")) &&
-        r.some((c) => c.toLowerCase().includes("csi index"))
-    );
+    const headerIdx = findHeaderRowIndex(parsed);
 
     if (headerIdx === -1) {
       return NextResponse.json(
         {
           error:
-            "Format header CSV ekspor SIMAK tidak ditemukan (harus memuat kolom 'Unit Kerja' dan 'CSI Index (%)').",
+            "Format header ekspor SIMAK tidak ditemukan (harus memuat kolom 'Unit Kerja' dan 'CSI Index (%)').",
         },
         { status: 400 }
       );
@@ -287,7 +350,7 @@ export async function POST(req: NextRequest) {
       action: "CREATE",
       entityType: "SIMAK_IMPORT",
       entityId: round,
-      summary: `Mengimpor CSV ekspor SIMAK (${round}): ${totalN} responden dari ${byUnit.size} unit kerja (tanpa menyimpan nama/email responden)`,
+      summary: `Mengimpor ${sourceLabel} ekspor SIMAK (${round}): ${totalN} responden dari ${byUnit.size} unit kerja (tanpa menyimpan nama/email responden)`,
     });
 
     return NextResponse.json({

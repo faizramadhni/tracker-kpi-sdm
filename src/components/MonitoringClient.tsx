@@ -130,26 +130,28 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
     }
   }
 
-  async function handleSimakCsvUpload(
+  async function handleSimakUpload(
     e: React.ChangeEvent<HTMLInputElement>
   ) {
     const file = e.target.files?.[0];
     if (!file) return;
     setMsg("");
-    const csvText = await file.text();
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("round", "P1");
+
     const res = await fetch("/api/simak-import", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ csvText, round: "P1" }),
+      body: formData,
     });
     const data = await res.json();
     if (res.ok) {
       setMsg(
-        `Berhasil mengimpor CSV SIMAK: ${data.totalRespondents} responden dari ${data.totalUnits} unit kerja (rata-rata CSI ${data.avgCsiOverall}%). Nama & email responden tidak disimpan.`
+        `Berhasil mengimpor data SIMAK (${file.name}): ${data.totalRespondents} responden dari ${data.totalUnits} unit kerja (rata-rata CSI ${data.avgCsiOverall}%). Nama & email responden tidak disimpan.`
       );
       loadData();
     } else {
-      setMsg(data.error || "Gagal mengimpor CSV SIMAK.");
+      setMsg(data.error || "Gagal mengimpor berkas SIMAK.");
     }
     e.target.value = "";
   }
@@ -360,21 +362,23 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
 
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
             <h2 className="text-sm font-bold text-slate-900">
-              Impor CSV Agregat atau Export SIMAK
+              Impor Excel / CSV Agregat atau Export SIMAK
             </h2>
             <p className="text-xs text-slate-600">
-              Pilih <strong>Impor CSV SIMAK</strong> untuk langsung mengunggah
-              hasil ekspor survei SIMAK (nama & email otomatis dibuang), atau
-              unggah CSV sederhana: <code>unit,jumlah_undangan,jumlah_respons</code>
+              Pilih <strong>Impor Excel / CSV SIMAK</strong> untuk langsung
+              mengunggah hasil ekspor survei SIMAK format <code>.xlsx</code>,{" "}
+              <code>.xls</code>, atau <code>.csv</code> (nama &amp; email
+              otomatis dibuang), atau unggah CSV sederhana:{" "}
+              <code>unit,jumlah_undangan,jumlah_respons</code>
             </p>
             <div className="flex flex-wrap gap-2">
               <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer">
                 <Upload className="w-4 h-4" />
-                Impor CSV Export SIMAK
+                Impor Excel / CSV Export SIMAK
                 <input
                   type="file"
-                  accept=".csv,text/csv"
-                  onChange={handleSimakCsvUpload}
+                  accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                  onChange={handleSimakUpload}
                   className="hidden"
                 />
               </label>
