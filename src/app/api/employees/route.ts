@@ -13,6 +13,27 @@ function findCol(headers: string[], candidates: string[]): number {
   return -1;
 }
 
+function parseTenureYears(raw: string): number {
+  const text = raw.trim().toLowerCase();
+  if (!text) return 0;
+
+  if (/(tahun|thn|th|bulan|bln|hari|hr)/.test(text)) {
+    const yrMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:tahun|thn|th)\b/);
+    const moMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:bulan|bln)\b/);
+    const dyMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:hari|hr)\b/);
+
+    const years = yrMatch ? parseFloat(yrMatch[1].replace(",", ".")) : 0;
+    const months = moMatch ? parseFloat(moMatch[1].replace(",", ".")) : 0;
+    const days = dyMatch ? parseFloat(dyMatch[1].replace(",", ".")) : 0;
+
+    const total = years + months / 12 + days / 365;
+    return isNaN(total) ? 0 : Number(total.toFixed(2));
+  }
+
+  const num = parseFloat(text.replace(",", "."));
+  return isNaN(num) ? 0 : num;
+}
+
 // KHUSUS BIDANG SDM (ADMIN, KOORDINATOR, STAF_SDM). Peran PIMPINAN diblokir.
 export async function GET() {
   const { errorResponse } = await requireApiUser([
@@ -137,9 +158,8 @@ export async function POST(req: NextRequest) {
               : "Staf / Fungsional";
           const empStatus =
             colStatus !== -1 && r[colStatus] ? r[colStatus].trim() : "Aktif";
-          const tenureRaw =
-            colTenure !== -1 ? parseFloat((r[colTenure] || "0").replace(",", ".")) : 0;
-          const tenureYears = isNaN(tenureRaw) ? 0 : tenureRaw;
+          const tenureYears =
+            colTenure !== -1 ? parseTenureYears(r[colTenure] || "") : 0;
           const isActive = empStatus.toLowerCase() === "nonaktif" ? 0 : 1;
 
           let unitId: number | null = null;
