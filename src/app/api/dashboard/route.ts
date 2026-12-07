@@ -54,11 +54,11 @@ export async function GET() {
 
   // Monitoring snapshot terbaru per unit
   const monitoring = await queryOne<{
-    invited: number | null;
     responded: number | null;
+    snapshot_count: number;
   }>(
     `
-      SELECT SUM(s.invited_count) as invited, SUM(s.responded_count) as responded
+      SELECT SUM(s.responded_count) as responded, COUNT(s.id) as snapshot_count
       FROM survey_monitoring_snapshots s
       INNER JOIN (
         SELECT unit_id, MAX(id) as max_id
@@ -68,10 +68,16 @@ export async function GET() {
     `
   );
 
-  const activeEmployees = Number(settings.active_employees_total || 518);
-  const hasMonitoringData = Boolean(monitoring && monitoring.invited);
+  const unitTotals = await queryOne<{ total_active: number | null }>(
+    "SELECT SUM(active_employees) as total_active FROM units WHERE active_employees > 0"
+  );
+
+  const activeEmployees = Number(
+    unitTotals?.total_active || settings.active_employees_total || 518
+  );
+  const hasMonitoringData = Number(monitoring?.snapshot_count || 0) > 0;
   const currentResponded = hasMonitoringData ? Number(monitoring?.responded || 0) : 125;
-  const currentInvited = hasMonitoringData ? Number(monitoring?.invited || 0) : activeEmployees;
+  const currentInvited = activeEmployees;
   const responseRate =
     currentInvited > 0
       ? Number(((currentResponded / currentInvited) * 100).toFixed(1))

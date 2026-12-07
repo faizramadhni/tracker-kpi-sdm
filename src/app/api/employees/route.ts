@@ -208,6 +208,29 @@ export async function POST(req: NextRequest) {
           SET u.active_employees = c.cnt
         `);
 
+        // Bersihkan unit dummy awal yang tidak punya pegawai maupun data survei
+        await conn.execute(`
+          DELETE u FROM units u
+          LEFT JOIN employees e ON e.unit_id = u.id
+          LEFT JOIN survey_monitoring_snapshots s ON s.unit_id = u.id
+          LEFT JOIN survey_aggregate_results r ON r.unit_id = u.id
+          LEFT JOIN survey_nudge_logs n ON n.unit_id = u.id
+          WHERE e.id IS NULL AND s.id IS NULL AND r.id IS NULL AND n.id IS NULL
+        `);
+
+        // Sinkronkan invited_count pada snapshot terbaru dengan active_employees
+        await conn.execute(`
+          UPDATE survey_monitoring_snapshots s
+          INNER JOIN (
+            SELECT unit_id, MAX(id) as max_id
+            FROM survey_monitoring_snapshots
+            GROUP BY unit_id
+          ) latest ON s.id = latest.max_id
+          INNER JOIN units u ON u.id = s.unit_id
+          SET s.invited_count = u.active_employees
+          WHERE u.active_employees > 0
+        `);
+
         const [totRows] = await conn.query<RowDataPacket[]>(
           "SELECT COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif'"
         );

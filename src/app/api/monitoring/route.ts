@@ -16,7 +16,10 @@ export async function GET() {
   }>(
     `
       SELECT u.id, u.name, u.active_employees,
-        COALESCE(latest.invited_count, u.active_employees) as invited_count,
+        CASE
+          WHEN u.active_employees > 0 THEN u.active_employees
+          ELSE COALESCE(latest.invited_count, 0)
+        END as invited_count,
         COALESCE(latest.responded_count, 0) as responded_count,
         latest.recorded_at
       FROM units u
@@ -29,6 +32,7 @@ export async function GET() {
           GROUP BY unit_id
         ) s2 ON s1.id = s2.max_id
       ) latest ON u.id = latest.unit_id
+      WHERE u.active_employees > 0 OR latest.id IS NOT NULL
       ORDER BY u.id ASC
     `
   );
