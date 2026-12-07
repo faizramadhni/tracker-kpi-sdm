@@ -1,32 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryAll, queryOne, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-  const tasks = db
-    .prepare(
-      "SELECT * FROM workplan_tasks ORDER BY COALESCE(parent_id, id) ASC, parent_id IS NOT NULL ASC, code ASC, id ASC"
-    )
-    .all();
+  const tasks = await queryAll(
+    "SELECT * FROM workplan_tasks ORDER BY COALESCE(parent_id, id) ASC, (parent_id IS NOT NULL) ASC, code ASC, id ASC"
+  );
 
-  const dateLogs = db
-    .prepare(
-      `
+  const dateLogs = await queryAll(
+    `
       SELECT l.*, t.code as task_code, t.title as task_title
       FROM workplan_date_logs l
       JOIN workplan_tasks t ON l.task_id = t.id
       ORDER BY l.id DESC LIMIT 100
     `
-    )
-    .all();
+  );
 
-  const gates = db
-    .prepare("SELECT code, status FROM decision_gates")
-    .all() as Array<{ code: string; status: string }>;
+  const gates = await queryAll<{ code: string; status: string }>(
+    "SELECT code, status FROM decision_gates"
+  );
 
   return NextResponse.json({ tasks, dateLogs, gates });
 }
@@ -55,10 +50,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const parent = db
-      .prepare("SELECT code FROM workplan_tasks WHERE id = ?")
-      .get(parentId) as { code: string } | undefined;
+    const parent = await queryOne<{ code: string }>(
+      "SELECT code FROM workplan_tasks WHERE id = ?",
+      [parentId]
+    );
     if (!parent) {
       return NextResponse.json(
         { error: "Tahap induk tidak ditemukan." },
@@ -66,35 +61,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const subCount = (
-      db
-        .prepare("SELECT COUNT(*) as cnt FROM workplan_tasks WHERE parent_id = ?")
-        .get(parentId) as { cnt: number }
-    ).cnt;
+    const subCountRow = await queryOne<{ cnt: number }>(
+      "SELECT COUNT(*) as cnt FROM workplan_tasks WHERE parent_id = ?",
+      [parentId]
+    );
+    const subCount = Number(subCountRow?.cnt ?? 0);
     const subCode = `${parent.code}.${subCount + 1}`;
 
-    const res = db
-      .prepare(
-        `
+    const res = await execute(
+      `
       INSERT INTO workplan_tasks
       (parent_id, code, title, output_evidence, pic, start_date, end_date, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'BELUM')
-    `
-      )
-      .run(parentId, subCode, title, outputEvidence, pic, startDate, endDate);
+    `,
+      [parentId, subCode, title, outputEvidence, pic, startDate, endDate]
+    );
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,
       action: "CREATE",
       entityType: "WORKPLAN_TASK",
-      entityId: Number(res.lastInsertRowid),
+      entityId: Number(res.insertId),
       summary: `Menambahkan sub-tugas ${subCode}: ${title}`,
       newValue: { parent_id: parentId, code: subCode, title, pic, startDate, endDate },
     });
 
-    return NextResponse.json({ ok: true, id: Number(res.lastInsertRowid) });
+    return NextResponse.json({ ok: true, id: Number(res.insertId) });
   } catch (err) {
     console.error("Create subtask error:", err);
     return NextResponse.json(
@@ -119,23 +113,18 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "ID tugas wajib diisi." }, { status: 400 });
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT * FROM workplan_tasks WHERE id = ?")
-      .get(id) as
-      | {
-          id: number;
-          code: string;
-          title: string;
-          status: string;
-          start_date: string;
-          end_date: string;
-          actual_end_date: string | null;
-          required_gate_code: string | null;
-          evidence_file_path: string | null;
-          evidence_link: string | null;
-        }
-      | undefined;
+    const existing = await queryOne<{
+      id: number;
+      code: string;
+      title: string;
+      status: string;
+      start_date: string;
+      end_date: string;
+      actual_end_date: string | null;
+      required_gate_code: string | null;
+      evidence_file_path: string | null;
+      evidence_link: string | null;
+    }>("SELECT * FROM workplan_tasks WHERE id = ?", [id]);
 
     if (!existing) {
       return NextResponse.json({ error: "Tugas tidak ditemukan." }, { status: 404 });
@@ -163,9 +152,10 @@ export async function PATCH(req: NextRequest) {
       existing.required_gate_code &&
       ["BERJALAN", "SELESAI"].includes(newStatus)
     ) {
-      const gate = db
-        .prepare("SELECT status FROM decision_gates WHERE code = ?")
-        .get(existing.required_gate_code) as { status: string } | undefined;
+      const gate = await queryOne<{ status: string }>(
+        "SELECT status FROM decision_gates WHERE code = ?",
+        [existing.required_gate_code]
+      );
       if (!gate || gate.status !== "TERPENUHI") {
         return NextResponse.json(
           {
@@ -205,42 +195,44 @@ export async function PATCH(req: NextRequest) {
         ? new Date().toISOString().slice(0, 10)
         : newActualEnd;
 
-    db.prepare(
+    await execute(
       `
       UPDATE workplan_tasks
       SET status = ?, start_date = ?, end_date = ?, actual_end_date = ?,
-          evidence_file_path = ?, evidence_link = ?, updated_at = datetime('now')
+          evidence_file_path = ?, evidence_link = ?, updated_at = NOW()
       WHERE id = ?
-    `
-    ).run(
-      newStatus,
-      newStart,
-      newEnd,
-      finalActualEnd,
-      newFile,
-      newLink,
-      id
+    `,
+      [
+        newStatus,
+        newStart,
+        newEnd,
+        finalActualEnd,
+        newFile,
+        newLink,
+        id,
+      ]
     );
 
     if (datesChanged) {
-      db.prepare(
+      await execute(
         `
         INSERT INTO workplan_date_logs
         (task_id, old_start, old_end, new_start, new_end, reason, changed_by)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `
-      ).run(
-        id,
-        existing.start_date,
-        existing.end_date,
-        newStart,
-        newEnd,
-        dateChangeReason,
-        user.name
+      `,
+        [
+          id,
+          existing.start_date,
+          existing.end_date,
+          newStart,
+          newEnd,
+          dateChangeReason,
+          user.name,
+        ]
       );
     }
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

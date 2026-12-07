@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, logAudit, UserRole } from "@/lib/db";
+import { queryOne, logAudit, UserRole } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth-utils";
 import { setSessionCookie } from "@/lib/auth";
 
@@ -16,22 +16,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const user = db
-      .prepare(
-        "SELECT id, username, name, role, job_title, password_hash, is_active FROM users WHERE LOWER(username) = ?"
-      )
-      .get(username) as
-      | {
-          id: number;
-          username: string;
-          name: string;
-          role: UserRole;
-          job_title: string;
-          password_hash: string;
-          is_active: number;
-        }
-      | undefined;
+    const user = await queryOne<{
+      id: number;
+      username: string;
+      name: string;
+      role: UserRole;
+      job_title: string;
+      password_hash: string;
+      is_active: number;
+    }>(
+      "SELECT id, username, name, role, job_title, password_hash, is_active FROM users WHERE LOWER(username) = ?",
+      [username]
+    );
 
     if (!user || !user.is_active || !verifyPassword(password, user.password_hash)) {
       return NextResponse.json(
@@ -47,7 +43,7 @@ export async function POST(req: NextRequest) {
       role: user.role,
     });
 
-    logAudit({
+    await logAudit({
       userId: user.id,
       userName: user.name,
       userRole: user.role,

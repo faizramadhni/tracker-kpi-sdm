@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryAll, queryOne, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-  const units = db
-    .prepare(
-      `
+  const units = await queryAll<{
+    id: number;
+    name: string;
+    active_employees: number;
+    invited_count: number;
+    responded_count: number;
+    recorded_at: string | null;
+  }>(
+    `
       SELECT u.id, u.name, u.active_employees,
         COALESCE(latest.invited_count, u.active_employees) as invited_count,
         COALESCE(latest.responded_count, 0) as responded_count,
@@ -26,32 +31,20 @@ export async function GET() {
       ) latest ON u.id = latest.unit_id
       ORDER BY u.id ASC
     `
-    )
-    .all() as Array<{
-    id: number;
-    name: string;
-    active_employees: number;
-    invited_count: number;
-    responded_count: number;
-    recorded_at: string | null;
-  }>;
+  );
 
-  const nudgeLogs = db
-    .prepare(
-      `
+  const nudgeLogs = await queryAll(
+    `
       SELECT n.*, u.name as unit_name
       FROM survey_nudge_logs n
       LEFT JOIN units u ON n.unit_id = u.id
       ORDER BY n.id DESC LIMIT 100
     `
-    )
-    .all();
+  );
 
-  const settingsRows = db
-    .prepare(
-      "SELECT key, value FROM system_settings WHERE key IN ('target_response_rate', 'survey_close_date')"
-    )
-    .all() as Array<{ key: string; value: string }>;
+  const settingsRows = await queryAll<{ key: string; value: string }>(
+    "SELECT `key`, value FROM system_settings WHERE `key` IN ('target_response_rate', 'survey_close_date')"
+  );
   const settings: Record<string, string> = {};
   for (const r of settingsRows) settings[r.key] = r.value;
 
@@ -68,7 +61,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const db = getDb();
 
     if (body.type === "nudge") {
       const unitId = body.unit_id ? Number(body.unit_id) : null;
@@ -85,11 +77,12 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      db.prepare(
-        "INSERT INTO survey_nudge_logs (unit_id, action_date, action_taken, pic, created_by) VALUES (?, ?, ?, ?, ?)"
-      ).run(unitId, actionDate, actionTaken, pic, user.name);
+      await execute(
+        "INSERT INTO survey_nudge_logs (unit_id, action_date, action_taken, pic, created_by) VALUES (?, ?, ?, ?, ?)",
+        [unitId, actionDate, actionTaken, pic, user.name]
+      );
 
-      logAudit({
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,
@@ -113,24 +106,24 @@ export async function POST(req: NextRequest) {
           },
         ];
 
-    const insertStmt = db.prepare(
-      "INSERT INTO survey_monitoring_snapshots (unit_id, invited_count, responded_count, recorded_by) VALUES (?, ?, ?, ?)"
-    );
-
     let inserted = 0;
     for (const r of rows) {
       let unitId = r.unit_id ? Number(r.unit_id) : 0;
       if (!unitId && r.unit_name) {
-        const u = db
-          .prepare("SELECT id FROM units WHERE LOWER(name) = LOWER(?)")
-          .get(String(r.unit_name).trim()) as { id: number } | undefined;
+        const u = await queryOne<{ id: number }>(
+          "SELECT id FROM units WHERE LOWER(name) = LOWER(?)",
+          [String(r.unit_name).trim()]
+        );
         if (u) unitId = u.id;
       }
       if (!unitId) continue;
 
       const invited = Math.max(0, Number(r.invited_count || 0));
       const responded = Math.max(0, Number(r.responded_count || 0));
-      insertStmt.run(unitId, invited, responded, user.name);
+      await execute(
+        "INSERT INTO survey_monitoring_snapshots (unit_id, invited_count, responded_count, recorded_by) VALUES (?, ?, ?, ?)",
+        [unitId, invited, responded, user.name]
+      );
       inserted++;
     }
 
@@ -141,7 +134,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

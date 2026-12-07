@@ -1,6 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
-import path from "node:path";
-import fs from "node:fs";
+import mysql, { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { hashPassword } from "./auth-utils";
 
 export type UserRole =
@@ -10,528 +8,408 @@ export type UserRole =
   | "STAF_SDM"
   | "PIMPINAN";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "tracker_kpi.db");
-
 declare global {
-  var __kpiDb: DatabaseSync | undefined;
+  var __kpiMysqlPool: Pool | undefined;
+  var __kpiDbInitPromise: Promise<void> | undefined;
 }
 
-function createSchema(db: DatabaseSync) {
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
+function getPoolConfig(): mysql.PoolOptions {
+  const connectionUrl = process.env.DATABASE_URL || process.env.MYSQL_URL;
+  const sslEnabled =
+    process.env.MYSQL_SSL === "true" || process.env.MYSQL_SSL === "1";
 
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      username TEXT NOT NULL UNIQUE,
-      name TEXT NOT NULL,
-      role TEXT NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN')),
-      job_title TEXT NOT NULL,
-      password_hash TEXT NOT NULL,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+  if (connectionUrl) {
+    return {
+      uri: connectionUrl,
+      waitForConnections: true,
+      connectionLimit: 10,
+      queueLimit: 0,
+      dateStrings: true,
+      charset: "utf8mb4",
+      ...(sslEnabled ? { ssl: { rejectUnauthorized: false } } : {}),
+    };
+  }
 
-    CREATE TABLE IF NOT EXISTS system_settings (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL,
-      description TEXT,
-      updated_by INTEGER,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS audit_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER,
-      user_name TEXT NOT NULL,
-      user_role TEXT NOT NULL,
-      action TEXT NOT NULL,
-      entity_type TEXT NOT NULL,
-      entity_id TEXT,
-      summary TEXT NOT NULL,
-      old_value TEXT,
-      new_value TEXT,
-      reason TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS decision_gates (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      code TEXT NOT NULL UNIQUE,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'BELUM' CHECK (status IN ('BELUM', 'TERPENUHI')),
-      approved_by TEXT,
-      approved_at TEXT,
-      evidence_url TEXT,
-      notes TEXT
-    );
-
-    CREATE TABLE IF NOT EXISTS workplan_tasks (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      parent_id INTEGER REFERENCES workplan_tasks(id) ON DELETE CASCADE,
-      code TEXT NOT NULL,
-      title TEXT NOT NULL,
-      output_evidence TEXT NOT NULL,
-      pic TEXT NOT NULL,
-      start_date TEXT NOT NULL,
-      end_date TEXT NOT NULL,
-      actual_end_date TEXT,
-      status TEXT NOT NULL DEFAULT 'BELUM' CHECK (status IN ('BELUM', 'BERJALAN', 'SELESAI', 'TERLAMBAT', 'TERBLOKIR')),
-      dependency_codes TEXT,
-      required_gate_code TEXT,
-      schedule_warning TEXT,
-      evidence_file_path TEXT,
-      evidence_link TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS workplan_date_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      task_id INTEGER NOT NULL REFERENCES workplan_tasks(id) ON DELETE CASCADE,
-      old_start TEXT NOT NULL,
-      old_end TEXT NOT NULL,
-      new_start TEXT NOT NULL,
-      new_end TEXT NOT NULL,
-      reason TEXT NOT NULL,
-      changed_by TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS data_documents (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      category TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'DIMINTA' CHECK (status IN ('DIMINTA', 'DITERIMA', 'DIVERIFIKASI', 'DITOLAK')),
-      pic TEXT NOT NULL,
-      due_date TEXT,
-      received_date TEXT,
-      blocking_stage_code TEXT,
-      notes TEXT,
-      file_path TEXT,
-      version TEXT NOT NULL DEFAULT 'v1.0',
-      owner_name TEXT NOT NULL,
-      approved_by TEXT,
-      approved_at TEXT,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS units (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL UNIQUE,
-      parent_unit_id INTEGER REFERENCES units(id),
-      active_employees INTEGER NOT NULL DEFAULT 0
-    );
-
-    -- Data pegawai internal Bidang SDM (nama, NIP, email hanya diakses oleh Bidang SDM, dilarang untuk Pimpinan)
-    CREATE TABLE IF NOT EXISTS employees (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      nip TEXT NOT NULL UNIQUE,
-      nama TEXT NOT NULL,
-      email TEXT,
-      unit_id INTEGER REFERENCES units(id),
-      job_level TEXT NOT NULL,
-      employment_status TEXT NOT NULL DEFAULT 'Aktif',
-      tenure_years REAL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS survey_monitoring_snapshots (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      unit_id INTEGER NOT NULL REFERENCES units(id),
-      invited_count INTEGER NOT NULL DEFAULT 0,
-      responded_count INTEGER NOT NULL DEFAULT 0,
-      recorded_at TEXT NOT NULL DEFAULT (datetime('now')),
-      recorded_by TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS survey_nudge_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      unit_id INTEGER REFERENCES units(id),
-      action_date TEXT NOT NULL,
-      action_taken TEXT NOT NULL,
-      pic TEXT NOT NULL,
-      created_by TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS survey_aggregate_results (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      round TEXT NOT NULL CHECK (round IN ('P1', 'P2')),
-      unit_id INTEGER REFERENCES units(id),
-      job_level TEXT,
-      dimension TEXT NOT NULL,
-      respondent_count INTEGER NOT NULL DEFAULT 0,
-      avg_csi REAL,
-      satisfied_pct REAL,
-      enps_promoter_pct REAL,
-      enps_passive_pct REAL,
-      enps_detractor_pct REAL,
-      imported_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS priority_issues (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      problem_statement TEXT NOT NULL,
-      evidence TEXT,
-      root_cause TEXT,
-      is_hypothesis INTEGER NOT NULL DEFAULT 1,
-      impact_score INTEGER DEFAULT 3,
-      urgency_score INTEGER DEFAULT 3,
-      cost_score INTEGER DEFAULT 3,
-      risk_score INTEGER DEFAULT 3,
-      feasibility_score INTEGER DEFAULT 3,
-      priority_level TEXT DEFAULT 'SEDANG',
-      intervention_plan TEXT,
-      pic TEXT,
-      schedule TEXT,
-      estimated_cost REAL,
-      output_target TEXT,
-      outcome_indicator TEXT,
-      eval_method TEXT,
-      status TEXT NOT NULL DEFAULT 'TERBUKA',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS fgd_job_groups (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      level_mapping_desc TEXT NOT NULL,
-      target_participants INTEGER NOT NULL DEFAULT 7,
-      sort_order INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS fgd_questions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      dimension TEXT NOT NULL,
-      target_group_id INTEGER REFERENCES fgd_job_groups(id),
-      core_question TEXT NOT NULL,
-      probing_notes TEXT,
-      purpose TEXT,
-      sort_order INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS fgd_sessions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      group_id INTEGER NOT NULL REFERENCES fgd_job_groups(id),
-      session_date TEXT NOT NULL,
-      session_time TEXT NOT NULL,
-      location TEXT NOT NULL,
-      duration_minutes INTEGER NOT NULL DEFAULT 90,
-      facilitator TEXT NOT NULL,
-      notetaker TEXT NOT NULL,
-      participant_count INTEGER NOT NULL DEFAULT 0,
-      participant_notes_internal TEXT,
-      logistics_needs TEXT,
-      invitation_status TEXT NOT NULL DEFAULT 'Direncanakan',
-      budget_item_id INTEGER,
-      prep_checklist TEXT,
-      recording_or_doc_path TEXT,
-      status TEXT NOT NULL DEFAULT 'Terjadwal'
-    );
-
-    CREATE TABLE IF NOT EXISTS fgd_notes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      session_id INTEGER NOT NULL REFERENCES fgd_sessions(id) ON DELETE CASCADE,
-      question_id INTEGER REFERENCES fgd_questions(id),
-      structured_notes TEXT NOT NULL,
-      created_by TEXT NOT NULL,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS fgd_qualitative_themes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      session_id INTEGER NOT NULL REFERENCES fgd_sessions(id) ON DELETE CASCADE,
-      theme_category TEXT NOT NULL,
-      frequency INTEGER NOT NULL DEFAULT 1,
-      anonymized_quote TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS issue_fgd_links (
-      issue_id INTEGER NOT NULL REFERENCES priority_issues(id) ON DELETE CASCADE,
-      fgd_session_id INTEGER NOT NULL REFERENCES fgd_sessions(id) ON DELETE CASCADE,
-      PRIMARY KEY (issue_id, fgd_session_id)
-    );
-
-    CREATE TABLE IF NOT EXISTS risks_issues (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      logged_date TEXT NOT NULL,
-      description TEXT NOT NULL,
-      related_stage_code TEXT,
-      impact TEXT NOT NULL,
-      risk_level TEXT NOT NULL CHECK (risk_level IN ('RENDAH', 'SEDANG', 'TINGGI', 'KRITIS')),
-      mitigation TEXT NOT NULL,
-      pic TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'TERBUKA' CHECK (status IN ('TERBUKA', 'MITIGASI', 'SELESAI')),
-      due_date TEXT,
-      created_by TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS budget_items (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      category TEXT NOT NULL,
-      description TEXT NOT NULL,
-      planned_amount REAL,
-      actual_amount REAL,
-      status TEXT NOT NULL DEFAULT 'Belum Diisi',
-      evidence_path TEXT,
-      updated_by TEXT,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
+  return {
+    host: process.env.MYSQL_HOST || "localhost",
+    port: Number(process.env.MYSQL_PORT || 3306),
+    user: process.env.MYSQL_USER || "root",
+    password: process.env.MYSQL_PASSWORD || "",
+    database: process.env.MYSQL_DATABASE || "tracker_kpi",
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+    dateStrings: true,
+    charset: "utf8mb4",
+    ...(sslEnabled ? { ssl: { rejectUnauthorized: false } } : {}),
+  };
 }
 
-function seedDatabase(db: DatabaseSync) {
-  const userCount = (
-    db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number }
-  ).cnt;
+function getPool(): Pool {
+  if (!global.__kpiMysqlPool) {
+    global.__kpiMysqlPool = mysql.createPool(getPoolConfig());
+  }
+  return global.__kpiMysqlPool;
+}
+
+const SCHEMA_STATEMENTS: string[] = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(191) NOT NULL UNIQUE,
+    name VARCHAR(255) NOT NULL,
+    role VARCHAR(50) NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN')),
+    job_title VARCHAR(255) NOT NULL,
+    password_hash TEXT NOT NULL,
+    is_active TINYINT NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS system_settings (
+    \`key\` VARCHAR(191) NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL,
+    description TEXT,
+    updated_by INT,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS audit_logs (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT,
+    user_name VARCHAR(255) NOT NULL,
+    user_role VARCHAR(50) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    entity_type VARCHAR(100) NOT NULL,
+    entity_id VARCHAR(191),
+    summary TEXT NOT NULL,
+    old_value MEDIUMTEXT,
+    new_value MEDIUMTEXT,
+    reason TEXT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS decision_gates (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    title VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'BELUM' CHECK (status IN ('BELUM', 'TERPENUHI')),
+    approved_by VARCHAR(255),
+    approved_at VARCHAR(50),
+    evidence_url TEXT,
+    notes TEXT
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS workplan_tasks (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    parent_id INT NULL,
+    code VARCHAR(50) NOT NULL,
+    title VARCHAR(500) NOT NULL,
+    output_evidence TEXT NOT NULL,
+    pic VARCHAR(255) NOT NULL,
+    start_date VARCHAR(30) NOT NULL,
+    end_date VARCHAR(30) NOT NULL,
+    actual_end_date VARCHAR(30),
+    status VARCHAR(30) NOT NULL DEFAULT 'BELUM' CHECK (status IN ('BELUM', 'BERJALAN', 'SELESAI', 'TERLAMBAT', 'TERBLOKIR')),
+    dependency_codes VARCHAR(255),
+    required_gate_code VARCHAR(20),
+    schedule_warning TEXT,
+    evidence_file_path TEXT,
+    evidence_link TEXT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_workplan_parent FOREIGN KEY (parent_id) REFERENCES workplan_tasks(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS workplan_date_logs (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    task_id INT NOT NULL,
+    old_start VARCHAR(30) NOT NULL,
+    old_end VARCHAR(30) NOT NULL,
+    new_start VARCHAR(30) NOT NULL,
+    new_end VARCHAR(30) NOT NULL,
+    reason TEXT NOT NULL,
+    changed_by VARCHAR(255) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_date_logs_task FOREIGN KEY (task_id) REFERENCES workplan_tasks(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS data_documents (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(500) NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'DIMINTA' CHECK (status IN ('DIMINTA', 'DITERIMA', 'DIVERIFIKASI', 'DITOLAK')),
+    pic VARCHAR(255) NOT NULL,
+    due_date VARCHAR(30),
+    received_date VARCHAR(30),
+    blocking_stage_code VARCHAR(50),
+    notes TEXT,
+    file_path TEXT,
+    version VARCHAR(50) NOT NULL DEFAULT 'v1.0',
+    owner_name VARCHAR(255) NOT NULL,
+    approved_by VARCHAR(255),
+    approved_at VARCHAR(50),
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS units (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(191) NOT NULL UNIQUE,
+    parent_unit_id INT NULL,
+    active_employees INT NOT NULL DEFAULT 0,
+    CONSTRAINT fk_units_parent FOREIGN KEY (parent_unit_id) REFERENCES units(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS employees (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    nip VARCHAR(100) NOT NULL UNIQUE,
+    nama VARCHAR(255) NOT NULL,
+    email VARCHAR(255),
+    unit_id INT NULL,
+    job_level VARCHAR(255) NOT NULL,
+    employment_status VARCHAR(100) NOT NULL DEFAULT 'Aktif',
+    tenure_years DOUBLE DEFAULT 0,
+    is_active TINYINT NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_employees_unit FOREIGN KEY (unit_id) REFERENCES units(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS survey_monitoring_snapshots (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    unit_id INT NOT NULL,
+    invited_count INT NOT NULL DEFAULT 0,
+    responded_count INT NOT NULL DEFAULT 0,
+    recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    recorded_by VARCHAR(255) NOT NULL,
+    CONSTRAINT fk_snapshots_unit FOREIGN KEY (unit_id) REFERENCES units(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS survey_nudge_logs (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    unit_id INT NULL,
+    action_date VARCHAR(30) NOT NULL,
+    action_taken TEXT NOT NULL,
+    pic VARCHAR(255) NOT NULL,
+    created_by VARCHAR(255) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_nudge_unit FOREIGN KEY (unit_id) REFERENCES units(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS survey_aggregate_results (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    round VARCHAR(10) NOT NULL CHECK (round IN ('P1', 'P2')),
+    unit_id INT NULL,
+    job_level VARCHAR(255),
+    dimension VARCHAR(255) NOT NULL,
+    respondent_count INT NOT NULL DEFAULT 0,
+    avg_csi DOUBLE,
+    satisfied_pct DOUBLE,
+    enps_promoter_pct DOUBLE,
+    enps_passive_pct DOUBLE,
+    enps_detractor_pct DOUBLE,
+    imported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_agg_unit FOREIGN KEY (unit_id) REFERENCES units(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS priority_issues (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    problem_statement TEXT NOT NULL,
+    evidence TEXT,
+    root_cause TEXT,
+    is_hypothesis TINYINT NOT NULL DEFAULT 1,
+    impact_score INT DEFAULT 3,
+    urgency_score INT DEFAULT 3,
+    cost_score INT DEFAULT 3,
+    risk_score INT DEFAULT 3,
+    feasibility_score INT DEFAULT 3,
+    priority_level VARCHAR(50) DEFAULT 'SEDANG',
+    intervention_plan TEXT,
+    pic VARCHAR(255),
+    schedule VARCHAR(255),
+    estimated_cost DOUBLE,
+    output_target TEXT,
+    outcome_indicator TEXT,
+    eval_method TEXT,
+    status VARCHAR(50) NOT NULL DEFAULT 'TERBUKA',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_job_groups (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    level_mapping_desc TEXT NOT NULL,
+    target_participants INT NOT NULL DEFAULT 7,
+    sort_order INT NOT NULL DEFAULT 1
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_questions (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    dimension VARCHAR(255) NOT NULL,
+    target_group_id INT NULL,
+    core_question TEXT NOT NULL,
+    probing_notes TEXT,
+    purpose TEXT,
+    sort_order INT NOT NULL DEFAULT 1,
+    CONSTRAINT fk_fgd_q_group FOREIGN KEY (target_group_id) REFERENCES fgd_job_groups(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_sessions (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    group_id INT NOT NULL,
+    session_date VARCHAR(30) NOT NULL,
+    session_time VARCHAR(30) NOT NULL,
+    location VARCHAR(255) NOT NULL,
+    duration_minutes INT NOT NULL DEFAULT 90,
+    facilitator VARCHAR(255) NOT NULL,
+    notetaker VARCHAR(255) NOT NULL,
+    participant_count INT NOT NULL DEFAULT 0,
+    participant_notes_internal TEXT,
+    logistics_needs TEXT,
+    invitation_status VARCHAR(100) NOT NULL DEFAULT 'Direncanakan',
+    budget_item_id INT NULL,
+    prep_checklist TEXT,
+    recording_or_doc_path TEXT,
+    status VARCHAR(50) NOT NULL DEFAULT 'Terjadwal',
+    CONSTRAINT fk_fgd_s_group FOREIGN KEY (group_id) REFERENCES fgd_job_groups(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_notes (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    question_id INT NULL,
+    structured_notes MEDIUMTEXT NOT NULL,
+    created_by VARCHAR(255) NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_fgd_notes_session FOREIGN KEY (session_id) REFERENCES fgd_sessions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_fgd_notes_question FOREIGN KEY (question_id) REFERENCES fgd_questions(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_qualitative_themes (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    theme_category VARCHAR(255) NOT NULL,
+    frequency INT NOT NULL DEFAULT 1,
+    anonymized_quote TEXT NOT NULL,
+    CONSTRAINT fk_fgd_themes_session FOREIGN KEY (session_id) REFERENCES fgd_sessions(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS issue_fgd_links (
+    issue_id INT NOT NULL,
+    fgd_session_id INT NOT NULL,
+    PRIMARY KEY (issue_id, fgd_session_id),
+    CONSTRAINT fk_link_issue FOREIGN KEY (issue_id) REFERENCES priority_issues(id) ON DELETE CASCADE,
+    CONSTRAINT fk_link_session FOREIGN KEY (fgd_session_id) REFERENCES fgd_sessions(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS risks_issues (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    logged_date VARCHAR(30) NOT NULL,
+    description TEXT NOT NULL,
+    related_stage_code VARCHAR(50),
+    impact TEXT NOT NULL,
+    risk_level VARCHAR(30) NOT NULL CHECK (risk_level IN ('RENDAH', 'SEDANG', 'TINGGI', 'KRITIS')),
+    mitigation TEXT NOT NULL,
+    pic VARCHAR(255) NOT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'TERBUKA' CHECK (status IN ('TERBUKA', 'MITIGASI', 'SELESAI')),
+    due_date VARCHAR(30),
+    created_by VARCHAR(255) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS budget_items (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    category VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    planned_amount DOUBLE,
+    actual_amount DOUBLE,
+    status VARCHAR(50) NOT NULL DEFAULT 'Belum Diisi',
+    evidence_path TEXT,
+    updated_by VARCHAR(255),
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+];
+
+async function createSchema(pool: Pool): Promise<void> {
+  for (const stmt of SCHEMA_STATEMENTS) {
+    await pool.query(stmt);
+  }
+}
+
+async function seedDatabase(pool: Pool): Promise<void> {
+  const [countRows] = await pool.query<RowDataPacket[]>(
+    "SELECT COUNT(*) as cnt FROM users"
+  );
+  const userCount = Number(countRows[0]?.cnt ?? 0);
   if (userCount > 0) return;
 
   // 1. Users (gunakan NIY sebagai username & kata sandi awal untuk SDM)
-  const insertUser = db.prepare(
-    "INSERT INTO users (username, name, role, job_title, password_hash) VALUES (?, ?, ?, ?, ?)"
-  );
-  insertUser.run(
-    "24041541",
-    "Faiz Ramadhani",
-    "SUPER_ADMIN",
-    "Staff Bidang SDM",
-    hashPassword("24041541")
-  );
-  insertUser.run(
-    "17041065",
-    "Redo Pratama Harista",
-    "ADMIN",
-    "Kepala Bidang SDM",
-    hashPassword("17041065")
-  );
-  insertUser.run(
-    "20021247",
-    "Joni Herman",
-    "ADMIN",
-    "Kepala Bagian Recruitment dan Pengembangan",
-    hashPassword("20021247")
-  );
-  insertUser.run(
-    "22021414",
-    "Alfurqanul Hakim",
-    "ADMIN",
-    "Kepala Bagian Legal Personalia",
-    hashPassword("22021414")
-  );
-  insertUser.run(
-    "pimpinan",
-    "Ketua Yayasan Dar el-Iman",
-    "PIMPINAN",
-    "Ketua Yayasan",
-    hashPassword("pimpinan123")
-  );
+  const usersToSeed: Array<[string, string, UserRole, string, string]> = [
+    ["24041541", "Faiz Ramadhani", "SUPER_ADMIN", "Staff Bidang SDM", hashPassword("24041541")],
+    ["17041065", "Redo Pratama Harista", "ADMIN", "Kepala Bidang SDM", hashPassword("17041065")],
+    ["20021247", "Joni Herman", "ADMIN", "Kepala Bagian Recruitment dan Pengembangan", hashPassword("20021247")],
+    ["22021414", "Alfurqanul Hakim", "ADMIN", "Kepala Bagian Legal Personalia", hashPassword("22021414")],
+    ["pimpinan", "Ketua Yayasan Dar el-Iman", "PIMPINAN", "Ketua Yayasan", hashPassword("pimpinan123")],
+  ];
+  for (const u of usersToSeed) {
+    await pool.execute(
+      "INSERT INTO users (username, name, role, job_title, password_hash) VALUES (?, ?, ?, ?, ?)",
+      u
+    );
+  }
 
   // 2. System Settings
-  const insertSetting = db.prepare(
-    "INSERT INTO system_settings (key, value, description) VALUES (?, ?, ?)"
-  );
-  insertSetting.run(
-    "min_respondent_threshold",
-    "5",
-    "Ambang minimum jumlah responden per unit agar data dapat ditampilkan"
-  );
-  insertSetting.run(
-    "target_response_rate",
-    "",
-    "Target response rate survei (%) — kosong hingga ditetapkan Admin"
-  );
-  insertSetting.run(
-    "kpi_satisfied_definition",
-    "",
-    "Definisi pegawai puas (belum dikunci; menunggu persetujuan Kepala Bidang SDM dan Ketua Yayasan)"
-  );
-  insertSetting.run(
-    "kpi_csi_threshold",
-    "",
-    "Ambang nilai CSI untuk kategori puas (jika menggunakan opsi proporsi)"
-  );
-  insertSetting.run("kpi_target_pct", "80", "Target KPI SDM-CUS-002 (%)");
-  insertSetting.run("survey_close_date", "2026-12-09", "Tanggal penutupan Survei Putaran 1");
-  insertSetting.run("active_employees_total", "518", "Total pegawai aktif Yayasan Dar el-Iman");
+  const settingsToSeed: Array<[string, string, string]> = [
+    ["min_respondent_threshold", "5", "Ambang minimum jumlah responden per unit agar data dapat ditampilkan"],
+    ["target_response_rate", "", "Target response rate survei (%) — kosong hingga ditetapkan Admin"],
+    ["kpi_satisfied_definition", "", "Definisi pegawai puas (belum dikunci; menunggu persetujuan Kepala Bidang SDM dan Ketua Yayasan)"],
+    ["kpi_csi_threshold", "", "Ambang nilai CSI untuk kategori puas (jika menggunakan opsi proporsi)"],
+    ["kpi_target_pct", "80", "Target KPI SDM-CUS-002 (%)"],
+    ["survey_close_date", "2026-12-09", "Tanggal penutupan Survei Putaran 1"],
+    ["active_employees_total", "518", "Total pegawai aktif Yayasan Dar el-Iman"],
+  ];
+  for (const s of settingsToSeed) {
+    await pool.execute(
+      "INSERT INTO system_settings (`key`, value, description) VALUES (?, ?, ?)",
+      s
+    );
+  }
 
   // 3. Decision Gates
-  const insertGate = db.prepare(
-    "INSERT INTO decision_gates (code, title, description, status) VALUES (?, ?, ?, ?)"
-  );
-  insertGate.run(
-    "A",
-    "Definisi KPI Disetujui",
-    "Rumus, ambang batas 'puas', dan penyebut disetujui oleh Kepala Bidang SDM & Ketua Yayasan.",
-    "BELUM"
-  );
-  insertGate.run(
-    "B",
-    "Instrumen Produksi Terverifikasi",
-    "Form survei produksi, label skala, rumus CSI, dan data per butir (25 butir) diterima & terverifikasi.",
-    "BELUM"
-  );
-  insertGate.run(
-    "C",
-    "Protokol Kerahasiaan Disetujui",
-    "Protokol kerahasiaan data survei dan FGD telah disetujui secara resmi.",
-    "BELUM"
-  );
-  insertGate.run(
-    "D",
-    "Survei Putaran 1 Ditutup",
-    "Periode pengumpulan data Survei Putaran 1 resmi ditutup.",
-    "BELUM"
-  );
+  const gatesToSeed: Array<[string, string, string, string]> = [
+    ["A", "Definisi KPI Disetujui", "Rumus, ambang batas 'puas', dan penyebut disetujui oleh Kepala Bidang SDM & Ketua Yayasan.", "BELUM"],
+    ["B", "Instrumen Produksi Terverifikasi", "Form survei produksi, label skala, rumus CSI, dan data per butir (25 butir) diterima & terverifikasi.", "BELUM"],
+    ["C", "Protokol Kerahasiaan Disetujui", "Protokol kerahasiaan data survei dan FGD telah disetujui secara resmi.", "BELUM"],
+    ["D", "Survei Putaran 1 Ditutup", "Periode pengumpulan data Survei Putaran 1 resmi ditutup.", "BELUM"],
+  ];
+  for (const g of gatesToSeed) {
+    await pool.execute(
+      "INSERT INTO decision_gates (code, title, description, status) VALUES (?, ?, ?, ?)",
+      g
+    );
+  }
 
   // 4. Workplan Tasks (Kode 12-21)
-  const insertTask = db.prepare(`
-    INSERT INTO workplan_tasks
-    (code, title, output_evidence, pic, start_date, end_date, status, dependency_codes, required_gate_code, schedule_warning, evidence_link)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  insertTask.run(
-    "12",
-    "Tetapkan definisi puas, dimensi, skala, target respons",
-    "Dokumen definisi & rumus",
-    "Kepala Bidang SDM",
-    "2026-10-01",
-    "2026-10-31",
-    "BELUM",
-    null,
-    null,
-    null,
-    null
-  );
-  insertTask.run(
-    "13",
-    "Instrumen survei final (disetujui)",
-    "Instrumen terverifikasi",
-    "Kabag Legal & Personalia",
-    "2026-10-01",
-    "2026-10-31",
-    "SELESAI",
-    "14",
-    null,
-    null,
-    "https://simak.dareliman.or.id/instrumen-final"
-  );
-  insertTask.run(
-    "14",
-    "Susun draf kuesioner dan form digital",
-    "Draf instrumen & form",
-    "Staf SDM",
-    "2026-10-01",
-    "2026-10-31",
-    "SELESAI",
-    null,
-    null,
-    null,
-    "https://simak.dareliman.or.id/draf-kuesioner"
-  );
-  insertTask.run(
-    "15",
-    "Uji coba instrumen ke kelompok kecil",
-    "Instrumen tervalidasi",
-    "Staf SDM",
-    "2026-10-01",
-    "2026-10-31",
-    "BELUM",
-    "14",
-    null,
-    null,
-    null
-  );
-  insertTask.run(
-    "16",
-    "Sosialisasi tujuan survei dan jaminan kerahasiaan",
-    "Materi sosialisasi",
-    "Kabag Legal & Personalia",
-    "2026-10-01",
-    "2026-10-31",
-    "SELESAI",
-    null,
-    null,
-    null,
-    "https://drive.dareliman.or.id/materi-sosialisasi"
-  );
-  insertTask.run(
-    "17",
-    "Survei Putaran 1",
-    "Data mentah survei",
-    "Staf SDM",
-    "2026-10-01",
-    "2026-11-30",
-    "BERJALAN",
-    "13,16",
-    null,
-    "Jadwal tidak sinkron: data menunjukkan survei dibuka 12 Sep dan ditutup 9 Des 2026",
-    null
-  );
-  insertTask.run(
-    "18",
-    "Olah data, laporan, rencana tindak lanjut per unit",
-    "Laporan survei & rencana aksi",
-    "Kabag Legal & Personalia",
-    "2026-11-01",
-    "2026-11-30",
-    "BELUM",
-    "17",
-    "D",
-    null,
-    null
-  );
-  insertTask.run(
-    "19",
-    "Eksekusi tindak lanjut (quick wins) dan pulse survey/FGD per level jabatan",
-    "Laporan tindak lanjut",
-    "Staf SDM",
-    "2026-12-01",
-    "2027-03-31",
-    "BELUM",
-    "18",
-    "C",
-    null,
-    null
-  );
-  insertTask.run(
-    "20",
-    "Survei Putaran 2",
-    "Data mentah survei",
-    "Staf SDM",
-    "2027-05-01",
-    "2027-05-31",
-    "BELUM",
-    "19",
-    null,
-    null,
-    null
-  );
-  insertTask.run(
-    "21",
-    "Laporan akhir, perbandingan P1 vs P2, rekomendasi",
-    "Laporan akhir KPI",
-    "Kabag Legal & Personalia",
-    "2027-06-01",
-    "2027-06-30",
-    "BELUM",
-    "20",
-    "D",
-    null,
-    null
-  );
+  const tasksToSeed: Array<Array<string | null>> = [
+    ["12", "Tetapkan definisi puas, dimensi, skala, target respons", "Dokumen definisi & rumus", "Kepala Bidang SDM", "2026-10-01", "2026-10-31", "BELUM", null, null, null, null],
+    ["13", "Instrumen survei final (disetujui)", "Instrumen terverifikasi", "Kabag Legal & Personalia", "2026-10-01", "2026-10-31", "SELESAI", "14", null, null, "https://simak.dareliman.or.id/instrumen-final"],
+    ["14", "Susun draf kuesioner dan form digital", "Draf instrumen & form", "Staf SDM", "2026-10-01", "2026-10-31", "SELESAI", null, null, null, "https://simak.dareliman.or.id/draf-kuesioner"],
+    ["15", "Uji coba instrumen ke kelompok kecil", "Instrumen tervalidasi", "Staf SDM", "2026-10-01", "2026-10-31", "BELUM", "14", null, null, null],
+    ["16", "Sosialisasi tujuan survei dan jaminan kerahasiaan", "Materi sosialisasi", "Kabag Legal & Personalia", "2026-10-01", "2026-10-31", "SELESAI", null, null, null, "https://drive.dareliman.or.id/materi-sosialisasi"],
+    ["17", "Survei Putaran 1", "Data mentah survei", "Staf SDM", "2026-10-01", "2026-11-30", "BERJALAN", "13,16", null, "Jadwal tidak sinkron: data menunjukkan survei dibuka 12 Sep dan ditutup 9 Des 2026", null],
+    ["18", "Olah data, laporan, rencana tindak lanjut per unit", "Laporan survei & rencana aksi", "Kabag Legal & Personalia", "2026-11-01", "2026-11-30", "BELUM", "17", "D", null, null],
+    ["19", "Eksekusi tindak lanjut (quick wins) dan pulse survey/FGD per level jabatan", "Laporan tindak lanjut", "Staf SDM", "2026-12-01", "2027-03-31", "BELUM", "18", "C", null, null],
+    ["20", "Survei Putaran 2", "Data mentah survei", "Staf SDM", "2027-05-01", "2027-05-31", "BELUM", "19", null, null, null],
+    ["21", "Laporan akhir, perbandingan P1 vs P2, rekomendasi", "Laporan akhir KPI", "Kabag Legal & Personalia", "2027-06-01", "2027-06-30", "BELUM", "20", "D", null, null],
+  ];
+  for (const t of tasksToSeed) {
+    await pool.execute(
+      `INSERT INTO workplan_tasks
+       (code, title, output_evidence, pic, start_date, end_date, status, dependency_codes, required_gate_code, schedule_warning, evidence_link)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      t
+    );
+  }
 
   // 5. Data & Documents (10 item awal)
-  const insertDoc = db.prepare(`
-    INSERT INTO data_documents
-    (title, category, status, pic, due_date, blocking_stage_code, notes, owner_name)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
   const initialDocs = [
     ["Lembar Definisi KPI", "Kebijakan", "DIMINTA", "Kepala Bidang SDM", "2026-10-15", "12", "Menunggu persetujuan definisi puas", "Kepala Bidang SDM"],
     ["Form survei produksi + label skala", "Instrumen", "DIMINTA", "Kabag Legal & Personalia", "2026-10-20", "13", "Verifikasi kesesuaian dengan SIMAK", "Kabag Legal & Personalia"],
@@ -545,37 +423,47 @@ function seedDatabase(db: DatabaseSync) {
     ["Panduan FGD", "Kualitatif", "DIMINTA", "Kabag Recruitment & Pengembangan", "2026-12-01", "19", "Berisi protokol, pertanyaan inti, & probing", "Kabag Recruitment & Pengembangan"],
   ];
   for (const d of initialDocs) {
-    insertDoc.run(...d);
+    await pool.execute(
+      `INSERT INTO data_documents
+       (title, category, status, pic, due_date, blocking_stage_code, notes, owner_name)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      d
+    );
   }
 
-  // 6. Units awal (untuk monitoring & agregasi)
-  const insertUnit = db.prepare(
-    "INSERT INTO units (name, parent_unit_id, active_employees) VALUES (?, ?, ?)"
-  );
-  insertUnit.run("Yayasan & Sekretariat", null, 38);
-  insertUnit.run("Unit Pendidikan SDIT", null, 145);
-  insertUnit.run("Unit Pendidikan SMPIT & SMAIT", null, 130);
-  insertUnit.run("Unit Pendidikan TKIT & PAUD", null, 65);
-  insertUnit.run("Unit Dakwah & Media", null, 42);
-  insertUnit.run("Unit Usaha & Sosial", null, 58);
-  insertUnit.run("Keamanan, Sarpras & Kebersihan", null, 40);
+  // 6. Units awal
+  const unitsToSeed: Array<[string, number | null, number]> = [
+    ["Yayasan & Sekretariat", null, 38],
+    ["Unit Pendidikan SDIT", null, 145],
+    ["Unit Pendidikan SMPIT & SMAIT", null, 130],
+    ["Unit Pendidikan TKIT & PAUD", null, 65],
+    ["Unit Dakwah & Media", null, 42],
+    ["Unit Usaha & Sosial", null, 58],
+    ["Keamanan, Sarpras & Kebersihan", null, 40],
+  ];
+  for (const unit of unitsToSeed) {
+    await pool.execute(
+      "INSERT INTO units (name, parent_unit_id, active_employees) VALUES (?, ?, ?)",
+      unit
+    );
+  }
 
   // 7. FGD Job Groups (5 kelompok awal)
-  const insertGroup = db.prepare(
-    "INSERT INTO fgd_job_groups (name, level_mapping_desc, target_participants, sort_order) VALUES (?, ?, ?, ?)"
-  );
-  insertGroup.run("Pimpinan / Kepala Unit / Mudir", "Level jabatan B–D (struktural & kepala unit)", 7, 1);
-  insertGroup.run("Pendidik / Asatidz-Ustadzah Fungsional", "Guru, ustadz/ustadzah, wali kelas", 8, 2);
-  insertGroup.run("Tenaga Kependidikan & Administrasi", "Tata usaha, operator, keuangan, staf kantor", 7, 3);
-  insertGroup.run("Keamanan & Kebersihan", "Satpam, petugas kebersihan, penjaga sekolah", 6, 4);
-  insertGroup.run("Unit Usaha & Sosial", "Pegawai unit usaha, koperasi, lazis/sosial", 6, 5);
+  const groupsToSeed: Array<[string, string, number, number]> = [
+    ["Pimpinan / Kepala Unit / Mudir", "Level jabatan B–D (struktural & kepala unit)", 7, 1],
+    ["Pendidik / Asatidz-Ustadzah Fungsional", "Guru, ustadz/ustadzah, wali kelas", 8, 2],
+    ["Tenaga Kependidikan & Administrasi", "Tata usaha, operator, keuangan, staf kantor", 7, 3],
+    ["Keamanan & Kebersihan", "Satpam, petugas kebersihan, penjaga sekolah", 6, 4],
+    ["Unit Usaha & Sosial", "Pegawai unit usaha, koperasi, lazis/sosial", 6, 5],
+  ];
+  for (const grp of groupsToSeed) {
+    await pool.execute(
+      "INSERT INTO fgd_job_groups (name, level_mapping_desc, target_participants, sort_order) VALUES (?, ?, ?, ?)",
+      grp
+    );
+  }
 
   // 8. Risks & Issues (7 risiko awal)
-  const insertRisk = db.prepare(`
-    INSERT INTO risks_issues
-    (logged_date, description, related_stage_code, impact, risk_level, mitigation, pic, status, due_date, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
   const initialRisks = [
     ["2026-10-01", "Definisi KPI 'puas' belum dikunci", "12", "Skor kepuasan tidak dapat dihitung resmi dan laporan terkunci", "KRITIS", "Ajukan opsi rumus (a vs b) ke Kepala Bidang SDM & Ketua Yayasan", "Kepala Bidang SDM", "TERBUKA", "2026-10-31"],
     ["2026-10-01", "Risiko anonimitas data responden", "16", "Menurunnya kepercayaan pegawai untuk mengisi survei secara jujur", "TINGGI", "Pisahkan akses data individu khusus Bidang SDM & terapkan ambang n>=5", "Kabag Legal & Personalia", "MITIGASI", "2026-10-31"],
@@ -586,69 +474,41 @@ function seedDatabase(db: DatabaseSync) {
     ["2026-10-01", "Anggaran tahun berjalan (Jul 2026–Jun 2027) belum ada", "19", "Pelaksanaan FGD dan intervensi berpotensi tertunda", "TINGGI", "Susun rancangan anggaran FGD & intervensi untuk persetujuan Yayasan", "Kepala Bidang SDM", "TERBUKA", "2026-11-15"],
   ];
   for (const r of initialRisks) {
-    insertRisk.run(...r, "Sistem (Data Awal)");
+    await pool.execute(
+      `INSERT INTO risks_issues
+       (logged_date, description, related_stage_code, impact, risk_level, mitigation, pic, status, due_date, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [...r, "Sistem (Data Awal)"]
+    );
   }
 
-  // 9. Budget Items (nominal kosong/null sampai Admin mengisi)
-  const insertBudget = db.prepare(
-    "INSERT INTO budget_items (category, description, planned_amount, actual_amount, status) VALUES (?, ?, NULL, NULL, ?)"
-  );
-  insertBudget.run("Survei Putaran 2", "Operasional & publikasi Survei Putaran 2", "Belum Diisi");
-  insertBudget.run("FGD", "Konsumsi, ruang, & perlengkapan FGD (5 kelompok jabatan)", "Belum Diisi");
-  insertBudget.run("Intervensi / Quick Wins", "Pelaksanaan program tindak lanjut & quick wins", "Belum Diisi");
-  insertBudget.run("Sosialisasi", "Materi & kegiatan sosialisasi program kepuasan kerja", "Belum Diisi");
+  // 9. Budget Items
+  const budgetsToSeed: Array<[string, string, string]> = [
+    ["Survei Putaran 2", "Operasional & publikasi Survei Putaran 2", "Belum Diisi"],
+    ["FGD", "Konsumsi, ruang, & perlengkapan FGD (5 kelompok jabatan)", "Belum Diisi"],
+    ["Intervensi / Quick Wins", "Pelaksanaan program tindak lanjut & quick wins", "Belum Diisi"],
+    ["Sosialisasi", "Materi & kegiatan sosialisasi program kepuasan kerja", "Belum Diisi"],
+  ];
+  for (const b of budgetsToSeed) {
+    await pool.execute(
+      "INSERT INTO budget_items (category, description, planned_amount, actual_amount, status) VALUES (?, ?, NULL, NULL, ?)",
+      b
+    );
+  }
 
   // 10. Audit Log awal
-  db.prepare(`
-    INSERT INTO audit_logs (user_id, user_name, user_role, action, entity_type, entity_id, summary)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(1, "Sistem", "ADMIN", "CREATE", "SYSTEM", "init", "Inisialisasi basis data dan data awal Tracker KPI SDM-CUS-002");
+  await pool.execute(
+    `INSERT INTO audit_logs (user_id, user_name, user_role, action, entity_type, entity_id, summary)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [1, "Sistem", "ADMIN", "CREATE", "SYSTEM", "init", "Inisialisasi basis data MySQL dan data awal Tracker KPI SDM-CUS-002"]
+  );
 }
 
-export function getDb(): DatabaseSync {
-  if (!global.__kpiDb) {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    const db = new DatabaseSync(DB_PATH);
-    createSchema(db);
-    seedDatabase(db);
-    ensureSuperAdminAndOfficialAccounts(db);
-    global.__kpiDb = db;
-  }
-  return global.__kpiDb;
-}
-
-function ensureSuperAdminAndOfficialAccounts(db: DatabaseSync) {
-  const tableDef = db
-    .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'")
-    .get() as { sql: string } | undefined;
-
-  if (tableDef && !tableDef.sql.includes("SUPER_ADMIN")) {
-    db.exec(`
-      PRAGMA foreign_keys = OFF;
-      CREATE TABLE users_new (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT NOT NULL UNIQUE,
-        name TEXT NOT NULL,
-        role TEXT NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN')),
-        job_title TEXT NOT NULL,
-        password_hash TEXT NOT NULL,
-        is_active INTEGER NOT NULL DEFAULT 1,
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
-      );
-      INSERT INTO users_new (id, username, name, role, job_title, password_hash, is_active, created_at)
-      SELECT id, username, name, role, job_title, password_hash, is_active, created_at FROM users;
-      DROP TABLE users;
-      ALTER TABLE users_new RENAME TO users;
-      PRAGMA foreign_keys = ON;
-    `);
-  }
-
+async function ensureSuperAdminAndOfficialAccounts(pool: Pool): Promise<void> {
   // Hapus akun duplikat/demo lama agar daftar pengguna bersih dan berbasis NIY
-  db.prepare(
+  await pool.execute(
     "DELETE FROM users WHERE username IN ('admin', 'kabag.legal', 'kabag.rek', 'staf.sdm', 'faiz', 'redo', 'joni', 'alfurqan')"
-  ).run();
+  );
 
   const officialUsers: Array<[string, string, UserRole, string]> = [
     ["24041541", "Faiz Ramadhani", "SUPER_ADMIN", "Staff Bidang SDM"],
@@ -657,36 +517,97 @@ function ensureSuperAdminAndOfficialAccounts(db: DatabaseSync) {
     ["22021414", "Alfurqanul Hakim", "ADMIN", "Kepala Bagian Legal Personalia"],
   ];
 
-  const insertUser = db.prepare(`
-    INSERT INTO users (username, name, role, job_title, password_hash)
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(username) DO UPDATE SET
-      name = excluded.name,
-      role = excluded.role,
-      job_title = excluded.job_title
-  `);
-
   for (const [niy, fullName, role, title] of officialUsers) {
-    insertUser.run(niy, fullName, role, title, hashPassword(niy));
+    await pool.execute(
+      `INSERT INTO users (username, name, role, job_title, password_hash)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         name = VALUES(name),
+         role = VALUES(role),
+         job_title = VALUES(job_title)`,
+      [niy, fullName, role, title, hashPassword(niy)]
+    );
   }
 
-  // Sinkronkan juga ke kerangka sampel internal SDM (tabel employees) dengan jabatan rapi
-  const sdmUnit = db
-    .prepare("SELECT id FROM units ORDER BY id ASC LIMIT 1")
-    .get() as { id: number } | undefined;
-  const insertEmp = db.prepare(`
-    INSERT INTO employees (nip, nama, unit_id, job_level, employment_status)
-    VALUES (?, ?, ?, ?, 'Aktif')
-    ON CONFLICT(nip) DO UPDATE SET
-      nama = excluded.nama,
-      job_level = excluded.job_level
-  `);
+  // Sinkronkan juga ke kerangka sampel internal SDM (tabel employees)
+  const [unitRows] = await pool.query<RowDataPacket[]>(
+    "SELECT id FROM units ORDER BY id ASC LIMIT 1"
+  );
+  const sdmUnitId = (unitRows[0]?.id as number | undefined) ?? null;
+
   for (const [niy, fullName, , title] of officialUsers) {
-    insertEmp.run(niy, fullName, sdmUnit?.id ?? null, title);
+    await pool.execute(
+      `INSERT INTO employees (nip, nama, unit_id, job_level, employment_status)
+       VALUES (?, ?, ?, ?, 'Aktif')
+       ON DUPLICATE KEY UPDATE
+         nama = VALUES(nama),
+         job_level = VALUES(job_level)`,
+      [niy, fullName, sdmUnitId, title]
+    );
   }
 }
 
-export function logAudit(params: {
+export async function getDb(): Promise<Pool> {
+  const pool = getPool();
+  if (!global.__kpiDbInitPromise) {
+    global.__kpiDbInitPromise = (async () => {
+      await createSchema(pool);
+      await seedDatabase(pool);
+      await ensureSuperAdminAndOfficialAccounts(pool);
+    })().catch((err) => {
+      global.__kpiDbInitPromise = undefined;
+      throw err;
+    });
+  }
+  await global.__kpiDbInitPromise;
+  return pool;
+}
+
+export async function queryAll<T = RowDataPacket>(
+  sql: string,
+  params: unknown[] = []
+): Promise<T[]> {
+  const pool = await getDb();
+  const [rows] = await pool.query<RowDataPacket[]>(sql, params);
+  return rows as T[];
+}
+
+export async function queryOne<T = RowDataPacket>(
+  sql: string,
+  params: unknown[] = []
+): Promise<T | undefined> {
+  const rows = await queryAll<T>(sql, params);
+  return rows[0];
+}
+
+export async function execute(
+  sql: string,
+  params: unknown[] = []
+): Promise<ResultSetHeader> {
+  const pool = await getDb();
+  const [result] = await pool.execute<ResultSetHeader>(sql, params as never);
+  return result;
+}
+
+export async function withTransaction<T>(
+  fn: (conn: PoolConnection) => Promise<T>
+): Promise<T> {
+  const pool = await getDb();
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const res = await fn(conn);
+    await conn.commit();
+    return res;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export async function logAudit(params: {
   userId: number | null;
   userName: string;
   userRole: string;
@@ -697,22 +618,24 @@ export function logAudit(params: {
   oldValue?: unknown;
   newValue?: unknown;
   reason?: string | null;
-}) {
-  const db = getDb();
-  db.prepare(`
-    INSERT INTO audit_logs
-    (user_id, user_name, user_role, action, entity_type, entity_id, summary, old_value, new_value, reason)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    params.userId,
-    params.userName,
-    params.userRole,
-    params.action,
-    params.entityType,
-    params.entityId !== undefined && params.entityId !== null ? String(params.entityId) : null,
-    params.summary,
-    params.oldValue !== undefined ? JSON.stringify(params.oldValue) : null,
-    params.newValue !== undefined ? JSON.stringify(params.newValue) : null,
-    params.reason ?? null
+}): Promise<void> {
+  await execute(
+    `INSERT INTO audit_logs
+     (user_id, user_name, user_role, action, entity_type, entity_id, summary, old_value, new_value, reason)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      params.userId,
+      params.userName,
+      params.userRole,
+      params.action,
+      params.entityType,
+      params.entityId !== undefined && params.entityId !== null
+        ? String(params.entityId)
+        : null,
+      params.summary,
+      params.oldValue !== undefined ? JSON.stringify(params.oldValue) : null,
+      params.newValue !== undefined ? JSON.stringify(params.newValue) : null,
+      params.reason ?? null,
+    ]
   );
 }

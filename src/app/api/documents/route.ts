@@ -1,15 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryAll, queryOne, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-  const documents = db
-    .prepare("SELECT * FROM data_documents ORDER BY id ASC")
-    .all();
+  const documents = await queryAll("SELECT * FROM data_documents ORDER BY id ASC");
 
   return NextResponse.json({ documents });
 }
@@ -41,16 +38,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const res = db
-      .prepare(
-        `
+    const res = await execute(
+      `
       INSERT INTO data_documents
       (title, category, status, pic, due_date, blocking_stage_code, notes, file_path, owner_name)
       VALUES (?, ?, 'DIMINTA', ?, ?, ?, ?, ?, ?)
-    `
-      )
-      .run(
+    `,
+      [
         title,
         category,
         pic,
@@ -58,21 +52,22 @@ export async function POST(req: NextRequest) {
         blockingStageCode,
         notes,
         filePath,
-        user.name
-      );
+        user.name,
+      ]
+    );
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,
       action: "CREATE",
       entityType: "DATA_DOCUMENT",
-      entityId: Number(res.lastInsertRowid),
+      entityId: Number(res.insertId),
       summary: `Menambahkan item dokumen: ${title}`,
       newValue: { title, category, pic, dueDate, blockingStageCode },
     });
 
-    return NextResponse.json({ ok: true, id: Number(res.lastInsertRowid) });
+    return NextResponse.json({ ok: true, id: Number(res.insertId) });
   } catch (err) {
     console.error("Create document error:", err);
     return NextResponse.json(
@@ -97,20 +92,15 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "ID dokumen wajib diisi." }, { status: 400 });
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT * FROM data_documents WHERE id = ?")
-      .get(id) as
-      | {
-          id: number;
-          title: string;
-          status: string;
-          version: string;
-          received_date: string | null;
-          notes: string | null;
-          file_path: string | null;
-        }
-      | undefined;
+    const existing = await queryOne<{
+      id: number;
+      title: string;
+      status: string;
+      version: string;
+      received_date: string | null;
+      notes: string | null;
+      file_path: string | null;
+    }>("SELECT * FROM data_documents WHERE id = ?", [id]);
 
     if (!existing) {
       return NextResponse.json({ error: "Dokumen tidak ditemukan." }, { status: 404 });
@@ -144,27 +134,28 @@ export async function PATCH(req: NextRequest) {
     const approvedAt =
       newStatus === "DIVERIFIKASI" ? new Date().toISOString() : null;
 
-    db.prepare(
+    await execute(
       `
       UPDATE data_documents
       SET status = ?, version = ?, notes = ?, file_path = ?, received_date = ?,
           approved_by = COALESCE(?, approved_by),
           approved_at = COALESCE(?, approved_at),
-          updated_at = datetime('now')
+          updated_at = NOW()
       WHERE id = ?
-    `
-    ).run(
-      newStatus,
-      newVersion,
-      newNotes,
-      newFile,
-      receivedDate,
-      approvedBy,
-      approvedAt,
-      id
+    `,
+      [
+        newStatus,
+        newVersion,
+        newNotes,
+        newFile,
+        receivedDate,
+        approvedBy,
+        approvedAt,
+        id,
+      ]
     );
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

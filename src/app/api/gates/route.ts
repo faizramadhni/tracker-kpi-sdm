@@ -1,18 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryAll, queryOne, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-  const gates = db
-    .prepare("SELECT * FROM decision_gates ORDER BY code ASC")
-    .all();
-  const settingsRows = db
-    .prepare("SELECT key, value, description FROM system_settings")
-    .all();
+  const gates = await queryAll("SELECT * FROM decision_gates ORDER BY code ASC");
+  const settingsRows = await queryAll(
+    "SELECT `key`, value, description FROM system_settings"
+  );
 
   return NextResponse.json({ gates, settings: settingsRows });
 }
@@ -36,10 +33,10 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Status gerbang tidak valid." }, { status: 400 });
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT * FROM decision_gates WHERE code = ?")
-      .get(code) as { status: string; title: string } | undefined;
+    const existing = await queryOne<{ status: string; title: string }>(
+      "SELECT * FROM decision_gates WHERE code = ?",
+      [code]
+    );
 
     if (!existing) {
       return NextResponse.json({ error: "Gerbang tidak ditemukan." }, { status: 404 });
@@ -48,15 +45,16 @@ export async function PATCH(req: NextRequest) {
     const approvedBy = status === "TERPENUHI" ? user.name : null;
     const approvedAt = status === "TERPENUHI" ? new Date().toISOString() : null;
 
-    db.prepare(
+    await execute(
       `
       UPDATE decision_gates
       SET status = ?, approved_by = ?, approved_at = ?, notes = ?, evidence_url = ?
       WHERE code = ?
-    `
-    ).run(status, approvedBy, approvedAt, notes, evidenceUrl, code);
+    `,
+      [status, approvedBy, approvedAt, notes, evidenceUrl, code]
+    );
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

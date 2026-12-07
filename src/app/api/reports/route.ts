@@ -1,76 +1,61 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { queryAll, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-
-  const gatesRows = db
-    .prepare("SELECT code, title, status FROM decision_gates ORDER BY code ASC")
-    .all() as Array<{ code: string; title: string; status: string }>;
+  const gatesRows = await queryAll<{
+    code: string;
+    title: string;
+    status: string;
+  }>("SELECT code, title, status FROM decision_gates ORDER BY code ASC");
   const gateMap: Record<string, boolean> = {};
   for (const g of gatesRows) gateMap[g.code] = g.status === "TERPENUHI";
 
   const findingsUnlocked = Boolean(gateMap["A"] && gateMap["B"] && gateMap["D"]);
 
-  const settingsRows = db
-    .prepare("SELECT key, value FROM system_settings")
-    .all() as Array<{ key: string; value: string }>;
+  const settingsRows = await queryAll<{ key: string; value: string }>(
+    "SELECT `key`, value FROM system_settings"
+  );
   const settings: Record<string, string> = {};
   for (const s of settingsRows) settings[s.key] = s.value;
 
   const threshold = Number(settings.min_respondent_threshold || 5);
 
-  const tasks = db
-    .prepare(
-      "SELECT code, title, status, start_date, end_date FROM workplan_tasks WHERE parent_id IS NULL ORDER BY code ASC"
-    )
-    .all() as Array<{
+  const tasks = await queryAll<{
     code: string;
     title: string;
     status: string;
     start_date: string;
     end_date: string;
-  }>;
+  }>(
+    "SELECT code, title, status, start_date, end_date FROM workplan_tasks WHERE parent_id IS NULL ORDER BY code ASC"
+  );
   const doneCount = tasks.filter((t) => t.status === "SELESAI").length;
 
-  const risks = db
-    .prepare(
-      "SELECT description, risk_level, mitigation, status FROM risks_issues ORDER BY id ASC"
-    )
-    .all() as Array<{
+  const risks = await queryAll<{
     description: string;
     risk_level: string;
     mitigation: string;
     status: string;
-  }>;
+  }>(
+    "SELECT description, risk_level, mitigation, status FROM risks_issues ORDER BY id ASC"
+  );
 
-  const issues = db
-    .prepare(
-      "SELECT problem_statement, priority_level, intervention_plan, pic, schedule, status FROM priority_issues ORDER BY id ASC"
-    )
-    .all() as Array<{
+  const issues = await queryAll<{
     problem_statement: string;
     priority_level: string;
     intervention_plan: string | null;
     pic: string | null;
     schedule: string | null;
     status: string;
-  }>;
+  }>(
+    "SELECT problem_statement, priority_level, intervention_plan, pic, schedule, status FROM priority_issues ORDER BY id ASC"
+  );
 
-  const rawResults = db
-    .prepare(
-      `
-      SELECT r.round, r.dimension, r.respondent_count, r.avg_csi, r.satisfied_pct, u.name as unit_name, r.job_level
-      FROM survey_aggregate_results r
-      LEFT JOIN units u ON r.unit_id = u.id
-      ORDER BY r.round ASC, r.dimension ASC
-    `
-    )
-    .all() as Array<{
+  const rawResults = await queryAll<{
     round: string;
     dimension: string;
     respondent_count: number;
@@ -78,7 +63,14 @@ export async function GET() {
     satisfied_pct: number | null;
     unit_name: string | null;
     job_level: string | null;
-  }>;
+  }>(
+    `
+      SELECT r.round, r.dimension, r.respondent_count, r.avg_csi, r.satisfied_pct, u.name as unit_name, r.job_level
+      FROM survey_aggregate_results r
+      LEFT JOIN units u ON r.unit_id = u.id
+      ORDER BY r.round ASC, r.dimension ASC
+    `
+  );
 
   const filteredResults = rawResults.map((r) => {
     const isScoped = Boolean(r.unit_name || r.job_level);
@@ -93,21 +85,19 @@ export async function GET() {
     return { ...r, note: null };
   });
 
-  const themes = db
-    .prepare(
-      `
+  const themes = await queryAll<{
+    theme_category: string;
+    frequency: number;
+    anonymized_quote: string;
+    group_name: string;
+  }>(
+    `
       SELECT t.theme_category, t.frequency, t.anonymized_quote, g.name as group_name
       FROM fgd_qualitative_themes t
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
     `
-    )
-    .all() as Array<{
-    theme_category: string;
-    frequency: number;
-    anonymized_quote: string;
-    group_name: string;
-  }>;
+  );
 
   const defStatus = settings.kpi_satisfied_definition
     ? settings.kpi_satisfied_definition === "PROPORTION"
@@ -232,7 +222,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const format = String(body.format || "PDF");
 
-  logAudit({
+  await logAudit({
     userId: user.userId,
     userName: user.name,
     userRole: user.role,

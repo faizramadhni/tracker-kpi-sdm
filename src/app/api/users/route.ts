@@ -1,18 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit, UserRole } from "@/lib/db";
+import { execute, queryAll, queryOne, logAudit, UserRole } from "@/lib/db";
 import { hashPassword } from "@/lib/auth-utils";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-  const users = db
-    .prepare(
-      "SELECT id, username, name, role, job_title, is_active, created_at FROM users ORDER BY id ASC"
-    )
-    .all();
+  const users = await queryAll(
+    "SELECT id, username, name, role, job_title, is_active, created_at FROM users ORDER BY id ASC"
+  );
 
   return NextResponse.json({ users });
 }
@@ -46,10 +43,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id FROM users WHERE LOWER(username) = ?")
-      .get(username);
+    const existing = await queryOne(
+      "SELECT id FROM users WHERE LOWER(username) = ?",
+      [username]
+    );
     if (existing) {
       return NextResponse.json(
         { error: "Nama pengguna sudah terdaftar." },
@@ -57,24 +54,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = db
-      .prepare(
-        "INSERT INTO users (username, name, role, job_title, password_hash) VALUES (?, ?, ?, ?, ?)"
-      )
-      .run(username, name, role, jobTitle, hashPassword(password));
+    const result = await execute(
+      "INSERT INTO users (username, name, role, job_title, password_hash) VALUES (?, ?, ?, ?, ?)",
+      [username, name, role, jobTitle, hashPassword(password)]
+    );
 
-    logAudit({
+    await logAudit({
       userId: currentUser.userId,
       userName: currentUser.name,
       userRole: currentUser.role,
       action: "CREATE",
       entityType: "USER",
-      entityId: Number(result.lastInsertRowid),
+      entityId: Number(result.insertId),
       summary: `Menambahkan pengguna baru: ${username} (${role})`,
       newValue: { username, name, role, job_title: jobTitle },
     });
 
-    return NextResponse.json({ ok: true, id: Number(result.lastInsertRowid) });
+    return NextResponse.json({ ok: true, id: Number(result.insertId) });
   } catch (err) {
     console.error("Create user error:", err);
     return NextResponse.json(

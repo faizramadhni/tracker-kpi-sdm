@@ -1,22 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryAll, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-
-  const gatesRows = db
-    .prepare("SELECT code, status FROM decision_gates")
-    .all() as Array<{ code: string; status: string }>;
+  const gatesRows = await queryAll<{ code: string; status: string }>(
+    "SELECT code, status FROM decision_gates"
+  );
   const gates: Record<string, boolean> = {};
   for (const g of gatesRows) gates[g.code] = g.status === "TERPENUHI";
 
-  const settingsRows = db
-    .prepare("SELECT key, value FROM system_settings")
-    .all() as Array<{ key: string; value: string }>;
+  const settingsRows = await queryAll<{ key: string; value: string }>(
+    "SELECT `key`, value FROM system_settings"
+  );
   const settings: Record<string, string> = {};
   for (const s of settingsRows) settings[s.key] = s.value;
 
@@ -49,16 +47,7 @@ export async function GET() {
     });
   }
 
-  const rawResults = db
-    .prepare(
-      `
-      SELECT r.*, u.name as unit_name
-      FROM survey_aggregate_results r
-      LEFT JOIN units u ON r.unit_id = u.id
-      ORDER BY r.round ASC, r.dimension ASC, r.id ASC
-    `
-    )
-    .all() as Array<{
+  const rawResults = await queryAll<{
     id: number;
     round: string;
     unit_id: number | null;
@@ -71,7 +60,14 @@ export async function GET() {
     enps_promoter_pct: number | null;
     enps_passive_pct: number | null;
     enps_detractor_pct: number | null;
-  }>;
+  }>(
+    `
+      SELECT r.*, u.name as unit_name
+      FROM survey_aggregate_results r
+      LEFT JOIN units u ON r.unit_id = u.id
+      ORDER BY r.round ASC, r.dimension ASC, r.id ASC
+    `
+  );
 
   // Terapkan aturan kerahasiaan ambang n minimum per unit/level
   const results = rawResults.map((r) => {
@@ -91,24 +87,22 @@ export async function GET() {
     return { ...r, suppressed: false, suppression_label: null };
   });
 
-  const issues = db
-    .prepare("SELECT * FROM priority_issues ORDER BY id DESC")
-    .all() as Array<Record<string, unknown>>;
+  const issues = await queryAll<Record<string, unknown>>(
+    "SELECT * FROM priority_issues ORDER BY id DESC"
+  );
 
-  const links = db
-    .prepare("SELECT issue_id, fgd_session_id FROM issue_fgd_links")
-    .all() as Array<{ issue_id: number; fgd_session_id: number }>;
+  const links = await queryAll<{ issue_id: number; fgd_session_id: number }>(
+    "SELECT issue_id, fgd_session_id FROM issue_fgd_links"
+  );
 
-  const fgdSessions = db
-    .prepare(
-      `
+  const fgdSessions = await queryAll(
+    `
       SELECT s.id, s.session_date, g.name as group_name
       FROM fgd_sessions s
       JOIN fgd_job_groups g ON s.group_id = g.id
       ORDER BY s.session_date ASC
     `
-    )
-    .all();
+  );
 
   const issuesWithLinks = issues.map((iss) => ({
     ...iss,
@@ -117,7 +111,7 @@ export async function GET() {
       .map((l) => l.fgd_session_id),
   }));
 
-  const units = db.prepare("SELECT id, name FROM units ORDER BY id ASC").all();
+  const units = await queryAll("SELECT id, name FROM units ORDER BY id ASC");
 
   return NextResponse.json({
     locked: false,
@@ -141,35 +135,34 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const db = getDb();
 
     if (body.type === "import_results") {
       const rows = Array.isArray(body.rows) ? body.rows : [];
-      const stmt = db.prepare(
-        `
-        INSERT INTO survey_aggregate_results
-        (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `
-      );
       let count = 0;
       for (const r of rows) {
         if (!r.dimension) continue;
-        stmt.run(
-          r.round || "P1",
-          r.unit_id ? Number(r.unit_id) : null,
-          r.job_level ? String(r.job_level) : null,
-          String(r.dimension),
-          Number(r.respondent_count || 0),
-          r.avg_csi !== undefined && r.avg_csi !== "" ? Number(r.avg_csi) : null,
-          r.satisfied_pct !== undefined && r.satisfied_pct !== ""
-            ? Number(r.satisfied_pct)
-            : null
+        await execute(
+          `
+          INSERT INTO survey_aggregate_results
+          (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `,
+          [
+            r.round || "P1",
+            r.unit_id ? Number(r.unit_id) : null,
+            r.job_level ? String(r.job_level) : null,
+            String(r.dimension),
+            Number(r.respondent_count || 0),
+            r.avg_csi !== undefined && r.avg_csi !== "" ? Number(r.avg_csi) : null,
+            r.satisfied_pct !== undefined && r.satisfied_pct !== ""
+              ? Number(r.satisfied_pct)
+              : null,
+          ]
         );
         count++;
       }
 
-      logAudit({
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,
@@ -191,17 +184,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const res = db
-      .prepare(
-        `
+    const res = await execute(
+      `
       INSERT INTO priority_issues
       (problem_statement, evidence, root_cause, is_hypothesis, impact_score, urgency_score,
        cost_score, risk_score, feasibility_score, priority_level, intervention_plan, pic,
        schedule, estimated_cost, output_target, outcome_indicator, eval_method, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `
-      )
-      .run(
+    `,
+      [
         problemStatement,
         body.evidence || null,
         body.root_cause || null,
@@ -219,20 +210,21 @@ export async function POST(req: NextRequest) {
         body.output_target || null,
         body.outcome_indicator || null,
         body.eval_method || null,
-        String(body.status || "TERBUKA")
-      );
+        String(body.status || "TERBUKA"),
+      ]
+    );
 
-    const issueId = Number(res.lastInsertRowid);
+    const issueId = Number(res.insertId);
     if (Array.isArray(body.fgd_session_ids)) {
-      const linkStmt = db.prepare(
-        "INSERT OR IGNORE INTO issue_fgd_links (issue_id, fgd_session_id) VALUES (?, ?)"
-      );
       for (const sid of body.fgd_session_ids) {
-        linkStmt.run(issueId, Number(sid));
+        await execute(
+          "INSERT IGNORE INTO issue_fgd_links (issue_id, fgd_session_id) VALUES (?, ?)",
+          [issueId, Number(sid)]
+        );
       }
     }
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

@@ -10,7 +10,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Ensure data directory exists for SQLite & uploads
+# Ensure data/uploads directory exists for uploaded files
 RUN mkdir -p /app/data/uploads
 
 ENV NODE_ENV=production

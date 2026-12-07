@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryOne, logAudit } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/auth-utils";
 
 export async function POST(req: NextRequest) {
@@ -26,10 +26,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const row = db
-      .prepare("SELECT password_hash FROM users WHERE id = ?")
-      .get(user.userId) as { password_hash: string } | undefined;
+    const row = await queryOne<{ password_hash: string }>(
+      "SELECT password_hash FROM users WHERE id = ?",
+      [user.userId]
+    );
 
     if (!row || !verifyPassword(currentPassword, row.password_hash)) {
       return NextResponse.json(
@@ -38,12 +38,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+    await execute("UPDATE users SET password_hash = ? WHERE id = ?", [
       hashPassword(newPassword),
-      user.userId
-    );
+      user.userId,
+    ]);
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

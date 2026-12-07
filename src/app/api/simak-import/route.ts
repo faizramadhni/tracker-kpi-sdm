@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { queryOne, withTransaction, logAudit } from "@/lib/db";
 
 interface SimakRow {
   unit: string;
@@ -157,20 +158,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const thresholdRow = db
-      .prepare("SELECT value FROM system_settings WHERE key = 'kpi_csi_threshold'")
-      .get() as { value: string } | undefined;
+    const thresholdRow = await queryOne<{ value: string }>(
+      "SELECT value FROM system_settings WHERE `key` = 'kpi_csi_threshold'"
+    );
     const csiThreshold = Number(thresholdRow?.value || 80);
-
-    // Pastikan semua unit terdaftar & perbarui monitoring snapshot
-    const getUnit = db.prepare("SELECT id, active_employees FROM units WHERE LOWER(name) = LOWER(?)");
-    const insertUnit = db.prepare(
-      "INSERT INTO units (name, active_employees) VALUES (?, ?)"
-    );
-    const insertMon = db.prepare(
-      "INSERT INTO survey_monitoring_snapshots (unit_id, invited_count, responded_count, recorded_by) VALUES (?, ?, ?, ?)"
-    );
 
     const byUnit = new Map<string, SimakRow[]>();
     for (const r of respondents) {
@@ -179,21 +170,6 @@ export async function POST(req: NextRequest) {
       byUnit.set(r.unit, arr);
     }
 
-    const unitIdMap = new Map<string, number>();
-    for (const [unitName, rows] of byUnit.entries()) {
-      let u = getUnit.get(unitName) as
-        | { id: number; active_employees: number }
-        | undefined;
-      if (!u) {
-        const res = insertUnit.run(unitName, rows.length);
-        u = { id: Number(res.lastInsertRowid), active_employees: rows.length };
-      }
-      unitIdMap.set(unitName, u.id);
-      const invited = Math.max(u.active_employees, rows.length);
-      insertMon.run(u.id, invited, rows.length, user.name);
-    }
-
-    // Hitung agregat eNPS keseluruhan
     const totalN = respondents.length;
     const promoCount = respondents.filter((r) =>
       r.enpsCat.toLowerCase().includes("promoter")
@@ -209,70 +185,102 @@ export async function POST(req: NextRequest) {
     const pasifPct = Number(((pasifCount / totalN) * 100).toFixed(1));
     const detPct = Number(((detCount / totalN) * 100).toFixed(1));
 
-    // Bersihkan hasil putaran yang sama agar tidak dobel saat re-impor
-    db.prepare("DELETE FROM survey_aggregate_results WHERE round = ?").run(round);
+    await withTransaction(async (conn) => {
+      const unitIdMap = new Map<string, number>();
+      for (const [unitName, rows] of byUnit.entries()) {
+        const [uRows] = await conn.query<RowDataPacket[]>(
+          "SELECT id, active_employees FROM units WHERE LOWER(name) = LOWER(?)",
+          [unitName]
+        );
+        let u = uRows[0] as { id: number; active_employees: number } | undefined;
+        if (!u) {
+          const [res] = await conn.execute<ResultSetHeader>(
+            "INSERT INTO units (name, active_employees) VALUES (?, ?)",
+            [unitName, rows.length]
+          );
+          u = { id: Number(res.insertId), active_employees: rows.length };
+        }
+        unitIdMap.set(unitName, u.id);
+        const invited = Math.max(u.active_employees, rows.length);
+        await conn.execute(
+          "INSERT INTO survey_monitoring_snapshots (unit_id, invited_count, responded_count, recorded_by) VALUES (?, ?, ?, ?)",
+          [u.id, invited, rows.length, user.name]
+        );
+      }
 
-    const insertRes = db.prepare(`
-      INSERT INTO survey_aggregate_results
-      (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct,
-       enps_promoter_pct, enps_passive_pct, enps_detractor_pct)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    // 1. Agregat keseluruhan Yayasan per 6 Dimensi
-    for (const ac of ASPECT_COLS) {
-      const vals = respondents
-        .map((r) => r.aspects[ac.dimension])
-        .filter((v): v is number => v !== undefined);
-      if (vals.length === 0) continue;
-
-      const avg15 = vals.reduce((a, b) => a + b, 0) / vals.length;
-      const avgCsiPct = Number(((avg15 / 5) * 100).toFixed(1));
-      const satCount = vals.filter((v) => (v / 5) * 100 >= csiThreshold).length;
-      const satPct = Number(((satCount / vals.length) * 100).toFixed(1));
-
-      insertRes.run(
-        round,
-        null,
-        null,
-        ac.dimension,
-        vals.length,
-        avgCsiPct,
-        satPct,
-        promoPct,
-        pasifPct,
-        detPct
-      );
-    }
-
-    // 2. Agregat per Unit Kerja (CSI keseluruhan unit, otomatis terkena filter n < threshold di /hasil)
-    for (const [unitName, rows] of byUnit.entries()) {
-      const uid = unitIdMap.get(unitName)!;
-      const avgUnitCsi = Number(
-        (rows.reduce((a, b) => a + b.csiPct, 0) / rows.length).toFixed(1)
-      );
-      const satUnitPct = Number(
-        (
-          (rows.filter((r) => r.csiPct >= csiThreshold).length / rows.length) *
-          100
-        ).toFixed(1)
+      // Bersihkan hasil putaran yang sama agar tidak dobel saat re-impor
+      await conn.execute(
+        "DELETE FROM survey_aggregate_results WHERE round = ?",
+        [round]
       );
 
-      insertRes.run(
-        round,
-        uid,
-        null,
-        "Ringkasan CSI Unit",
-        rows.length,
-        avgUnitCsi,
-        satUnitPct,
-        null,
-        null,
-        null
-      );
-    }
+      // 1. Agregat keseluruhan Yayasan per 6 Dimensi
+      for (const ac of ASPECT_COLS) {
+        const vals = respondents
+          .map((r) => r.aspects[ac.dimension])
+          .filter((v): v is number => v !== undefined);
+        if (vals.length === 0) continue;
 
-    logAudit({
+        const avg15 = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const avgCsiPct = Number(((avg15 / 5) * 100).toFixed(1));
+        const satCount = vals.filter((v) => (v / 5) * 100 >= csiThreshold).length;
+        const satPct = Number(((satCount / vals.length) * 100).toFixed(1));
+
+        await conn.execute(
+          `INSERT INTO survey_aggregate_results
+           (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct,
+            enps_promoter_pct, enps_passive_pct, enps_detractor_pct)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            round,
+            null,
+            null,
+            ac.dimension,
+            vals.length,
+            avgCsiPct,
+            satPct,
+            promoPct,
+            pasifPct,
+            detPct,
+          ]
+        );
+      }
+
+      // 2. Agregat per Unit Kerja (CSI keseluruhan unit, otomatis terkena filter n < threshold di /hasil)
+      for (const [unitName, rows] of byUnit.entries()) {
+        const uid = unitIdMap.get(unitName)!;
+        const avgUnitCsi = Number(
+          (rows.reduce((a, b) => a + b.csiPct, 0) / rows.length).toFixed(1)
+        );
+        const satUnitPct = Number(
+          (
+            (rows.filter((r) => r.csiPct >= csiThreshold).length / rows.length) *
+            100
+          ).toFixed(1)
+        );
+
+        await conn.execute(
+          `INSERT INTO survey_aggregate_results
+           (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct,
+            enps_promoter_pct, enps_passive_pct, enps_detractor_pct)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            round,
+            uid,
+            null,
+            "Ringkasan CSI Unit",
+            rows.length,
+            avgUnitCsi,
+            satUnitPct,
+            null,
+            null,
+            null,
+          ]
+        );
+      }
+    });
+
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

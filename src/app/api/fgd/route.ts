@@ -1,45 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryAll, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { user, errorResponse } = await requireApiUser();
   if (errorResponse || !user) return errorResponse;
 
-  const db = getDb();
   const isPimpinan = user.role === "PIMPINAN";
 
-  const gatesRows = db
-    .prepare("SELECT code, status FROM decision_gates WHERE code IN ('C', 'D')")
-    .all() as Array<{ code: string; status: string }>;
+  const gatesRows = await queryAll<{ code: string; status: string }>(
+    "SELECT code, status FROM decision_gates WHERE code IN ('C', 'D')"
+  );
   const gates: Record<string, boolean> = {};
   for (const g of gatesRows) gates[g.code] = g.status === "TERPENUHI";
 
-  const groups = db
-    .prepare("SELECT * FROM fgd_job_groups ORDER BY sort_order ASC, id ASC")
-    .all();
+  const groups = await queryAll(
+    "SELECT * FROM fgd_job_groups ORDER BY sort_order ASC, id ASC"
+  );
 
-  const questions = db
-    .prepare(
-      `
+  const questions = await queryAll(
+    `
       SELECT q.*, g.name as group_name
       FROM fgd_questions q
       LEFT JOIN fgd_job_groups g ON q.target_group_id = g.id
       ORDER BY q.dimension ASC, q.sort_order ASC, q.id ASC
     `
-    )
-    .all();
+  );
 
-  const rawSessions = db
-    .prepare(
-      `
+  const rawSessions = await queryAll<Record<string, unknown>>(
+    `
       SELECT s.*, g.name as group_name
       FROM fgd_sessions s
       JOIN fgd_job_groups g ON s.group_id = g.id
       ORDER BY s.session_date ASC, s.id ASC
     `
-    )
-    .all() as Array<Record<string, unknown>>;
+  );
 
   // ATURAN KERAHASIAAN: Daftar/catatan peserta FGD tidak boleh dikirim ke peran PIMPINAN
   const sessions = rawSessions.map((s) => {
@@ -50,28 +45,24 @@ export async function GET() {
     return s;
   });
 
-  const notes = db
-    .prepare(
-      `
+  const notes = await queryAll(
+    `
       SELECT n.*, q.core_question
       FROM fgd_notes n
       LEFT JOIN fgd_questions q ON n.question_id = q.id
       ORDER BY n.id DESC
     `
-    )
-    .all();
+  );
 
-  const themes = db
-    .prepare(
-      `
+  const themes = await queryAll(
+    `
       SELECT t.*, g.name as group_name
       FROM fgd_qualitative_themes t
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
       ORDER BY t.id DESC
     `
-    )
-    .all();
+  );
 
   return NextResponse.json({
     fgdExecutionUnlocked: Boolean(gates["C"] && gates["D"]),
@@ -94,7 +85,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const db = getDb();
 
     if (body.type === "group") {
       if (user.role !== "ADMIN") {
@@ -103,48 +93,46 @@ export async function POST(req: NextRequest) {
           { status: 403 }
         );
       }
-      const res = db
-        .prepare(
-          "INSERT INTO fgd_job_groups (name, level_mapping_desc, target_participants, sort_order) VALUES (?, ?, ?, ?)"
-        )
-        .run(
+      const res = await execute(
+        "INSERT INTO fgd_job_groups (name, level_mapping_desc, target_participants, sort_order) VALUES (?, ?, ?, ?)",
+        [
           String(body.name || "").trim(),
           String(body.level_mapping_desc || "").trim(),
           Number(body.target_participants || 7),
-          Number(body.sort_order || 10)
-        );
-      logAudit({
+          Number(body.sort_order || 10),
+        ]
+      );
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,
         action: "CREATE",
         entityType: "FGD_GROUP",
-        entityId: Number(res.lastInsertRowid),
+        entityId: Number(res.insertId),
         summary: `Menambahkan kelompok FGD: ${body.name}`,
       });
       return NextResponse.json({ ok: true });
     }
 
     if (body.type === "question") {
-      const res = db
-        .prepare(
-          "INSERT INTO fgd_questions (dimension, target_group_id, core_question, probing_notes, purpose, sort_order) VALUES (?, ?, ?, ?, ?, ?)"
-        )
-        .run(
+      const res = await execute(
+        "INSERT INTO fgd_questions (dimension, target_group_id, core_question, probing_notes, purpose, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+        [
           String(body.dimension),
           body.target_group_id ? Number(body.target_group_id) : null,
           String(body.core_question || "").trim(),
           body.probing_notes ? String(body.probing_notes) : null,
           body.purpose ? String(body.purpose) : null,
-          Number(body.sort_order || 1)
-        );
-      logAudit({
+          Number(body.sort_order || 1),
+        ]
+      );
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,
         action: "CREATE",
         entityType: "FGD_QUESTION",
-        entityId: Number(res.lastInsertRowid),
+        entityId: Number(res.insertId),
         summary: `Menambahkan pertanyaan FGD pada dimensi ${body.dimension}`,
       });
       return NextResponse.json({ ok: true });
@@ -159,12 +147,8 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const allGroups = db
-        .prepare("SELECT id, name FROM fgd_job_groups")
-        .all() as Array<{ id: number; name: string }>;
-
-      const stmt = db.prepare(
-        "INSERT INTO fgd_questions (dimension, target_group_id, core_question, probing_notes, purpose, sort_order) VALUES (?, ?, ?, ?, ?, ?)"
+      const allGroups = await queryAll<{ id: number; name: string }>(
+        "SELECT id, name FROM fgd_job_groups"
       );
 
       let inserted = 0;
@@ -184,18 +168,21 @@ export async function POST(req: NextRequest) {
           if (matched) groupId = matched.id;
         }
 
-        stmt.run(
-          dim,
-          groupId,
-          coreQ,
-          r.probing_notes ? String(r.probing_notes).trim() : null,
-          r.purpose ? String(r.purpose).trim() : null,
-          Number(r.sort_order || inserted + 1)
+        await execute(
+          "INSERT INTO fgd_questions (dimension, target_group_id, core_question, probing_notes, purpose, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+          [
+            dim,
+            groupId,
+            coreQ,
+            r.probing_notes ? String(r.probing_notes).trim() : null,
+            r.purpose ? String(r.purpose).trim() : null,
+            Number(r.sort_order || inserted + 1),
+          ]
         );
         inserted++;
       }
 
-      logAudit({
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,
@@ -209,9 +196,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Cek Gerbang C & D sebelum membuat/melaksanakan sesi FGD
-    const gatesRows = db
-      .prepare("SELECT code, status FROM decision_gates WHERE code IN ('C', 'D')")
-      .all() as Array<{ code: string; status: string }>;
+    const gatesRows = await queryAll<{ code: string; status: string }>(
+      "SELECT code, status FROM decision_gates WHERE code IN ('C', 'D')"
+    );
     const cOk = gatesRows.some((g) => g.code === "C" && g.status === "TERPENUHI");
     const dOk = gatesRows.some((g) => g.code === "D" && g.status === "TERPENUHI");
     if (!cOk || !dOk) {
@@ -225,16 +212,14 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.type === "session") {
-      const res = db
-        .prepare(
-          `
+      const res = await execute(
+        `
           INSERT INTO fgd_sessions
           (group_id, session_date, session_time, location, duration_minutes, facilitator,
            notetaker, participant_count, participant_notes_internal, logistics_needs, invitation_status)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `
-        )
-        .run(
+        `,
+        [
           Number(body.group_id),
           String(body.session_date),
           String(body.session_time),
@@ -247,61 +232,60 @@ export async function POST(req: NextRequest) {
             ? String(body.participant_notes_internal)
             : null,
           body.logistics_needs ? String(body.logistics_needs) : null,
-          String(body.invitation_status || "Direncanakan")
-        );
-      logAudit({
+          String(body.invitation_status || "Direncanakan"),
+        ]
+      );
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,
         action: "CREATE",
         entityType: "FGD_SESSION",
-        entityId: Number(res.lastInsertRowid),
+        entityId: Number(res.insertId),
         summary: `Menjadwalkan sesi FGD pada ${body.session_date} di ${body.location}`,
       });
       return NextResponse.json({ ok: true });
     }
 
     if (body.type === "note") {
-      const res = db
-        .prepare(
-          "INSERT INTO fgd_notes (session_id, question_id, structured_notes, created_by) VALUES (?, ?, ?, ?)"
-        )
-        .run(
+      const res = await execute(
+        "INSERT INTO fgd_notes (session_id, question_id, structured_notes, created_by) VALUES (?, ?, ?, ?)",
+        [
           Number(body.session_id),
           body.question_id ? Number(body.question_id) : null,
           String(body.structured_notes || "").trim(),
-          user.name
-        );
-      logAudit({
+          user.name,
+        ]
+      );
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,
         action: "CREATE",
         entityType: "FGD_NOTE",
-        entityId: Number(res.lastInsertRowid),
+        entityId: Number(res.insertId),
         summary: `Mencatat notulen terstruktur sesi FGD #${body.session_id}`,
       });
       return NextResponse.json({ ok: true });
     }
 
     if (body.type === "theme") {
-      const res = db
-        .prepare(
-          "INSERT INTO fgd_qualitative_themes (session_id, theme_category, frequency, anonymized_quote) VALUES (?, ?, ?, ?)"
-        )
-        .run(
+      const res = await execute(
+        "INSERT INTO fgd_qualitative_themes (session_id, theme_category, frequency, anonymized_quote) VALUES (?, ?, ?, ?)",
+        [
           Number(body.session_id),
           String(body.theme_category),
           Number(body.frequency || 1),
-          String(body.anonymized_quote || "").trim()
-        );
-      logAudit({
+          String(body.anonymized_quote || "").trim(),
+        ]
+      );
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,
         action: "CREATE",
         entityType: "FGD_THEME",
-        entityId: Number(res.lastInsertRowid),
+        entityId: Number(res.insertId),
         summary: `Menambahkan kode tema kualitatif (${body.theme_category}) pada sesi FGD #${body.session_id}`,
       });
       return NextResponse.json({ ok: true });
@@ -327,16 +311,16 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const db = getDb();
     if (body.type === "session_upload") {
-      db.prepare(
-        "UPDATE fgd_sessions SET recording_or_doc_path = ?, status = ? WHERE id = ?"
-      ).run(
-        body.recording_or_doc_path || null,
-        String(body.status || "Selesai"),
-        Number(body.id)
+      await execute(
+        "UPDATE fgd_sessions SET recording_or_doc_path = ?, status = ? WHERE id = ?",
+        [
+          body.recording_or_doc_path || null,
+          String(body.status || "Selesai"),
+          Number(body.id),
+        ]
       );
-      logAudit({
+      await logAudit({
         userId: user.userId,
         userName: user.name,
         userRole: user.role,

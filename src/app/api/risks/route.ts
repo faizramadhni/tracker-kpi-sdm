@@ -1,15 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryAll, queryOne, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-  const risks = db
-    .prepare("SELECT * FROM risks_issues ORDER BY id DESC")
-    .all();
+  const risks = await queryAll("SELECT * FROM risks_issues ORDER BY id DESC");
 
   return NextResponse.json({ risks });
 }
@@ -36,16 +33,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const res = db
-      .prepare(
-        `
+    const res = await execute(
+      `
       INSERT INTO risks_issues
       (logged_date, description, related_stage_code, impact, risk_level, mitigation, pic, status, due_date, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'TERBUKA', ?, ?)
-    `
-      )
-      .run(
+    `,
+      [
         String(body.logged_date || new Date().toISOString().slice(0, 10)),
         description,
         body.related_stage_code ? String(body.related_stage_code) : null,
@@ -54,16 +48,17 @@ export async function POST(req: NextRequest) {
         mitigation,
         pic,
         body.due_date ? String(body.due_date) : null,
-        user.name
-      );
+        user.name,
+      ]
+    );
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,
       action: "CREATE",
       entityType: "RISK_ISSUE",
-      entityId: Number(res.lastInsertRowid),
+      entityId: Number(res.insertId),
       summary: `Mencatat kendala/risiko baru: ${description}`,
     });
 
@@ -93,18 +88,18 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Data tidak valid." }, { status: 400 });
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT description, status FROM risks_issues WHERE id = ?")
-      .get(id) as { description: string; status: string } | undefined;
+    const existing = await queryOne<{ description: string; status: string }>(
+      "SELECT description, status FROM risks_issues WHERE id = ?",
+      [id]
+    );
 
     if (!existing) {
       return NextResponse.json({ error: "Data tidak ditemukan." }, { status: 404 });
     }
 
-    db.prepare("UPDATE risks_issues SET status = ? WHERE id = ?").run(status, id);
+    await execute("UPDATE risks_issues SET status = ? WHERE id = ?", [status, id]);
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

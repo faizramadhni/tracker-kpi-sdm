@@ -1,19 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { queryAll, queryOne } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-
   // 10 tahap utama (parent_id IS NULL)
-  const mainTasks = db
-    .prepare(
-      "SELECT id, code, title, status, start_date, end_date, schedule_warning FROM workplan_tasks WHERE parent_id IS NULL ORDER BY code ASC"
-    )
-    .all() as Array<{
+  const mainTasks = await queryAll<{
     id: number;
     code: string;
     title: string;
@@ -21,7 +15,9 @@ export async function GET() {
     start_date: string;
     end_date: string;
     schedule_warning: string | null;
-  }>;
+  }>(
+    "SELECT id, code, title, status, start_date, end_date, schedule_warning FROM workplan_tasks WHERE parent_id IS NULL ORDER BY code ASC"
+  );
 
   const totalStages = mainTasks.length;
   const completedStages = mainTasks.filter((t) => t.status === "SELESAI").length;
@@ -35,17 +31,12 @@ export async function GET() {
       (t.status !== "SELESAI" && t.end_date < todayStr)
   ).length;
 
-  const openRisks = (
-    db
-      .prepare(
-        "SELECT COUNT(*) as cnt FROM risks_issues WHERE status != 'SELESAI'"
-      )
-      .get() as { cnt: number }
-  ).cnt;
+  const openRiskRow = await queryOne<{ cnt: number }>(
+    "SELECT COUNT(*) as cnt FROM risks_issues WHERE status != 'SELESAI'"
+  );
+  const openRisks = Number(openRiskRow?.cnt ?? 0);
 
-  const gates = db
-    .prepare("SELECT * FROM decision_gates ORDER BY code ASC")
-    .all() as Array<{
+  const gates = await queryAll<{
     id: number;
     code: string;
     title: string;
@@ -53,18 +44,20 @@ export async function GET() {
     status: string;
     approved_by: string | null;
     approved_at: string | null;
-  }>;
+  }>("SELECT * FROM decision_gates ORDER BY code ASC");
 
-  const settingsRows = db
-    .prepare("SELECT key, value FROM system_settings")
-    .all() as Array<{ key: string; value: string }>;
+  const settingsRows = await queryAll<{ key: string; value: string }>(
+    "SELECT `key`, value FROM system_settings"
+  );
   const settings: Record<string, string> = {};
   for (const r of settingsRows) settings[r.key] = r.value;
 
   // Monitoring snapshot terbaru per unit
-  const monitoring = db
-    .prepare(
-      `
+  const monitoring = await queryOne<{
+    invited: number | null;
+    responded: number | null;
+  }>(
+    `
       SELECT SUM(s.invited_count) as invited, SUM(s.responded_count) as responded
       FROM survey_monitoring_snapshots s
       INNER JOIN (
@@ -73,13 +66,12 @@ export async function GET() {
         GROUP BY unit_id
       ) latest ON s.id = latest.max_id
     `
-    )
-    .get() as { invited: number | null; responded: number | null };
+  );
 
   const activeEmployees = Number(settings.active_employees_total || 518);
   const hasMonitoringData = Boolean(monitoring && monitoring.invited);
-  const currentResponded = hasMonitoringData ? Number(monitoring.responded || 0) : 125;
-  const currentInvited = hasMonitoringData ? Number(monitoring.invited || 0) : activeEmployees;
+  const currentResponded = hasMonitoringData ? Number(monitoring?.responded || 0) : 125;
+  const currentInvited = hasMonitoringData ? Number(monitoring?.invited || 0) : activeEmployees;
   const responseRate =
     currentInvited > 0
       ? Number(((currentResponded / currentInvited) * 100).toFixed(1))

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryAll, logAudit } from "@/lib/db";
 
 // KHUSUS BIDANG SDM (ADMIN, KOORDINATOR, STAF_SDM). Peran PIMPINAN diblokir.
 export async function GET() {
@@ -11,18 +11,15 @@ export async function GET() {
   ]);
   if (errorResponse) return errorResponse;
 
-  const db = getDb();
-  const employees = db
-    .prepare(
-      `
+  const employees = await queryAll(
+    `
       SELECT e.*, u.name as unit_name
       FROM employees e
       LEFT JOIN units u ON e.unit_id = u.id
       ORDER BY e.id DESC LIMIT 500
     `
-    )
-    .all();
-  const units = db.prepare("SELECT id, name FROM units ORDER BY id ASC").all();
+  );
+  const units = await queryAll("SELECT id, name FROM units ORDER BY id ASC");
 
   return NextResponse.json({ employees, units });
 }
@@ -52,23 +49,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    db.prepare(
+    await execute(
       `
       INSERT INTO employees (nip, nama, email, unit_id, job_level, employment_status, tenure_years)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(nip) DO UPDATE SET
-        nama = excluded.nama,
-        email = excluded.email,
-        unit_id = excluded.unit_id,
-        job_level = excluded.job_level,
-        employment_status = excluded.employment_status,
-        tenure_years = excluded.tenure_years,
-        updated_at = datetime('now')
-    `
-    ).run(nip, nama, email, unitId, jobLevel, employmentStatus, tenureYears);
+      ON DUPLICATE KEY UPDATE
+        nama = VALUES(nama),
+        email = VALUES(email),
+        unit_id = VALUES(unit_id),
+        job_level = VALUES(job_level),
+        employment_status = VALUES(employment_status),
+        tenure_years = VALUES(tenure_years),
+        updated_at = NOW()
+    `,
+      [nip, nama, email, unitId, jobLevel, employmentStatus, tenureYears]
+    );
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

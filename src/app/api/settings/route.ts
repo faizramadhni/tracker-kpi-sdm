@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { getDb, logAudit } from "@/lib/db";
+import { execute, queryOne, logAudit } from "@/lib/db";
 
 export async function PATCH(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser(["ADMIN"]);
@@ -22,29 +22,29 @@ export async function PATCH(req: NextRequest) {
       "survey_close_date",
     ];
 
-    const db = getDb();
     const oldValues: Record<string, string> = {};
     const newValues: Record<string, string> = {};
 
-    const stmtGet = db.prepare("SELECT value FROM system_settings WHERE key = ?");
-    const stmtUpsert = db.prepare(`
-      INSERT INTO system_settings (key, value, updated_by, updated_at)
-      VALUES (?, ?, ?, datetime('now'))
-      ON CONFLICT(key) DO UPDATE SET
-        value = excluded.value,
-        updated_by = excluded.updated_by,
-        updated_at = datetime('now')
-    `);
-
     for (const [key, val] of Object.entries(updates)) {
       if (!allowedKeys.includes(key)) continue;
-      const existing = stmtGet.get(key) as { value: string } | undefined;
+      const existing = await queryOne<{ value: string }>(
+        "SELECT value FROM system_settings WHERE `key` = ?",
+        [key]
+      );
       oldValues[key] = existing?.value ?? "";
       newValues[key] = String(val ?? "").trim();
-      stmtUpsert.run(key, newValues[key], user.userId);
+      await execute(
+        `INSERT INTO system_settings (\`key\`, value, updated_by, updated_at)
+         VALUES (?, ?, ?, NOW())
+         ON DUPLICATE KEY UPDATE
+           value = VALUES(value),
+           updated_by = VALUES(updated_by),
+           updated_at = NOW()`,
+        [key, newValues[key], user.userId]
+      );
     }
 
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,

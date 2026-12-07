@@ -5,7 +5,7 @@ import { logAudit } from "@/lib/db";
 export async function POST() {
   const user = await getCurrentUser();
   if (user) {
-    logAudit({
+    await logAudit({
       userId: user.userId,
       userName: user.name,
       userRole: user.role,
