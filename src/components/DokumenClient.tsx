@@ -6,6 +6,7 @@ import {
   FolderCheck,
   Plus,
   Upload,
+  Download,
   ExternalLink,
   AlertTriangle,
   Users,
@@ -192,6 +193,29 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
     setEmpEmail("");
     setMsg("Data pegawai berhasil disimpan ke kerangka sampel internal SDM.");
     loadData();
+  }
+
+  async function handleImportEmployees(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMsg("");
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const res = await fetch("/api/employees", {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Gagal mengimpor data pegawai.");
+    } else {
+      setMsg(
+        `Berhasil mengimpor ${data.imported} data pegawai ke kerangka sampel SDM${data.skipped ? ` (${data.skipped} baris dilewati)` : ""}. Jumlah pegawai aktif per unit telah disinkronkan.`
+      );
+      loadData();
+    }
+    e.target.value = "";
   }
 
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -468,6 +492,51 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
 
       {activeTab === "employees" && isSdm && (
         <div className="space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Impor Massal Data Pegawai (Excel / CSV)
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Unggah daftar pegawai aktif (NIP/NIY, Nama, Email, Unit Kerja,
+                  Level Jabatan, Status, Masa Kerja). Sistem otomatis
+                  menyelaraskan unit kerja dan menghitung ulang jumlah pegawai
+                  aktif per unit. Data ini <strong>terkunci khusus Bidang SDM</strong>.
+                </p>
+              </div>
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+                Terdata: {employees.length} pegawai
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer">
+                <Upload className="w-4 h-4" />
+                Impor Excel / CSV Pegawai
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                  onChange={handleImportEmployees}
+                  className="hidden"
+                />
+              </label>
+              <a
+                href="/api/employees/template?format=xlsx"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg"
+              >
+                <Download className="w-4 h-4" />
+                Unduh Template Excel (.xlsx)
+              </a>
+              <a
+                href="/api/employees/template?format=csv"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg"
+              >
+                <Download className="w-4 h-4" />
+                Unduh Template CSV (.csv)
+              </a>
+            </div>
+          </div>
+
           <form
             onSubmit={handleAddEmployee}
             className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"

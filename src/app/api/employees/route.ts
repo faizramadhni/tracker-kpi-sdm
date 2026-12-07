@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import * as XLSX from "xlsx";
 import { requireApiUser } from "@/lib/auth";
-import { execute, queryAll, logAudit } from "@/lib/db";
+import { execute, queryAll, queryOne, withTransaction, logAudit } from "@/lib/db";
+
+function findCol(headers: string[], candidates: string[]): number {
+  const lower = headers.map((h) => h.toLowerCase().trim());
+  for (const c of candidates) {
+    const idx = lower.findIndex((h) => h === c || h.includes(c));
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
 
 // KHUSUS BIDANG SDM (ADMIN, KOORDINATOR, STAF_SDM). Peran PIMPINAN diblokir.
 export async function GET() {
@@ -16,12 +27,19 @@ export async function GET() {
       SELECT e.*, u.name as unit_name
       FROM employees e
       LEFT JOIN units u ON e.unit_id = u.id
-      ORDER BY e.id DESC LIMIT 500
+      ORDER BY e.id DESC LIMIT 1000
     `
   );
-  const units = await queryAll("SELECT id, name FROM units ORDER BY id ASC");
+  const countRow = await queryOne<{ cnt: number }>(
+    "SELECT COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif'"
+  );
+  const units = await queryAll("SELECT id, name, active_employees FROM units ORDER BY id ASC");
 
-  return NextResponse.json({ employees, units });
+  return NextResponse.json({
+    employees,
+    units,
+    activeCount: Number(countRow?.cnt ?? 0),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -33,6 +51,169 @@ export async function POST(req: NextRequest) {
   if (errorResponse || !user) return errorResponse;
 
   try {
+    const contentType = req.headers.get("content-type") || "";
+
+    // Mode 1: Bulk Import Excel / CSV
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File)) {
+        return NextResponse.json(
+          { error: "Berkas Excel/CSV wajib diunggah." },
+          { status: 400 }
+        );
+      }
+
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const workbook = XLSX.read(buffer, { type: "buffer" });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!firstSheet) {
+        return NextResponse.json(
+          { error: "Berkas tidak memiliki lembar data yang valid." },
+          { status: 400 }
+        );
+      }
+
+      const rawRows = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
+        header: 1,
+        defval: "",
+      });
+      const rows = rawRows
+        .map((r) => (Array.isArray(r) ? r.map((c) => String(c ?? "").trim()) : []))
+        .filter((r) => r.some((c) => c !== ""));
+
+      if (rows.length < 2) {
+        return NextResponse.json(
+          { error: "Berkas kosong atau hanya berisi header." },
+          { status: 400 }
+        );
+      }
+
+      const headers = rows[0];
+      const colNip = findCol(headers, ["nip", "niy"]);
+      const colNama = findCol(headers, ["nama", "name"]);
+      const colEmail = findCol(headers, ["email", "surel"]);
+      const colUnit = findCol(headers, ["unit kerja", "unit", "bagian", "bidang"]);
+      const colLevel = findCol(headers, ["level jabatan", "job_level", "jabatan", "level"]);
+      const colStatus = findCol(headers, ["status kepegawaian", "employment_status", "status"]);
+      const colTenure = findCol(headers, ["masa kerja", "tenure"]);
+
+      if (colNip === -1 || colNama === -1) {
+        return NextResponse.json(
+          {
+            error:
+              "Kolom wajib 'NIP / NIY' dan 'Nama Lengkap' tidak ditemukan di baris header.",
+          },
+          { status: 400 }
+        );
+      }
+
+      let imported = 0;
+      let skipped = 0;
+
+      await withTransaction(async (conn) => {
+        const [existingUnits] = await conn.query<RowDataPacket[]>(
+          "SELECT id, name FROM units"
+        );
+        const unitMap = new Map<string, number>();
+        for (const u of existingUnits) {
+          unitMap.set(String(u.name).trim().toLowerCase(), Number(u.id));
+        }
+
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          const nip = (r[colNip] || "").trim();
+          const nama = (r[colNama] || "").trim();
+          if (!nip || !nama) {
+            skipped++;
+            continue;
+          }
+
+          const email = colEmail !== -1 ? (r[colEmail] || "").trim() || null : null;
+          const unitName = colUnit !== -1 ? (r[colUnit] || "").trim() : "";
+          const jobLevel =
+            colLevel !== -1 && r[colLevel]
+              ? r[colLevel].trim()
+              : "Staf / Fungsional";
+          const empStatus =
+            colStatus !== -1 && r[colStatus] ? r[colStatus].trim() : "Aktif";
+          const tenureRaw =
+            colTenure !== -1 ? parseFloat((r[colTenure] || "0").replace(",", ".")) : 0;
+          const tenureYears = isNaN(tenureRaw) ? 0 : tenureRaw;
+          const isActive = empStatus.toLowerCase() === "nonaktif" ? 0 : 1;
+
+          let unitId: number | null = null;
+          if (unitName) {
+            const key = unitName.toLowerCase();
+            if (unitMap.has(key)) {
+              unitId = unitMap.get(key)!;
+            } else {
+              const [uRes] = await conn.execute<ResultSetHeader>(
+                "INSERT INTO units (name, active_employees) VALUES (?, 0)",
+                [unitName]
+              );
+              unitId = Number(uRes.insertId);
+              unitMap.set(key, unitId);
+            }
+          }
+
+          await conn.execute(
+            `
+            INSERT INTO employees (nip, nama, email, unit_id, job_level, employment_status, tenure_years, is_active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+              nama = VALUES(nama),
+              email = VALUES(email),
+              unit_id = VALUES(unit_id),
+              job_level = VALUES(job_level),
+              employment_status = VALUES(employment_status),
+              tenure_years = VALUES(tenure_years),
+              is_active = VALUES(is_active),
+              updated_at = NOW()
+          `,
+            [nip, nama, email, unitId, jobLevel, empStatus, tenureYears, isActive]
+          );
+          imported++;
+        }
+
+        // Hitung ulang active_employees per unit yang memiliki data pegawai
+        await conn.execute(`
+          UPDATE units u
+          INNER JOIN (
+            SELECT unit_id, COUNT(*) as cnt
+            FROM employees
+            WHERE unit_id IS NOT NULL AND is_active = 1 AND employment_status = 'Aktif'
+            GROUP BY unit_id
+          ) c ON u.id = c.unit_id
+          SET u.active_employees = c.cnt
+        `);
+
+        const [totRows] = await conn.query<RowDataPacket[]>(
+          "SELECT COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif'"
+        );
+        const totalActive = Number(totRows[0]?.cnt ?? 0);
+        if (totalActive > 0) {
+          await conn.execute(
+            "UPDATE system_settings SET value = ?, updated_by = ?, updated_at = NOW() WHERE `key` = 'active_employees_total'",
+            [String(totalActive), user.userId]
+          );
+        }
+      });
+
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "CREATE",
+        entityType: "EMPLOYEE_FRAME",
+        entityId: imported,
+        summary: `Mengimpor ${imported} data pegawai ke kerangka sampel SDM (${file.name})`,
+      });
+
+      return NextResponse.json({ ok: true, imported, skipped });
+    }
+
+    // Mode 2: Input / Update Satuan (JSON)
     const body = await req.json();
     const nip = String(body.nip || "").trim();
     const nama = String(body.nama || "").trim();
