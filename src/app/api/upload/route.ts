@@ -62,11 +62,24 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const ext = path.extname(baseName).toLowerCase();
+  const mimeMap: Record<string, string> = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".txt": "text/plain; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+  };
+  const contentType = mimeMap[ext] || "application/octet-stream";
+
   const buffer = fs.readFileSync(fullPath);
   return new NextResponse(buffer, {
     headers: {
       "Content-Disposition": `inline; filename="${baseName}"`,
-      "Content-Type": "application/octet-stream",
+      "Content-Type": contentType,
     },
   });
 }
