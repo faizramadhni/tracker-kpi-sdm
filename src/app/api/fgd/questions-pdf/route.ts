@@ -21,6 +21,34 @@ interface GroupRow {
   target_participants: number;
 }
 
+const SURVEY_25_ITEMS: Array<{ no: string; aspect: string; text: string }> = [
+  { no: "Q1", aspect: "Aspek Organisasi", text: "Menurut saya organisasi dimana saya bekerja merupakan tempat kerja yang terbaik." },
+  { no: "Q2", aspect: "Aspek Organisasi", text: "Yayasan/Organisasi memperlakukan saya dengan baik." },
+  { no: "Q3", aspect: "Aspek Organisasi", text: "Saya bangga mengatakan kepada orang lain bahwa saya bekerja untuk Yayasan/Organisasi ini." },
+  { no: "Q4", aspect: "Aspek Organisasi", text: "Dengan mempertimbangkan segala hal, saya merasa puas bekerja untuk Yayasan/Organisasi ini saat ini." },
+  { no: "Q5", aspect: "Aspek Pekerjaan", text: "Saya puas dengan pekerjaan saya dan jenis tugas yang saya kerjakan." },
+  { no: "Q6", aspect: "Aspek Pekerjaan", text: "Pekerjaan saya menantang dan menarik." },
+  { no: "Q7", aspect: "Aspek Pekerjaan", text: "Saya memahami apa yang diharapkan dari saya di lingkungan pekerjaan saya." },
+  { no: "Q8", aspect: "Aspek Pekerjaan", text: "Saya memiliki peralatan, sarana dan bahan baku yang diperlukan untuk melaksanakan tugas saya dengan baik." },
+  { no: "Q9", aspect: "Aspek Pekerjaan", text: "Saya mendapat kesempatan berkreasi dalam menyelesaikan pekerjaan." },
+  { no: "Q10", aspect: "Aspek Pekerjaan", text: "Saya merasa bahwa kecakapan saya sesuai dengan kualifikasi pekerjaan saya saat ini." },
+  { no: "Q11", aspect: "Pengembangan Diri & Karir", text: "Saya mendapat kesempatan untuk maju dan berkembang di dalam pekerjaan." },
+  { no: "Q12", aspect: "Pengembangan Diri & Karir", text: "Saya puas dengan kesempatan karir yang ada di dalam organisasi." },
+  { no: "Q13", aspect: "Pengembangan Diri & Karir", text: "Promosi terjadi pada para pegawai yang paling patut untuk menerimanya." },
+  { no: "Q14", aspect: "Pengembangan Diri & Karir", text: "Secara periodik, saya menerima umpan balik dan bimbingan dari atasan mengenai kinerja yang saya lakukan." },
+  { no: "Q15", aspect: "Pengembangan Diri & Karir", text: "Saya mendapat kesempatan memperoleh pelatihan untuk peningkatan kompetensi." },
+  { no: "Q16", aspect: "Lingkungan Kerja", text: "Saya merasa puas dengan kerjasama antar pegawai dilingkungan kerja saya." },
+  { no: "Q17", aspect: "Lingkungan Kerja", text: "Saya merasa puas dengan cara-cara anggota kelompok kerja saya memecahkan masalah." },
+  { no: "Q18", aspect: "Lingkungan Kerja", text: "Saya merasa puas dengan kebijakan/peraturan organisasi yang diterapkan di dalam lingkungan pekerjaan." },
+  { no: "Q19", aspect: "Lingkungan Kerja", text: "Saya merasa nyaman dengan kondisi fisik lingkungan kerja (penerangan, AC, meja kursi, dll)." },
+  { no: "Q20", aspect: "Benefit & Kompensasi", text: "Saya merasa puas dengan besaran imbalan gaji yang diberikan oleh organisasi kepada saya." },
+  { no: "Q21", aspect: "Benefit & Kompensasi", text: "Saya merasa puas dengan paket benefit (seperti asuransi kesehatan, bonus, THR) yang diberikan oleh organisasi kepada saya." },
+  { no: "Q22", aspect: "Benefit & Kompensasi", text: "Saya merasa puas dengan kebijakan dan sistem pengupahan yang diberlakukan oleh organisasi saat ini." },
+  { no: "Q23", aspect: "Komitmen & Nilai Perusahaan", text: "Saya optimis dengan masa depan organisasi ini." },
+  { no: "Q24", aspect: "Komitmen & Nilai Perusahaan", text: "Segenap anggota organisasi sudah memiliki tingkat komitmen dan daya juang yang memadai untuk mendukung kemajuan organisasi." },
+  { no: "Q25", aspect: "Komitmen & Nilai Perusahaan", text: "Segenap anggota organisasi sudah menerapkan tata nilai organisasi dengan optimal." },
+];
+
 function cleanPdfText(input: string | null | undefined): string {
   if (!input) return "";
   return input
@@ -40,6 +68,109 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const groupIdParam = searchParams.get("groupId") || "all";
+
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 44;
+  const maxWidth = pageWidth - marginX * 2;
+  let y = 48;
+
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageHeight - 48) {
+      doc.addPage();
+      y = 48;
+    }
+  };
+
+  const addPageFooters = () => {
+    const totalPages = doc.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(148, 163, 184);
+      doc.text(
+        "Tracker KPI SDM-CUS-002 - Yayasan Dar el-Iman",
+        marginX,
+        pageHeight - 24
+      );
+      doc.text(
+        `Halaman ${p} dari ${totalPages}`,
+        pageWidth - marginX - 64,
+        pageHeight - 24
+      );
+    }
+  };
+
+  // Mode khusus: 25 Butir Kuesioner Survei SIMAK
+  if (groupIdParam === "survey25") {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(6, 78, 59);
+    doc.text("DAFTAR 25 BUTIR KUESIONER SURVEI KEPUASAN KERJA", marginX, y);
+    y += 18;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(51, 65, 85);
+    doc.text(
+      "Yayasan Dar el-Iman - Referensi Butir 1 s/d 25 (6 Aspek / Dimensi) untuk Probing FGD",
+      marginX,
+      y
+    );
+    y += 14;
+    doc.setDrawColor(203, 213, 225);
+    doc.line(marginX, y, pageWidth - marginX, y);
+    y += 18;
+
+    let currentAspect = "";
+    for (const item of SURVEY_25_ITEMS) {
+      if (item.aspect !== currentAspect) {
+        currentAspect = item.aspect;
+        ensureSpace(36);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10.5);
+        doc.setTextColor(4, 120, 87);
+        doc.text(cleanPdfText(currentAspect.toUpperCase()), marginX, y);
+        y += 15;
+      }
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+      const lines = doc.splitTextToSize(
+        `${item.no}. ${cleanPdfText(item.text)}`,
+        maxWidth - 12
+      );
+      ensureSpace(lines.length * 12 + 6);
+      doc.setTextColor(15, 23, 42);
+      doc.text(lines, marginX + 8, y);
+      y += lines.length * 12 + 5;
+    }
+
+    addPageFooters();
+
+    await logAudit({
+      userId: user.userId,
+      userName: user.name,
+      userRole: user.role,
+      action: "EXPORT",
+      entityType: "FGD_QUESTIONS_PDF",
+      entityId: "survey25",
+      summary: "Membuka/mengunduh PDF Referensi 25 Butir Kuesioner Survei SIMAK",
+    });
+
+    const pdfBuffer = Buffer.from(doc.output("arraybuffer"));
+    return new NextResponse(pdfBuffer, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'inline; filename="kuesioner-25-butir-simak.pdf"',
+      },
+    });
+  }
+
+  // Mode Pertanyaan FGD per Level / Semua Level
   const isAll = groupIdParam === "all";
   const groupId = isAll ? null : Number(groupIdParam);
 
@@ -77,24 +208,10 @@ export async function GET(req: NextRequest) {
         [groupId]
       );
 
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const marginX = 44;
-  const maxWidth = pageWidth - marginX * 2;
-  let y = 48;
-
-  const ensureSpace = (needed: number) => {
-    if (y + needed > pageHeight - 48) {
-      doc.addPage();
-      y = 48;
-    }
-  };
-
   // Header
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
-  doc.setTextColor(6, 78, 59); // emerald-900
+  doc.setTextColor(6, 78, 59);
   doc.text("PANDUAN PERTANYAAN FGD - YAYASAN DAR EL-IMAN", marginX, y);
   y += 18;
 
@@ -127,14 +244,38 @@ export async function GET(req: NextRequest) {
     doc.setTextColor(71, 85, 105);
     doc.text("Belum ada pertanyaan FGD untuk kelompok ini.", marginX, y);
   } else {
+    const indentX = marginX + 10;
+    const textWidth = maxWidth - 20;
+
     questions.forEach((q, idx) => {
+      // PENTING: Set font & size SEBELUM splitTextToSize agar lebar baris terukur akurat dan tidak terpotong
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
       const qLabel = `${idx + 1}. [${cleanPdfText(q.dimension)}] - ${cleanPdfText(q.group_name || "Semua Kelompok (Umum)")}`;
-      const coreLines = doc.splitTextToSize(cleanPdfText(q.core_question), maxWidth - 12);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      const coreLines = doc.splitTextToSize(
+        cleanPdfText(q.core_question),
+        textWidth
+      );
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
       const probeLines = q.probing_notes
-        ? doc.splitTextToSize(`Probing: ${cleanPdfText(q.probing_notes)}`, maxWidth - 12)
+        ? doc.splitTextToSize(
+            `Probing: ${cleanPdfText(q.probing_notes)}`,
+            textWidth
+          )
         : [];
+
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(9);
       const purposeLines = q.purpose
-        ? doc.splitTextToSize(`Tujuan: ${cleanPdfText(q.purpose)}`, maxWidth - 12)
+        ? doc.splitTextToSize(
+            `Tujuan: ${cleanPdfText(q.purpose)}`,
+            textWidth
+          )
         : [];
 
       const blockHeight =
@@ -148,21 +289,21 @@ export async function GET(req: NextRequest) {
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(9);
-      doc.setTextColor(4, 120, 87); // emerald-700
+      doc.setTextColor(4, 120, 87);
       doc.text(qLabel, marginX, y);
       y += 14;
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10.5);
+      doc.setFontSize(10);
       doc.setTextColor(15, 23, 42);
-      doc.text(coreLines, marginX + 10, y);
+      doc.text(coreLines, indentX, y);
       y += coreLines.length * 13 + 3;
 
       if (probeLines.length > 0) {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9);
         doc.setTextColor(51, 65, 85);
-        doc.text(probeLines, marginX + 10, y);
+        doc.text(probeLines, indentX, y);
         y += probeLines.length * 11 + 2;
       }
 
@@ -170,7 +311,7 @@ export async function GET(req: NextRequest) {
         doc.setFont("helvetica", "italic");
         doc.setFontSize(9);
         doc.setTextColor(100, 116, 139);
-        doc.text(purposeLines, marginX + 10, y);
+        doc.text(purposeLines, indentX, y);
         y += purposeLines.length * 11 + 2;
       }
 
@@ -178,24 +319,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // Footer nomor halaman
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(148, 163, 184);
-    doc.text(
-      `Tracker KPI SDM-CUS-002 • Yayasan Dar el-Iman`,
-      marginX,
-      pageHeight - 24
-    );
-    doc.text(
-      `Halaman ${p} dari ${totalPages}`,
-      pageWidth - marginX - 60,
-      pageHeight - 24
-    );
-  }
+  addPageFooters();
 
   await logAudit({
     userId: user.userId,

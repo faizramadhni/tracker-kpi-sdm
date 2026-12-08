@@ -543,6 +543,15 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     <Download className="w-3.5 h-3.5" />
                     Semua Level ({questions.length})
                   </a>
+                  <a
+                    href="/api/fgd/questions-pdf?groupId=survey25"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-lg"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Referensi 25 Butir Kuesioner (PDF)
+                  </a>
                 </div>
               </div>
 
