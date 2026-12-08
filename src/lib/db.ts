@@ -582,7 +582,6 @@ async function ensureSuperAdminAndOfficialAccounts(pool: Pool): Promise<void> {
        VALUES (?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          name = VALUES(name),
-         role = VALUES(role),
          job_title = VALUES(job_title)`,
       [niy, fullName, role, title, hashPassword(niy)]
     );

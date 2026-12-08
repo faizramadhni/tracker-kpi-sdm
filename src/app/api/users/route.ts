@@ -79,3 +79,99 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  const { user: currentUser, errorResponse } = await requireApiUser(["ADMIN"]);
+  if (errorResponse || !currentUser) return errorResponse;
+
+  try {
+    const body = await req.json();
+    const id = Number(body.id);
+    if (!id) {
+      return NextResponse.json(
+        { error: "ID pengguna wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await queryOne<{
+      id: number;
+      username: string;
+      name: string;
+      role: UserRole;
+      job_title: string;
+      is_active: number;
+    }>(
+      "SELECT id, username, name, role, job_title, is_active FROM users WHERE id = ?",
+      [id]
+    );
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Pengguna tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    const nextRole = (body.role !== undefined
+      ? String(body.role)
+      : existing.role) as UserRole;
+    const nextActive =
+      body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active;
+
+    if (
+      !["SUPER_ADMIN", "ADMIN", "KOORDINATOR", "STAF_SDM", "PIMPINAN", "VISITOR"].includes(
+        nextRole
+      )
+    ) {
+      return NextResponse.json({ error: "Peran tidak valid." }, { status: 400 });
+    }
+
+    const isActualSuperAdmin =
+      currentUser.actualRole === "SUPER_ADMIN" ||
+      currentUser.role === "SUPER_ADMIN";
+
+    if (
+      (existing.role === "SUPER_ADMIN" || nextRole === "SUPER_ADMIN") &&
+      !isActualSuperAdmin
+    ) {
+      return NextResponse.json(
+        { error: "Hanya Super Admin yang dapat mengubah akun Super Admin." },
+        { status: 403 }
+      );
+    }
+
+    if (id === currentUser.userId && (nextRole !== existing.role || nextActive === 0)) {
+      return NextResponse.json(
+        { error: "Anda tidak dapat mengubah peran atau menonaktifkan akun sendiri." },
+        { status: 400 }
+      );
+    }
+
+    await execute("UPDATE users SET role = ?, is_active = ? WHERE id = ?", [
+      nextRole,
+      nextActive,
+      id,
+    ]);
+
+    await logAudit({
+      userId: currentUser.userId,
+      userName: currentUser.name,
+      userRole: currentUser.role,
+      action: "UPDATE",
+      entityType: "USER",
+      entityId: id,
+      summary: `Mengubah akun ${existing.username} (${existing.name}): peran ${existing.role} -> ${nextRole}, status ${nextActive ? "Aktif" : "Nonaktif"}`,
+      oldValue: { role: existing.role, is_active: existing.is_active },
+      newValue: { role: nextRole, is_active: nextActive },
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Update user error:", err);
+    return NextResponse.json(
+      { error: "Gagal memperbarui pengguna." },
+      { status: 500 }
+    );
+  }
+}

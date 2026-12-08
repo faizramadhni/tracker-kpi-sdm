@@ -94,6 +94,25 @@ export default function AuditLogClient({
     fetchData();
   }
 
+  async function handleUpdateUser(
+    id: number,
+    updates: { role?: string; is_active?: number }
+  ) {
+    setFormMsg("");
+    const res = await fetch("/api/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, ...updates }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setFormMsg(data.error || "Gagal memperbarui pengguna.");
+      return;
+    }
+    setFormMsg("Peran / status pengguna berhasil diperbarui.");
+    fetchData();
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -208,29 +227,71 @@ export default function AuditLogClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="py-2.5 px-3 font-mono text-xs">{u.username}</td>
-                    <td className="py-2.5 px-3 font-medium">{u.name}</td>
-                    <td className="py-2.5 px-3">
-                      <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-800 font-medium">
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-600">{u.job_title}</td>
-                    <td className="py-2.5 px-3">
-                      {u.is_active ? (
-                        <span className="text-xs font-medium text-emerald-700">
-                          Aktif
-                        </span>
-                      ) : (
-                        <span className="text-xs font-medium text-red-600">
-                          Nonaktif
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {users.map((u) => {
+                  const isSelf = u.id === currentUser.userId;
+                  const canEditRow =
+                    !isSelf &&
+                    (u.role !== "SUPER_ADMIN" ||
+                      currentUser.role === "SUPER_ADMIN");
+                  return (
+                    <tr key={u.id}>
+                      <td className="py-2.5 px-3 font-mono text-xs">{u.username}</td>
+                      <td className="py-2.5 px-3 font-medium">{u.name}</td>
+                      <td className="py-2.5 px-3">
+                        {canEditRow ? (
+                          <select
+                            value={u.role}
+                            onChange={(e) =>
+                              handleUpdateUser(u.id, { role: e.target.value })
+                            }
+                            className="px-2 py-1 text-xs font-medium border border-slate-300 rounded-md bg-white cursor-pointer"
+                          >
+                            {currentUser.role === "SUPER_ADMIN" && (
+                              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                            )}
+                            <option value="ADMIN">ADMIN</option>
+                            <option value="KOORDINATOR">KOORDINATOR</option>
+                            <option value="STAF_SDM">STAF_SDM</option>
+                            <option value="PIMPINAN">PIMPINAN</option>
+                            <option value="VISITOR">VISITOR</option>
+                          </select>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-800 font-medium">
+                            {u.role}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-600">{u.job_title}</td>
+                      <td className="py-2.5 px-3">
+                        {canEditRow ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateUser(u.id, {
+                                is_active: u.is_active ? 0 : 1,
+                              })
+                            }
+                            className={`px-2 py-0.5 rounded text-xs font-medium cursor-pointer ${
+                              u.is_active
+                                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                : "bg-red-50 text-red-600 hover:bg-red-100"
+                            }`}
+                          >
+                            {u.is_active ? "Aktif" : "Nonaktif"}
+                          </button>
+                        ) : u.is_active ? (
+                          <span className="text-xs font-medium text-emerald-700">
+                            Aktif
+                          </span>
+                        ) : (
+                          <span className="text-xs font-medium text-red-600">
+                            Nonaktif
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
