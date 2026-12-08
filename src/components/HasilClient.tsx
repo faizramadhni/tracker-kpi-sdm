@@ -24,14 +24,51 @@ const DIMENSIONS = [
 interface AggregateRow {
   id: number;
   round: string;
+  unit_id?: number | null;
   unit_name: string | null;
   job_level: string | null;
   dimension: string;
   respondent_count: number;
   avg_csi: number | null;
   satisfied_pct: number | null;
+  enps_promoter_pct?: number | null;
+  enps_passive_pct?: number | null;
+  enps_detractor_pct?: number | null;
   suppressed: boolean;
   suppression_label: string | null;
+}
+
+function getAspectRecommendation(dimension: string, avgCsi: number | null): string {
+  const score = avgCsi ?? 0;
+  const d = dimension.toLowerCase();
+  if (d.includes("benefit") || d.includes("kompensasi")) {
+    return score < 80
+      ? "Prioritaskan audit skema pengupahan & transparansi komponen gaji/tunjangan (Q20–Q22), serta kaji benefit non-tunai yang realistis."
+      : "Pertahankan ketepatan pembayaran dan komunikasi skema benefit secara berkala.";
+  }
+  if (d.includes("lingkungan")) {
+    return score < 80
+      ? "Inventarisasi kebutuhan sarana fisik unit (AC, meja kerja, perangkat IT/Wi-Fi) dan samakan sosialisasi aturan antarunit (Q16–Q19)."
+      : "Jaga kenyamanan fisik ruang kerja dan keharmonisan kerja sama tim.";
+  }
+  if (d.includes("pengembangan") || d.includes("karir")) {
+    return score < 80
+      ? "Susun pelatihan terstruktur sesuai bidang tugas, jadwalkan umpan balik berkala, dan perjelas kriteria promosi/pegawai tetap (Q11–Q15)."
+      : "Lanjutkan program pelatihan berjenjang dan coaching berkala.";
+  }
+  if (d.includes("komitmen") || d.includes("nilai")) {
+    return score < 80
+      ? "Perkuat keteladanan nilai P.I.N.T.A.R dan tindak lanjut nyata atas aspirasi pegawai agar optimisme terjaga (Q23–Q25)."
+      : "Pertahankan budaya Islami, ukhuwah, dan keteladanan nilai Yayasan.";
+  }
+  if (d.includes("pekerjaan")) {
+    return score < 80
+      ? "Tinjau ulang pemerataan beban tugas & administrasi guru, serta pastikan kecukupan bahan/alat kerja (Q5–Q10)."
+      : "Pertahankan kejelasan ekspektasi kerja dan ruang kreativitas pegawai.";
+  }
+  return score < 80
+    ? "Perkuat komunikasi dua arah pimpinan-pegawai dan pengakuan atas kontribusi unit (Q1–Q4)."
+    : "Pertahankan kekuatan budaya organisasi & kebanggaan pegawai terhadap Yayasan.";
 }
 
 interface IssueRow {
@@ -126,20 +163,21 @@ export default function HasilClient({ user }: { user: ClientUser }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setMsg("");
-    const csvText = await file.text();
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("round", "P1");
     const res = await fetch("/api/simak-import", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ csvText, round: "P1" }),
+      body: fd,
     });
     const data = await res.json();
     if (res.ok) {
       setMsg(
-        `Berhasil mengimpor CSV SIMAK: ${data.totalRespondents} responden dari ${data.totalUnits} unit kerja (rata-rata CSI ${data.avgCsiOverall}%).`
+        `Berhasil mengimpor data SIMAK (${file.name}): ${data.totalRespondents} responden dari ${data.totalUnits} unit kerja (rata-rata CSI ${data.avgCsiOverall}%).`
       );
       loadData();
     } else {
-      setMsg(data.error || "Gagal mengimpor CSV SIMAK.");
+      setMsg(data.error || "Gagal mengimpor berkas SIMAK.");
     }
     e.target.value = "";
   }
@@ -261,10 +299,10 @@ export default function HasilClient({ user }: { user: ClientUser }) {
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-700 text-white rounded-lg hover:bg-blue-800 cursor-pointer">
-              <Upload className="w-4 h-4" /> Impor CSV SIMAK
+              <Upload className="w-4 h-4" /> Impor Excel / CSV SIMAK
               <input
                 type="file"
-                accept=".csv,text/csv"
+                accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                 onChange={handleSimakImport}
                 className="hidden"
               />
@@ -386,11 +424,124 @@ export default function HasilClient({ user }: { user: ClientUser }) {
         </form>
       )}
 
-      {/* Tabel Hasil Agregat */}
+      {/* Data Global Yayasan per Aspek (Urut Terendah -> Tertinggi) + eNPS + Saran */}
+      {(() => {
+        const globalAspects = results
+          .filter((r) => !r.unit_name && !r.job_level)
+          .sort((a, b) => (a.avg_csi ?? 999) - (b.avg_csi ?? 999));
+        const sampleWithEnps = globalAspects.find(
+          (r) => r.enps_promoter_pct !== null && r.enps_promoter_pct !== undefined
+        );
+        const enpsScore = sampleWithEnps
+          ? Number(
+              (
+                Number(sampleWithEnps.enps_promoter_pct || 0) -
+                Number(sampleWithEnps.enps_detractor_pct || 0)
+              ).toFixed(1)
+            )
+          : null;
+
+        return (
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Ringkasan Global Yayasan per Aspek (Terendah ke Tertinggi)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Peringkat otomatis dari aspek dengan skor terendah hingga
+                  tertinggi beserta saran tindak lanjut awal.
+                </p>
+              </div>
+              {sampleWithEnps && (
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                    eNPS: {enpsScore !== null && enpsScore > 0 ? `+${enpsScore}` : enpsScore}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">
+                    Promoter {sampleWithEnps.enps_promoter_pct}% • Pasif{" "}
+                    {sampleWithEnps.enps_passive_pct}% • Detractor{" "}
+                    {sampleWithEnps.enps_detractor_pct}%
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th className="py-2.5 px-3">No</th>
+                    <th className="py-2.5 px-3">Aspek / Dimensi</th>
+                    <th className="py-2.5 px-3">n</th>
+                    <th className="py-2.5 px-3">Rata-Rata CSI</th>
+                    <th className="py-2.5 px-3">Skala 1–5</th>
+                    <th className="py-2.5 px-3">% Puas</th>
+                    <th className="py-2.5 px-3">Saran Tindak Lanjut</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {globalAspects.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="py-4 px-3 text-center text-xs text-slate-500"
+                      >
+                        Belum ada data global per aspek yang diimpor.
+                      </td>
+                    </tr>
+                  ) : (
+                    globalAspects.map((r, idx) => {
+                      const scale15 =
+                        r.avg_csi !== null
+                          ? ((r.avg_csi / 100) * 5).toFixed(2)
+                          : "-";
+                      const isPriority = idx < 2 || (r.avg_csi ?? 0) < 77;
+                      return (
+                        <tr key={r.id}>
+                          <td className="py-2.5 px-3 text-xs font-bold text-slate-500">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">
+                            {r.dimension}
+                            {isPriority && (
+                              <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">
+                                PRIORITAS
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs">
+                            {r.respondent_count}
+                          </td>
+                          <td className="py-2.5 px-3 font-bold">
+                            {r.avg_csi !== null ? `${r.avg_csi}%` : "-"}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-slate-600">
+                            {scale15}
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold">
+                            {r.satisfied_pct !== null
+                              ? `${r.satisfied_pct}%`
+                              : "-"}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-slate-700 min-w-[260px]">
+                            {getAspectRecommendation(r.dimension, r.avg_csi)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Tabel Hasil Agregat per Unit/Level */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200">
           <h2 className="text-base font-semibold text-slate-900">
-            Skor Agregat per Dimensi & Unit/Level
+            Skor Agregat per Unit / Level (Ambang Kerahasiaan n ≥ {threshold})
           </h2>
         </div>
         <div className="overflow-x-auto">
@@ -406,17 +557,20 @@ export default function HasilClient({ user }: { user: ClientUser }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {results.length === 0 ? (
+              {results.filter((r) => r.unit_name || r.job_level).length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
                     className="py-4 px-3 text-center text-xs text-slate-500"
                   >
-                    Belum ada data hasil agregat yang diimpor.
+                    Belum ada data per unit/level yang diimpor.
                   </td>
                 </tr>
               ) : (
-                results.map((r) => (
+                results
+                  .filter((r) => r.unit_name || r.job_level)
+                  .sort((a, b) => (a.avg_csi ?? 999) - (b.avg_csi ?? 999))
+                  .map((r) => (
                   <tr key={r.id}>
                     <td className="py-2.5 px-3 font-semibold text-xs">
                       {r.round}
