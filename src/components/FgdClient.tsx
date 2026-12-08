@@ -169,6 +169,7 @@ interface JobLevelCount {
 interface FgdQuestion {
   id: number;
   dimension: string;
+  target_group_id?: number | null;
   group_name: string | null;
   core_question: string;
   probing_notes: string | null;
@@ -501,6 +502,50 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           {/* TAB 1: Bank Pertanyaan */}
           {tab === "questions" && (
             <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">
+                    Preview & Unduh Panduan Pertanyaan FGD per Level (PDF)
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Klik kelompok level di bawah untuk membuka preview PDF
+                    panduan pertanyaan (pertanyaan khusus level + pertanyaan umum)
+                    di tab baru yang siap diunduh atau dicetak.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {groups.map((g) => {
+                    const count = questions.filter(
+                      (q) =>
+                        q.target_group_id === g.id ||
+                        q.target_group_id === null ||
+                        q.target_group_id === undefined
+                    ).length;
+                    return (
+                      <a
+                        key={g.id}
+                        href={`/api/fgd/questions-pdf?groupId=${g.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-lg"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        {g.name} ({count})
+                      </a>
+                    );
+                  })}
+                  <a
+                    href="/api/fgd/questions-pdf?groupId=all"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Semua Level ({questions.length})
+                  </a>
+                </div>
+              </div>
+
               {canEdit && (
                 <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
