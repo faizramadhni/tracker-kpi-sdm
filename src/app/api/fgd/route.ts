@@ -147,11 +147,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const allGroups = await queryAll<{ id: number; name: string }>(
-        "SELECT id, name FROM fgd_job_groups"
+      const allGroups = await queryAll<{ id: number; name: string; sort_order: number }>(
+        "SELECT id, name, sort_order FROM fgd_job_groups ORDER BY sort_order ASC, id ASC"
       );
+      let nextGroupOrder =
+        allGroups.reduce((max, g) => Math.max(max, Number(g.sort_order || 0)), 0) + 1;
 
       let inserted = 0;
+      let updated = 0;
       for (const r of rows) {
         const coreQ = String(r.core_question || "").trim();
         const dim = String(r.dimension || "").trim();
@@ -161,25 +164,57 @@ export async function POST(req: NextRequest) {
           ? Number(r.target_group_id)
           : null;
         if (!groupId && r.target_group_name) {
-          const targetName = String(r.target_group_name).trim().toLowerCase();
-          const matched = allGroups.find((g) =>
-            g.name.toLowerCase().includes(targetName)
-          );
-          if (matched) groupId = matched.id;
+          const rawGroupName = String(r.target_group_name).trim();
+          const targetLower = rawGroupName.toLowerCase();
+          const isAll =
+            !targetLower ||
+            targetLower === "semua kelompok" ||
+            targetLower === "semua" ||
+            targetLower === "all";
+
+          if (!isAll) {
+            let matched = allGroups.find(
+              (g) => g.name.trim().toLowerCase() === targetLower
+            );
+            if (!matched) {
+              const gRes = await execute(
+                "INSERT INTO fgd_job_groups (name, level_mapping_desc, target_participants, sort_order) VALUES (?, ?, 7, ?)",
+                [rawGroupName, `Kelompok FGD: ${rawGroupName}`, nextGroupOrder]
+              );
+              matched = {
+                id: Number(gRes.insertId),
+                name: rawGroupName,
+                sort_order: nextGroupOrder,
+              };
+              allGroups.push(matched);
+              nextGroupOrder++;
+            }
+            groupId = matched.id;
+          }
         }
 
-        await execute(
-          "INSERT INTO fgd_questions (dimension, target_group_id, core_question, probing_notes, purpose, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
-          [
-            dim,
-            groupId,
-            coreQ,
-            r.probing_notes ? String(r.probing_notes).trim() : null,
-            r.purpose ? String(r.purpose).trim() : null,
-            Number(r.sort_order || inserted + 1),
-          ]
+        const existingQ = await queryAll<{ id: number }>(
+          "SELECT id FROM fgd_questions WHERE LOWER(dimension) = LOWER(?) AND LOWER(core_question) = LOWER(?) LIMIT 1",
+          [dim, coreQ]
         );
-        inserted++;
+
+        const probing = r.probing_notes ? String(r.probing_notes).trim() : null;
+        const purpose = r.purpose ? String(r.purpose).trim() : null;
+        const sortOrder = Number(r.sort_order || inserted + updated + 1);
+
+        if (existingQ.length > 0) {
+          await execute(
+            "UPDATE fgd_questions SET target_group_id = ?, probing_notes = COALESCE(?, probing_notes), purpose = COALESCE(?, purpose), sort_order = ? WHERE id = ?",
+            [groupId, probing, purpose, sortOrder, existingQ[0].id]
+          );
+          updated++;
+        } else {
+          await execute(
+            "INSERT INTO fgd_questions (dimension, target_group_id, core_question, probing_notes, purpose, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+            [dim, groupId, coreQ, probing, purpose, sortOrder]
+          );
+          inserted++;
+        }
       }
 
       await logAudit({
@@ -188,11 +223,11 @@ export async function POST(req: NextRequest) {
         userRole: user.role,
         action: "CREATE",
         entityType: "FGD_QUESTION",
-        entityId: inserted,
-        summary: `Mengimpor ${inserted} pertanyaan FGD ke bank pertanyaan`,
+        entityId: inserted + updated,
+        summary: `Mengimpor bank pertanyaan FGD (${inserted} baru, ${updated} diperbarui)`,
       });
 
-      return NextResponse.json({ ok: true, inserted });
+      return NextResponse.json({ ok: true, inserted, updated });
     }
 
     // Cek Gerbang C & D sebelum membuat/melaksanakan sesi FGD
