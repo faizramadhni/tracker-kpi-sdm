@@ -6,6 +6,7 @@ import {
   BarChart3,
   AlertTriangle,
   Upload,
+  Download,
   Send,
   Calendar,
   Plus,
@@ -392,6 +393,33 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
                   className="hidden"
                 />
               </label>
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 space-y-2">
+              <p className="text-xs font-semibold text-slate-800">
+                Export Daftar Pegawai Belum Mengisi (Khusus Internal SDM)
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Mengunduh daftar nama &amp; NIP pegawai aktif per unit yang
+                belum mengisi berdasarkan impor SIMAK terakhir (tanpa skor/jawaban
+                survei).
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="/api/employees/non-respondents?round=P1&format=xlsx"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-lg"
+                >
+                  <Download className="w-4 h-4" />
+                  Export Belum Mengisi (.xlsx)
+                </a>
+                <a
+                  href="/api/employees/non-respondents?round=P1&format=csv"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg"
+                >
+                  <Download className="w-4 h-4" />
+                  Export Belum Mengisi (.csv)
+                </a>
+              </div>
             </div>
           </div>
         </div>

@@ -174,6 +174,8 @@ const SCHEMA_STATEMENTS: string[] = [
     employment_status VARCHAR(100) NOT NULL DEFAULT 'Aktif',
     tenure_years DOUBLE DEFAULT 0,
     is_active TINYINT NOT NULL DEFAULT 1,
+    survey_p1_filled TINYINT NOT NULL DEFAULT 0,
+    survey_p2_filled TINYINT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_employees_unit FOREIGN KEY (unit_id) REFERENCES units(id)
@@ -336,6 +338,24 @@ const SCHEMA_STATEMENTS: string[] = [
 async function createSchema(pool: Pool): Promise<void> {
   for (const stmt of SCHEMA_STATEMENTS) {
     await pool.query(stmt);
+  }
+
+  // Migrasi aman kolom status partisipasi pada tabel employees yang sudah ada
+  const [p1Col] = await pool.query<RowDataPacket[]>(
+    "SHOW COLUMNS FROM employees LIKE 'survey_p1_filled'"
+  );
+  if (p1Col.length === 0) {
+    await pool.query(
+      "ALTER TABLE employees ADD COLUMN survey_p1_filled TINYINT NOT NULL DEFAULT 0"
+    );
+  }
+  const [p2Col] = await pool.query<RowDataPacket[]>(
+    "SHOW COLUMNS FROM employees LIKE 'survey_p2_filled'"
+  );
+  if (p2Col.length === 0) {
+    await pool.query(
+      "ALTER TABLE employees ADD COLUMN survey_p2_filled TINYINT NOT NULL DEFAULT 0"
+    );
   }
 }
 

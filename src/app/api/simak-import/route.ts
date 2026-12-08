@@ -173,6 +173,12 @@ export async function POST(req: NextRequest) {
     }
 
     const header = parsed[headerIdx];
+    const colNama = header.findIndex((c) =>
+      c.toLowerCase().includes("nama")
+    );
+    const colEmail = header.findIndex((c) =>
+      c.toLowerCase().includes("email")
+    );
     const colUnit = header.findIndex((c) =>
       c.toLowerCase().includes("unit kerja")
     );
@@ -191,7 +197,11 @@ export async function POST(req: NextRequest) {
       if (idx !== -1) aspectIndices.push({ idx, dimension: ac.dimension });
     }
 
-    // Ekstrak baris responden TANPA menyimpan Nama Pegawai & Email
+    const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+    const respondentEmails = new Set<string>();
+    const respondentNames = new Set<string>();
+
+    // Ekstrak baris responden TANPA menyimpan Nama Pegawai & Email ke hasil survei
     const respondents: SimakRow[] = [];
     for (let i = headerIdx + 1; i < parsed.length; i++) {
       const cols = parsed[i];
@@ -199,6 +209,15 @@ export async function POST(req: NextRequest) {
       // Berhenti saat mencapai bagian ringkasan "Metrik,Nilai"
       if (firstCell.toLowerCase() === "metrik") break;
       if (!/^\d+$/.test(firstCell)) continue;
+
+      if (colEmail !== -1 && cols[colEmail]) {
+        const em = norm(cols[colEmail]);
+        if (em && em !== "-") respondentEmails.add(em);
+      }
+      if (colNama !== -1 && cols[colNama]) {
+        const nm = norm(cols[colNama]);
+        if (nm && nm !== "-") respondentNames.add(nm);
+      }
 
       const unit = (cols[colUnit] || "Unit Lain / Belum Terdata").trim();
       const csiPct = parseFloat(cols[colCsi] || "0");
@@ -340,6 +359,33 @@ export async function POST(req: NextRequest) {
             null,
           ]
         );
+      }
+      // 3. Tandai status partisipasi (tanpa menyimpan skor) pada kerangka sampel internal SDM
+      const filledCol = round === "P2" ? "survey_p2_filled" : "survey_p1_filled";
+      await conn.execute(`UPDATE employees SET ${filledCol} = 0`);
+
+      if (respondentEmails.size > 0 || respondentNames.size > 0) {
+        const [empRows] = await conn.query<RowDataPacket[]>(
+          "SELECT id, nama, email FROM employees WHERE is_active = 1 AND employment_status = 'Aktif'"
+        );
+        const matchedIds: number[] = [];
+        for (const emp of empRows) {
+          const empEmail = emp.email ? norm(String(emp.email)) : "";
+          const empName = emp.nama ? norm(String(emp.nama)) : "";
+          if (
+            (empEmail && respondentEmails.has(empEmail)) ||
+            (empName && respondentNames.has(empName))
+          ) {
+            matchedIds.push(Number(emp.id));
+          }
+        }
+        if (matchedIds.length > 0) {
+          const placeholders = matchedIds.map(() => "?").join(", ");
+          await conn.execute(
+            `UPDATE employees SET ${filledCol} = 1 WHERE id IN (${placeholders})`,
+            matchedIds
+          );
+        }
       }
     });
 
