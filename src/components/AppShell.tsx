@@ -52,17 +52,17 @@ const ROLE_BADGE: Record<ClientUser["role"], { label: string; cls: string }> = {
 };
 
 const NAV_ITEMS = [
-  { href: "/", label: "1. Dashboard", icon: LayoutDashboard },
-  { href: "/gerbang", label: "2. Gerbang Keputusan", icon: ShieldAlert },
-  { href: "/rencana-kerja", label: "3. Rencana Kerja & Gantt", icon: CalendarRange },
-  { href: "/dokumen", label: "4. Pengumpulan Data", icon: FolderCheck },
-  { href: "/monitoring", label: "5. Monitoring Survei", icon: BarChart3 },
-  { href: "/hasil", label: "6. Hasil & Tindak Lanjut", icon: ClipboardList },
-  { href: "/fgd", label: "7. Modul FGD", icon: MessageSquare },
-  { href: "/kendala", label: "8. Kendala & Risiko", icon: AlertTriangle },
-  { href: "/anggaran", label: "9. Anggaran", icon: Wallet },
-  { href: "/pelaporan", label: "10. Pelaporan", icon: FileText },
-  { href: "/audit-log", label: "11. Register & Audit Log", icon: History },
+  { href: "/", label: "1. Dashboard", icon: LayoutDashboard, visitor: true },
+  { href: "/gerbang", label: "2. Gerbang Keputusan", icon: ShieldAlert, visitor: false },
+  { href: "/rencana-kerja", label: "3. Rencana Kerja & Gantt", icon: CalendarRange, visitor: true },
+  { href: "/dokumen", label: "4. Pengumpulan Data", icon: FolderCheck, visitor: false },
+  { href: "/monitoring", label: "5. Monitoring Survei", icon: BarChart3, visitor: true },
+  { href: "/hasil", label: "6. Hasil & Tindak Lanjut", icon: ClipboardList, visitor: true },
+  { href: "/fgd", label: "7. Modul FGD", icon: MessageSquare, visitor: false },
+  { href: "/kendala", label: "8. Kendala & Risiko", icon: AlertTriangle, visitor: false },
+  { href: "/anggaran", label: "9. Anggaran", icon: Wallet, visitor: false },
+  { href: "/pelaporan", label: "10. Pelaporan", icon: FileText, visitor: true },
+  { href: "/audit-log", label: "11. Register & Audit Log", icon: History, visitor: false },
 ];
 
 export default function AppShell({
@@ -119,6 +119,13 @@ export default function AppShell({
   }
 
   const badge = ROLE_BADGE[user.role];
+  const visibleNavItems =
+    user.role === "VISITOR"
+      ? NAV_ITEMS.filter((item) => item.visitor)
+      : NAV_ITEMS;
+  const isVisitorRestrictedRoute =
+    user.role === "VISITOR" &&
+    NAV_ITEMS.some((item) => !item.visitor && item.href === pathname);
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-white border-r border-slate-200">
@@ -144,7 +151,7 @@ export default function AppShell({
       </div>
 
       <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-        {NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
           return (
@@ -267,7 +274,26 @@ export default function AppShell({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          {children}
+          {isVisitorRestrictedRoute ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 text-center space-y-3 max-w-lg mx-auto mt-8">
+              <p className="text-base font-bold text-slate-900">
+                Akses Terbatas (Mode Visitor)
+              </p>
+              <p className="text-sm text-slate-600">
+                Halaman ini khusus untuk operasional internal Bidang SDM. Akun
+                Visitor hanya menampilkan ringkasan esensial (Dashboard, Rencana
+                Kerja, Monitoring Survei, Hasil, dan Pelaporan).
+              </p>
+              <Link
+                href="/"
+                className="inline-block px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg hover:bg-emerald-800"
+              >
+                Kembali ke Dashboard
+              </Link>
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
 
