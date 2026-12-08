@@ -6,6 +6,7 @@ import {
   CalendarRange,
   Plus,
   Upload,
+  Download,
   ExternalLink,
   AlertTriangle,
   Clock,
@@ -111,6 +112,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
   const [subPic, setSubPic] = useState("Staf SDM");
   const [subStart, setSubStart] = useState("2026-10-01");
   const [subEnd, setSubEnd] = useState("2026-10-31");
+  const [bulkMsg, setBulkMsg] = useState("");
 
   const canEdit = user.role !== "PIMPINAN";
 
@@ -193,6 +195,25 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
     loadData();
   }
 
+  async function handleBulkImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBulkMsg("");
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch("/api/workplan", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      setBulkMsg(data.error || "Gagal mengimpor pembaruan jadwal.");
+    } else {
+      setBulkMsg(
+        `Berhasil memperbarui ${data.updated} tugas dari ${file.name} (${data.dateChanges} perubahan tanggal tercatat di log).`
+      );
+      loadData();
+    }
+    e.target.value = "";
+  }
+
   async function handleAddSubtask(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/workplan", {
@@ -256,17 +277,43 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
             </button>
           </div>
 
+          <a
+            href="/api/workplan/export"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 rounded-lg"
+          >
+            <Download className="w-4 h-4" />
+            Export Excel (.xlsx)
+          </a>
+
           {canEdit && (
-            <button
-              onClick={() => setShowAddSub(!showAddSub)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Tambah Sub-Tugas
-            </button>
+            <>
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg cursor-pointer">
+                <Upload className="w-4 h-4" />
+                Impor Update Jadwal
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                  onChange={handleBulkImport}
+                  className="hidden"
+                />
+              </label>
+              <button
+                onClick={() => setShowAddSub(!showAddSub)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Tambah Sub-Tugas
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {bulkMsg && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-2.5 rounded-lg text-sm">
+          {bulkMsg}
+        </div>
+      )}
 
       {/* Peringatan Otomatis */}
       {alerts.length > 0 && (
