@@ -245,6 +245,7 @@ const SCHEMA_STATEMENTS: string[] = [
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     level_mapping_desc TEXT NOT NULL,
+    mapped_job_levels VARCHAR(255) NULL,
     target_participants INT NOT NULL DEFAULT 7,
     sort_order INT NOT NULL DEFAULT 1
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
@@ -355,6 +356,14 @@ async function createSchema(pool: Pool): Promise<void> {
   if (p2Col.length === 0) {
     await pool.query(
       "ALTER TABLE employees ADD COLUMN survey_p2_filled TINYINT NOT NULL DEFAULT 0"
+    );
+  }
+  const [fgdMapCol] = await pool.query<RowDataPacket[]>(
+    "SHOW COLUMNS FROM fgd_job_groups LIKE 'mapped_job_levels'"
+  );
+  if (fgdMapCol.length === 0) {
+    await pool.query(
+      "ALTER TABLE fgd_job_groups ADD COLUMN mapped_job_levels VARCHAR(255) NULL"
     );
   }
 }

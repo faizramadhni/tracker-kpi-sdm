@@ -14,9 +14,39 @@ export async function GET() {
   const gates: Record<string, boolean> = {};
   for (const g of gatesRows) gates[g.code] = g.status === "TERPENUHI";
 
-  const groups = await queryAll(
-    "SELECT * FROM fgd_job_groups ORDER BY sort_order ASC, id ASC"
+  const rawGroups = await queryAll<{
+    id: number;
+    name: string;
+    level_mapping_desc: string;
+    mapped_job_levels: string | null;
+    target_participants: number;
+    sort_order: number;
+  }>("SELECT * FROM fgd_job_groups ORDER BY sort_order ASC, id ASC");
+
+  const jobLevels = await queryAll<{ job_level: string; cnt: number }>(
+    "SELECT job_level, COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif' GROUP BY job_level ORDER BY cnt DESC, job_level ASC"
   );
+
+  const levelCountMap = new Map<string, number>();
+  for (const jl of jobLevels) {
+    levelCountMap.set(String(jl.job_level).trim().toLowerCase(), Number(jl.cnt));
+  }
+
+  const groups = rawGroups.map((g) => {
+    const mapped = (g.mapped_job_levels || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const matchedEmployeeCount = mapped.reduce(
+      (sum, lvl) => sum + (levelCountMap.get(lvl.toLowerCase()) || 0),
+      0
+    );
+    return {
+      ...g,
+      mapped_levels: mapped,
+      matched_employee_count: matchedEmployeeCount,
+    };
+  });
 
   const questions = await queryAll(
     `
@@ -68,6 +98,7 @@ export async function GET() {
     fgdExecutionUnlocked: Boolean(gates["C"] && gates["D"]),
     gates,
     groups,
+    jobLevels,
     questions,
     sessions,
     notes,
@@ -94,10 +125,11 @@ export async function POST(req: NextRequest) {
         );
       }
       const res = await execute(
-        "INSERT INTO fgd_job_groups (name, level_mapping_desc, target_participants, sort_order) VALUES (?, ?, ?, ?)",
+        "INSERT INTO fgd_job_groups (name, level_mapping_desc, mapped_job_levels, target_participants, sort_order) VALUES (?, ?, ?, ?, ?)",
         [
           String(body.name || "").trim(),
           String(body.level_mapping_desc || "").trim(),
+          body.mapped_job_levels ? String(body.mapped_job_levels).trim() : null,
           Number(body.target_participants || 7),
           Number(body.sort_order || 10),
         ]
@@ -363,6 +395,42 @@ export async function PATCH(req: NextRequest) {
         entityType: "FGD_SESSION",
         entityId: Number(body.id),
         summary: `Memperbarui berkas/status sesi FGD #${body.id}`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+    if (body.type === "group_mapping") {
+      if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+        return NextResponse.json(
+          { error: "Hanya Admin yang dapat mengubah padanan level jabatan FGD." },
+          { status: 403 }
+        );
+      }
+      const groupId = Number(body.id);
+      const mappedLevels = String(body.mapped_job_levels || "").trim();
+      const desc =
+        body.level_mapping_desc !== undefined
+          ? String(body.level_mapping_desc).trim()
+          : undefined;
+
+      if (desc !== undefined) {
+        await execute(
+          "UPDATE fgd_job_groups SET mapped_job_levels = ?, level_mapping_desc = ? WHERE id = ?",
+          [mappedLevels || null, desc, groupId]
+        );
+      } else {
+        await execute(
+          "UPDATE fgd_job_groups SET mapped_job_levels = ? WHERE id = ?",
+          [mappedLevels || null, groupId]
+        );
+      }
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_GROUP",
+        entityId: groupId,
+        summary: `Memperbarui padanan level jabatan DB (${mappedLevels || "-"}) pada kelompok FGD #${groupId}`,
       });
       return NextResponse.json({ ok: true });
     }

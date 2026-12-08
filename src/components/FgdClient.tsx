@@ -147,7 +147,15 @@ interface FgdGroup {
   id: number;
   name: string;
   level_mapping_desc: string;
+  mapped_job_levels?: string | null;
+  mapped_levels?: string[];
+  matched_employee_count?: number;
   target_participants: number;
+}
+
+interface JobLevelCount {
+  job_level: string;
+  cnt: number;
 }
 
 interface FgdQuestion {
@@ -201,6 +209,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   );
   const [unlocked, setUnlocked] = useState(false);
   const [groups, setGroups] = useState<FgdGroup[]>([]);
+  const [jobLevels, setJobLevels] = useState<JobLevelCount[]>([]);
   const [questions, setQuestions] = useState<FgdQuestion[]>([]);
   const [sessions, setSessions] = useState<FgdSession[]>([]);
   const [notes, setNotes] = useState<FgdNote[]>([]);
@@ -248,6 +257,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       const d = await res.json();
       setUnlocked(Boolean(d.fgdExecutionUnlocked));
       setGroups(d.groups || []);
+      setJobLevels(d.jobLevels || []);
       setQuestions(d.questions || []);
       setSessions(d.sessions || []);
       setNotes(d.notes || []);
@@ -354,6 +364,33 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       { type: "import_questions", rows: SURVEY_BASED_FGD_TEMPLATE },
       `Berhasil memuat ${SURVEY_BASED_FGD_TEMPLATE.length} pertanyaan FGD standar (berbasis 6 dimensi & 25 butir survei).`
     );
+  }
+
+  async function handleToggleGroupLevel(group: FgdGroup, level: string) {
+    const current = group.mapped_levels || [];
+    const exists = current.some(
+      (l) => l.toLowerCase() === level.toLowerCase()
+    );
+    const next = exists
+      ? current.filter((l) => l.toLowerCase() !== level.toLowerCase())
+      : [...current, level];
+
+    const res = await fetch("/api/fgd", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "group_mapping",
+        id: group.id,
+        mapped_job_levels: next.join(", "),
+      }),
+    });
+    if (res.ok) {
+      setMsg(`Padanan level jabatan untuk "${group.name}" diperbarui.`);
+      loadData();
+    } else {
+      const err = await res.json();
+      setMsg(err.error || "Gagal memperbarui padanan level.");
+    }
   }
 
   async function handleSessionUpload(
@@ -685,23 +722,79 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 </form>
               )}
 
+              {jobLevels.length > 0 && (
+                <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
+                  <p className="text-xs font-semibold text-slate-800 mb-2">
+                    Level Jabatan Terdata di Database Pegawai (klik chip pada
+                    kartu di bawah untuk memadankan):
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {jobLevels.map((jl) => (
+                      <span
+                        key={jl.job_level}
+                        className="px-2.5 py-1 rounded-md text-xs bg-white border border-slate-200 text-slate-700"
+                      >
+                        <strong>{jl.job_level}</strong> ({jl.cnt})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {groups.map((g) => (
                   <div
                     key={g.id}
-                    className="bg-white rounded-xl border border-slate-200 p-4"
+                    className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5"
                   >
-                    <div className="flex justify-between items-start">
+                    <div className="flex justify-between items-start gap-2">
                       <h3 className="text-sm font-bold text-slate-900">
                         {g.name}
                       </h3>
-                      <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800 font-semibold">
-                        Usulan: {g.target_participants} orang
-                      </span>
+                      <div className="flex flex-wrap gap-1 justify-end shrink-0">
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800 font-semibold">
+                          Usulan: {g.target_participants} orang
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-800 border border-blue-200 font-semibold">
+                          DB: {g.matched_employee_count || 0} pegawai
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-600 mt-1">
+                    <p className="text-xs text-slate-600">
                       Pemetaan: {g.level_mapping_desc}
                     </p>
+                    {jobLevels.length > 0 && (
+                      <div className="pt-2 border-t border-slate-100">
+                        <p className="text-[11px] font-medium text-slate-500 mb-1.5">
+                          Padanan Level Database:
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {jobLevels.map((jl) => {
+                            const active = (g.mapped_levels || []).some(
+                              (m) =>
+                                m.toLowerCase() === jl.job_level.toLowerCase()
+                            );
+                            return (
+                              <button
+                                key={jl.job_level}
+                                type="button"
+                                disabled={!isAdmin}
+                                onClick={() =>
+                                  handleToggleGroupLevel(g, jl.job_level)
+                                }
+                                className={`px-2 py-0.5 rounded text-[11px] font-medium border transition ${
+                                  active
+                                    ? "bg-emerald-700 text-white border-emerald-700"
+                                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                } ${isAdmin ? "cursor-pointer" : "cursor-default"}`}
+                              >
+                                {jl.job_level}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
