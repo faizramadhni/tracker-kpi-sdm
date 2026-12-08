@@ -143,6 +143,13 @@ function parseCsvRows(text: string): string[][] {
   return rows;
 }
 
+interface FgdCandidate {
+  nip: string;
+  nama: string;
+  job_level: string;
+  unit_name: string | null;
+}
+
 interface FgdGroup {
   id: number;
   name: string;
@@ -150,6 +157,7 @@ interface FgdGroup {
   mapped_job_levels?: string | null;
   mapped_levels?: string[];
   matched_employee_count?: number;
+  candidates?: FgdCandidate[];
   target_participants: number;
 }
 
@@ -216,6 +224,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [themes, setThemes] = useState<FgdTheme[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
+  const [expandedGroupId, setExpandedGroupId] = useState<number | null>(null);
 
   // Form states
   const [qDim, setQDim] = useState(DIMENSIONS[0]);
@@ -764,10 +773,28 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       Pemetaan: {g.level_mapping_desc}
                     </p>
                     {jobLevels.length > 0 && (
-                      <div className="pt-2 border-t border-slate-100">
-                        <p className="text-[11px] font-medium text-slate-500 mb-1.5">
-                          Padanan Level Database:
-                        </p>
+                      <div className="pt-2 border-t border-slate-100 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-medium text-slate-500">
+                            Padanan Level Database:
+                          </p>
+                          {user.role !== "PIMPINAN" &&
+                            (g.candidates?.length || 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedGroupId(
+                                    expandedGroupId === g.id ? null : g.id
+                                  )
+                                }
+                                className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                              >
+                                {expandedGroupId === g.id
+                                  ? "Tutup Daftar Pegawai"
+                                  : `Lihat Daftar Pegawai (${g.candidates?.length})`}
+                              </button>
+                            )}
+                        </div>
                         <div className="flex flex-wrap gap-1">
                           {jobLevels.map((jl) => {
                             const active = (g.mapped_levels || []).some(
@@ -793,6 +820,36 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                             );
                           })}
                         </div>
+                        {expandedGroupId === g.id &&
+                          g.candidates &&
+                          g.candidates.length > 0 && (
+                            <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
+                              <table className="w-full text-[11px] text-left">
+                                <thead className="text-slate-500 border-b border-slate-200">
+                                  <tr>
+                                    <th className="py-1 px-1.5">NIP</th>
+                                    <th className="py-1 px-1.5">Nama</th>
+                                    <th className="py-1 px-1.5">Unit Kerja</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200/70">
+                                  {g.candidates.map((c) => (
+                                    <tr key={c.nip}>
+                                      <td className="py-1 px-1.5 font-mono">
+                                        {c.nip}
+                                      </td>
+                                      <td className="py-1 px-1.5 font-medium text-slate-800">
+                                        {c.nama}
+                                      </td>
+                                      <td className="py-1 px-1.5 text-slate-600">
+                                        {c.unit_name}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
                       </div>
                     )}
                   </div>

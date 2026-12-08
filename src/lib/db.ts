@@ -482,17 +482,19 @@ async function seedDatabase(pool: Pool): Promise<void> {
     );
   }
 
-  // 7. FGD Job Groups (5 kelompok awal)
-  const groupsToSeed: Array<[string, string, number, number]> = [
-    ["Pimpinan / Kepala Unit / Mudir", "Level jabatan B–D (struktural & kepala unit)", 7, 1],
-    ["Pendidik / Asatidz-Ustadzah Fungsional", "Guru, ustadz/ustadzah, wali kelas", 8, 2],
-    ["Tenaga Kependidikan & Administrasi", "Tata usaha, operator, keuangan, staf kantor", 7, 3],
-    ["Keamanan & Kebersihan", "Satpam, petugas kebersihan, penjaga sekolah", 6, 4],
-    ["Unit Usaha & Sosial", "Pegawai unit usaha, koperasi, lazis/sosial", 6, 5],
+  // 7. FGD Job Groups (berbasis level jabatan database A-I)
+  const groupsToSeed: Array<[string, string, string, number, number]> = [
+    ["Level A & B", "Pimpinan Yayasan & Kepala Bidang (Level A, B)", "A, B, Kepala Bidang SDM", 5, 1],
+    ["Level C", "Kepala Bagian / Kepala Unit / Mudir (Level C)", "C, Kepala Bagian Recruitment dan Pengembangan, Kepala Bagian Legal Personalia", 8, 2],
+    ["Level D", "Wakil Kepala Unit / Struktural Menengah (Level D)", "D", 8, 3],
+    ["Level E", "Koordinator / Pengawas / Staf Senior (Level E)", "E", 8, 4],
+    ["Level F", "Tenaga Kependidikan, Administrasi, Operasional & Keamanan (Level F)", "F", 10, 5],
+    ["Level G", "Pendidik / Asatidz-Ustadzah & Staf Fungsional (Level G)", "G, Staff Bidang SDM", 12, 6],
+    ["Level I", "Tenaga Pendukung / Kontrak Khusus (Level I)", "I", 8, 7],
   ];
   for (const grp of groupsToSeed) {
     await pool.execute(
-      "INSERT INTO fgd_job_groups (name, level_mapping_desc, target_participants, sort_order) VALUES (?, ?, ?, ?)",
+      "INSERT INTO fgd_job_groups (name, level_mapping_desc, mapped_job_levels, target_participants, sort_order) VALUES (?, ?, ?, ?, ?)",
       grp
     );
   }

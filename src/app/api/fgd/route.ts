@@ -32,19 +32,44 @@ export async function GET() {
     levelCountMap.set(String(jl.job_level).trim().toLowerCase(), Number(jl.cnt));
   }
 
+  // ATURAN KERAHASIAAN: Daftar kandidat pegawai per level hanya untuk Bidang SDM (diblokir untuk PIMPINAN)
+  const allEmployees = isPimpinan
+    ? []
+    : await queryAll<{
+        nip: string;
+        nama: string;
+        job_level: string;
+        unit_name: string | null;
+      }>(
+        `
+        SELECT e.nip, e.nama, e.job_level, COALESCE(u.name, '-') as unit_name
+        FROM employees e
+        LEFT JOIN units u ON e.unit_id = u.id
+        WHERE e.is_active = 1 AND e.employment_status = 'Aktif'
+        ORDER BY u.name ASC, e.nama ASC
+      `
+      );
+
   const groups = rawGroups.map((g) => {
     const mapped = (g.mapped_job_levels || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const mappedLower = new Set(mapped.map((m) => m.toLowerCase()));
     const matchedEmployeeCount = mapped.reduce(
       (sum, lvl) => sum + (levelCountMap.get(lvl.toLowerCase()) || 0),
       0
     );
+    const candidates = isPimpinan
+      ? []
+      : allEmployees.filter((emp) =>
+          mappedLower.has(String(emp.job_level).trim().toLowerCase())
+        );
     return {
       ...g,
       mapped_levels: mapped,
       matched_employee_count: matchedEmployeeCount,
+      candidates,
     };
   });
 
