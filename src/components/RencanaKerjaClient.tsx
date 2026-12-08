@@ -114,7 +114,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
   const [subEnd, setSubEnd] = useState("2026-10-31");
   const [bulkMsg, setBulkMsg] = useState("");
 
-  const canEdit = user.role !== "PIMPINAN";
+  const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
 
   async function loadData() {
     setLoading(true);

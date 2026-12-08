@@ -37,7 +37,7 @@ export default function KendalaClient({ user }: { user: ClientUser }) {
   const [pic, setPic] = useState("Staf SDM");
   const [dueDate, setDueDate] = useState("2026-12-15");
 
-  const canEdit = user.role !== "PIMPINAN";
+  const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
 
   async function loadData() {
     setLoading(true);

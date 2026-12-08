@@ -137,7 +137,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
   const [outcomeInd, setOutcomeInd] = useState("");
   const [evalMethod, setEvalMethod] = useState("");
 
-  const canEdit = user.role !== "PIMPINAN";
+  const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
 
   async function loadData() {
     setLoading(true);

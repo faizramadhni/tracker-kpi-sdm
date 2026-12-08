@@ -26,7 +26,20 @@ export interface ClientUser {
   userId: number;
   username: string;
   name: string;
-  role: "SUPER_ADMIN" | "ADMIN" | "KOORDINATOR" | "STAF_SDM" | "PIMPINAN";
+  role:
+    | "SUPER_ADMIN"
+    | "ADMIN"
+    | "KOORDINATOR"
+    | "STAF_SDM"
+    | "PIMPINAN"
+    | "VISITOR";
+  actualRole?:
+    | "SUPER_ADMIN"
+    | "ADMIN"
+    | "KOORDINATOR"
+    | "STAF_SDM"
+    | "PIMPINAN"
+    | "VISITOR";
 }
 
 const ROLE_BADGE: Record<ClientUser["role"], { label: string; cls: string }> = {
@@ -35,6 +48,7 @@ const ROLE_BADGE: Record<ClientUser["role"], { label: string; cls: string }> = {
   KOORDINATOR: { label: "Koordinator", cls: "bg-blue-100 text-blue-800" },
   STAF_SDM: { label: "Staf SDM", cls: "bg-indigo-100 text-indigo-800" },
   PIMPINAN: { label: "Pimpinan (Hanya Lihat)", cls: "bg-amber-100 text-amber-800" },
+  VISITOR: { label: "Visitor (Hanya Lihat)", cls: "bg-slate-200 text-slate-700" },
 };
 
 const NAV_ITEMS = [
@@ -162,6 +176,34 @@ export default function AppShell({
             {badge.label}
           </span>
         </div>
+        {(user.actualRole === "SUPER_ADMIN" || user.role === "SUPER_ADMIN") && (
+          <div className="mb-2.5">
+            <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+              Mode Tampilan (Super Admin)
+            </label>
+            <select
+              value={user.role}
+              onChange={async (e) => {
+                const res = await fetch("/api/auth/view-as", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ role: e.target.value }),
+                });
+                if (res.ok) {
+                  window.location.reload();
+                }
+              }}
+              className="w-full px-2.5 py-1.5 text-xs font-medium border border-purple-200 rounded-lg bg-white text-slate-800 cursor-pointer"
+            >
+              <option value="SUPER_ADMIN">Super Admin (Penuh)</option>
+              <option value="ADMIN">Admin (Kabid/Kabag SDM)</option>
+              <option value="KOORDINATOR">Koordinator</option>
+              <option value="STAF_SDM">Staf SDM</option>
+              <option value="PIMPINAN">Pimpinan (Agregat)</option>
+              <option value="VISITOR">Visitor (Hanya Lihat)</option>
+            </select>
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <button
             onClick={() => {

@@ -49,7 +49,7 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
   const [nudgeAction, setNudgeAction] = useState("");
   const [nudgePic, setNudgePic] = useState(user.name);
 
-  const canEdit = user.role !== "PIMPINAN";
+  const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
 
   async function loadData() {
     setLoading(true);

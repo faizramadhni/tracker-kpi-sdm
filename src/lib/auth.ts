@@ -8,12 +8,39 @@ import {
 import { UserRole } from "./db";
 
 export const SESSION_COOKIE_NAME = "kpi_sdm_session";
+export const VIEW_AS_COOKIE_NAME = "kpi_sdm_view_as";
+
+const VALID_ROLES: UserRole[] = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "KOORDINATOR",
+  "STAF_SDM",
+  "PIMPINAN",
+  "VISITOR",
+];
 
 export async function getCurrentUser(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifySessionToken(token);
+  const session = verifySessionToken(token);
+  if (!session) return null;
+
+  if (session.role === "SUPER_ADMIN") {
+    const viewAs = cookieStore.get(VIEW_AS_COOKIE_NAME)?.value as
+      | UserRole
+      | undefined;
+    if (viewAs && VALID_ROLES.includes(viewAs) && viewAs !== "SUPER_ADMIN") {
+      return {
+        ...session,
+        role: viewAs,
+        actualRole: "SUPER_ADMIN",
+      };
+    }
+    return { ...session, actualRole: "SUPER_ADMIN" };
+  }
+
+  return session;
 }
 
 export async function setSessionCookie(payload: Omit<SessionPayload, "exp">) {
@@ -30,6 +57,7 @@ export async function setSessionCookie(payload: Omit<SessionPayload, "exp">) {
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
+  cookieStore.delete(VIEW_AS_COOKIE_NAME);
 }
 
 export async function requireApiUser(allowedRoles?: UserRole[]) {
@@ -75,4 +103,5 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   KOORDINATOR: "Koordinator (Kabag SDM)",
   STAF_SDM: "Staf SDM",
   PIMPINAN: "Pimpinan (Hanya Lihat Agregat)",
+  VISITOR: "Visitor (Hanya Lihat Agregat)",
 };

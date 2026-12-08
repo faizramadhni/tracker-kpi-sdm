@@ -76,7 +76,7 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
   const [empLevel, setEmpLevel] = useState("Pendidik / Asatidz-Ustadzah");
   const [empTenure, setEmpTenure] = useState("1");
 
-  const isSdm = user.role !== "PIMPINAN";
+  const isSdm = user.role !== "PIMPINAN" && user.role !== "VISITOR";
   const canVerify =
     user.role === "SUPER_ADMIN" ||
     user.role === "ADMIN" ||

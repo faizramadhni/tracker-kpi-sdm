@@ -6,7 +6,8 @@ export type UserRole =
   | "ADMIN"
   | "KOORDINATOR"
   | "STAF_SDM"
-  | "PIMPINAN";
+  | "PIMPINAN"
+  | "VISITOR";
 
 declare global {
   var __kpiMysqlPool: Pool | undefined;
@@ -62,7 +63,7 @@ const SCHEMA_STATEMENTS: string[] = [
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(191) NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
-    role VARCHAR(50) NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN')),
+    role VARCHAR(50) NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN', 'VISITOR')),
     job_title VARCHAR(255) NOT NULL,
     password_hash TEXT NOT NULL,
     is_active TINYINT NOT NULL DEFAULT 1,
@@ -365,6 +366,28 @@ async function createSchema(pool: Pool): Promise<void> {
     await pool.query(
       "ALTER TABLE fgd_job_groups ADD COLUMN mapped_job_levels VARCHAR(255) NULL"
     );
+  }
+
+  // Pastikan CHECK constraint tabel users mengizinkan peran VISITOR
+  const [chkRows] = await pool.query<RowDataPacket[]>(
+    `SELECT tc.CONSTRAINT_NAME, cc.CHECK_CLAUSE
+     FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
+     JOIN INFORMATION_SCHEMA.CHECK_CONSTRAINTS cc
+       ON tc.CONSTRAINT_SCHEMA = cc.CONSTRAINT_SCHEMA
+      AND tc.CONSTRAINT_NAME = cc.CONSTRAINT_NAME
+     WHERE tc.TABLE_SCHEMA = DATABASE()
+       AND tc.TABLE_NAME = 'users'
+       AND tc.CONSTRAINT_TYPE = 'CHECK'`
+  );
+  for (const row of chkRows) {
+    if (row.CHECK_CLAUSE && !String(row.CHECK_CLAUSE).includes("VISITOR")) {
+      await pool.query(
+        `ALTER TABLE users DROP CHECK \`${row.CONSTRAINT_NAME}\``
+      );
+      await pool.query(
+        "ALTER TABLE users ADD CONSTRAINT chk_users_role CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'KOORDINATOR', 'STAF_SDM', 'PIMPINAN', 'VISITOR'))"
+      );
+    }
   }
 }
 

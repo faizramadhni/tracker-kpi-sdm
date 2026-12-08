@@ -257,7 +257,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tFreq, setTFreq] = useState("1");
   const [tQuote, setTQuote] = useState("");
 
-  const canEdit = user.role !== "PIMPINAN";
+  const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
 
   async function loadData() {
@@ -833,6 +833,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                             Padanan Level Database:
                           </p>
                           {user.role !== "PIMPINAN" &&
+                            user.role !== "VISITOR" &&
                             (g.candidates?.length || 0) > 0 && (
                               <button
                                 type="button"

@@ -6,7 +6,7 @@ export async function GET() {
   const { user, errorResponse } = await requireApiUser();
   if (errorResponse || !user) return errorResponse;
 
-  const isPimpinan = user.role === "PIMPINAN";
+  const isPimpinan = user.role === "PIMPINAN" || user.role === "VISITOR";
 
   const gatesRows = await queryAll<{ code: string; status: string }>(
     "SELECT code, status FROM decision_gates WHERE code IN ('C', 'D')"

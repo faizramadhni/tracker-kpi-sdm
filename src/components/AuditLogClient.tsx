@@ -169,6 +169,7 @@ export default function AuditLogClient({
                 <option value="KOORDINATOR">KOORDINATOR (Kabag SDM)</option>
                 <option value="STAF_SDM">STAF_SDM</option>
                 <option value="PIMPINAN">PIMPINAN (Hanya Lihat Agregat)</option>
+                <option value="VISITOR">VISITOR (Hanya Lihat Agregat)</option>
               </select>
               <input
                 type="text"
