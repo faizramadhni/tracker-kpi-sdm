@@ -62,6 +62,32 @@ function cleanPdfText(input: string | null | undefined): string {
     .trim();
 }
 
+function getProbingSurveyItems(
+  probingNotes: string | null,
+  dimension: string
+): Array<{ no: string; aspect: string; text: string }> {
+  if (probingNotes) {
+    const match = probingNotes.match(/butir\s*(\d+)\s*-\s*(\d+)/i);
+    if (match) {
+      const start = Math.max(1, Number(match[1]));
+      const end = Math.min(25, Number(match[2]));
+      if (start <= end) {
+        return SURVEY_25_ITEMS.slice(start - 1, end);
+      }
+    }
+  }
+  const dimLower = dimension.toLowerCase();
+  if (dimLower.includes("organisasi")) return SURVEY_25_ITEMS.slice(0, 4);
+  if (dimLower.includes("pekerjaan")) return SURVEY_25_ITEMS.slice(4, 10);
+  if (dimLower.includes("pengembangan")) return SURVEY_25_ITEMS.slice(10, 15);
+  if (dimLower.includes("lingkungan")) return SURVEY_25_ITEMS.slice(15, 19);
+  if (dimLower.includes("benefit") || dimLower.includes("kompensasi"))
+    return SURVEY_25_ITEMS.slice(19, 22);
+  if (dimLower.includes("komitmen") || dimLower.includes("nilai"))
+    return SURVEY_25_ITEMS.slice(22, 25);
+  return [];
+}
+
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
   if (errorResponse || !user) return errorResponse;
@@ -278,11 +304,27 @@ export async function GET(req: NextRequest) {
           )
         : [];
 
+      const probingItems = getProbingSurveyItems(q.probing_notes, q.dimension);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      const probingItemWrapped = probingItems.map((it) =>
+        doc.splitTextToSize(
+          `- ${it.no}: ${cleanPdfText(it.text)}`,
+          textWidth - 8
+        )
+      );
+      const probingItemsHeight =
+        probingItemWrapped.length > 0
+          ? 13 +
+            probingItemWrapped.reduce((sum, lines) => sum + lines.length * 10.5, 0)
+          : 0;
+
       const blockHeight =
         16 +
         coreLines.length * 13 +
         probeLines.length * 11 +
         purposeLines.length * 11 +
+        probingItemsHeight +
         18;
 
       ensureSpace(blockHeight);
@@ -302,7 +344,7 @@ export async function GET(req: NextRequest) {
       if (probeLines.length > 0) {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9);
-        doc.setTextColor(51, 65, 85);
+        doc.setTextColor(100, 116, 139);
         doc.text(probeLines, indentX, y);
         y += probeLines.length * 11 + 2;
       }
@@ -313,6 +355,23 @@ export async function GET(req: NextRequest) {
         doc.setTextColor(100, 116, 139);
         doc.text(purposeLines, indentX, y);
         y += purposeLines.length * 11 + 2;
+      }
+
+      if (probingItemWrapped.length > 0) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.setTextColor(120, 132, 150);
+        doc.text("Butir yang di-probing:", indentX, y);
+        y += 11;
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8.5);
+        doc.setTextColor(120, 132, 150);
+        for (const itemLines of probingItemWrapped) {
+          doc.text(itemLines, indentX + 6, y);
+          y += itemLines.length * 10.5;
+        }
+        y += 3;
       }
 
       y += 10;
