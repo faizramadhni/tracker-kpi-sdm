@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import CsiOptionGuide from "./CsiOptionGuide";
 import {
   CheckCircle2,
   Clock,
@@ -375,7 +374,6 @@ export default function DashboardClient() {
           Des 2026) dan sebelum penguncian definisi &quot;puas&quot; oleh Kepala
           Bidang SDM dan Ketua Yayasan.
         </p>
-        <CsiOptionGuide />
       </div>
 
       {/* Ringkasan Gerbang & Tanggal Penting */}
