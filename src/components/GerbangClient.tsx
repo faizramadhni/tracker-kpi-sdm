@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ClientUser } from "./AppShell";
+import CsiOptionGuide from "./CsiOptionGuide";
 import {
   ShieldAlert,
   Lock,
@@ -356,17 +357,14 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
             >
               <option value="">-- Belum Ditetapkan --</option>
               <option value="PROPORTION">
-                Opsi (a): Proporsi pegawai dengan CSI ≥ ambang tertentu
-              </option>
-              <option value="AVERAGE_CSI">
-                Opsi (b): Rata-rata CSI keseluruhan
+                Proporsi pegawai dengan CSI ≥ ambang tertentu
               </option>
             </select>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              Ambang CSI untuk Opsi (a) (misal: 80)
+              Ambang CSI Minimum Puas (misal: 80)
             </label>
             <input
               type="number"
@@ -433,6 +431,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
           </div>
         )}
       </form>
+      <CsiOptionGuide defaultOpen />
     </div>
   );
 }

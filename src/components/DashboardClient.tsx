@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import CsiOptionGuide from "./CsiOptionGuide";
 import {
   CheckCircle2,
   Clock,
@@ -229,7 +230,7 @@ export default function DashboardClient() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="bg-white rounded-lg border border-amber-200 p-3.5">
             <p className="text-xs text-slate-500">Partisipasi Sementara</p>
             <p className="text-xl font-bold text-slate-900 mt-1">
@@ -241,21 +242,12 @@ export default function DashboardClient() {
             </p>
           </div>
           <div className="bg-white rounded-lg border border-amber-200 p-3.5">
-            <p className="text-xs text-slate-500">Rata-rata CSI Sementara</p>
-            <p className="text-xl font-bold text-slate-900 mt-1">
-              {provisionalBaseline.avgCsiPct.toFixed(1)}%
-            </p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Opsi (b) jika menggunakan rata-rata CSI
-            </p>
-          </div>
-          <div className="bg-white rounded-lg border border-amber-200 p-3.5">
             <p className="text-xs text-slate-500">Pegawai dengan CSI ≥ 80</p>
             <p className="text-xl font-bold text-slate-900 mt-1">
               {provisionalBaseline.csiGe80Pct.toFixed(1)}%
             </p>
             <p className="text-xs text-slate-500 mt-0.5">
-              Opsi (a) jika ambang puas ditetapkan CSI ≥ 80
+              Standar puas ditetapkan CSI ≥ 80
             </p>
           </div>
         </div>
@@ -264,6 +256,7 @@ export default function DashboardClient() {
           Des 2026) dan sebelum penguncian definisi &quot;puas&quot; oleh Kepala
           Bidang SDM dan Ketua Yayasan.
         </p>
+        <CsiOptionGuide />
       </div>
 
       {/* Ringkasan Gerbang & Tanggal Penting */}
