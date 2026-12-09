@@ -61,6 +61,9 @@ interface DashboardData {
 export default function DashboardClient() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeBaselineInfo, setActiveBaselineInfo] = useState<
+    "participation" | "csi" | null
+  >(null);
 
   useEffect(() => {
     fetch("/api/dashboard")
@@ -231,8 +234,27 @@ export default function DashboardClient() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-white rounded-lg border border-amber-200 p-3.5">
-            <p className="text-xs text-slate-500">Partisipasi Sementara</p>
+          <button
+            type="button"
+            onClick={() =>
+              setActiveBaselineInfo((prev) =>
+                prev === "participation" ? null : "participation"
+              )
+            }
+            className={`text-left bg-white rounded-lg border p-3.5 transition-all cursor-pointer hover:border-amber-400 hover:shadow-sm ${
+              activeBaselineInfo === "participation"
+                ? "border-amber-500 ring-2 ring-amber-200"
+                : "border-amber-200"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">Partisipasi Sementara</p>
+              <span className="text-[11px] font-medium text-amber-700">
+                {activeBaselineInfo === "participation"
+                  ? "Tutup penjelasan"
+                  : "Klik untuk penjelasan"}
+              </span>
+            </div>
             <p className="text-xl font-bold text-slate-900 mt-1">
               {provisionalBaseline.respondents} /{" "}
               {provisionalBaseline.activeEmployees}
@@ -240,17 +262,114 @@ export default function DashboardClient() {
             <p className="text-xs text-amber-800 font-medium mt-0.5">
               Response rate {provisionalBaseline.responseRatePct}% pegawai aktif
             </p>
-          </div>
-          <div className="bg-white rounded-lg border border-amber-200 p-3.5">
-            <p className="text-xs text-slate-500">Pegawai dengan CSI ≥ 80</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setActiveBaselineInfo((prev) => (prev === "csi" ? null : "csi"))
+            }
+            className={`text-left bg-white rounded-lg border p-3.5 transition-all cursor-pointer hover:border-emerald-400 hover:shadow-sm ${
+              activeBaselineInfo === "csi"
+                ? "border-emerald-500 ring-2 ring-emerald-200"
+                : "border-amber-200"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">Pegawai dengan CSI ≥ 80</p>
+              <span className="text-[11px] font-medium text-emerald-700">
+                {activeBaselineInfo === "csi"
+                  ? "Tutup penjelasan"
+                  : "Klik untuk penjelasan"}
+              </span>
+            </div>
             <p className="text-xl font-bold text-slate-900 mt-1">
               {provisionalBaseline.csiGe80Pct.toFixed(1)}%
             </p>
             <p className="text-xs text-slate-500 mt-0.5">
               Standar puas ditetapkan CSI ≥ 80
             </p>
-          </div>
+          </button>
         </div>
+
+        {activeBaselineInfo === "participation" && (
+          <div className="mt-3 rounded-lg border border-amber-300 bg-white p-4 text-xs text-slate-700 space-y-1.5 leading-relaxed">
+            <p className="font-bold text-slate-900">
+              Penjelasan Partisipasi Sementara ({provisionalBaseline.respondents}{" "}
+              / {provisionalBaseline.activeEmployees} ={" "}
+              {provisionalBaseline.responseRatePct}%)
+            </p>
+            <p>
+              <strong>Rumus:</strong>{" "}
+              <span className="font-medium">
+                Response Rate = (Jumlah Responden ÷ Total Pegawai Aktif) × 100%
+              </span>
+              . Angka ini mengukur tingkat keterwakilan seluruh pegawai aktif
+              yang sudah mengisi survei.
+            </p>
+            <p>
+              <strong>Makna &amp; Tindak Lanjut:</strong> Tingkat partisipasi{" "}
+              <strong>{provisionalBaseline.responseRatePct}%</strong>{" "}
+              {provisionalBaseline.responseRatePct >= 80
+                ? "sudah melampaui target minimal 80%, sehingga hasil survei sangat representatif."
+                : "masih di bawah target minimal 80%, sehingga perlu pengingat ke unit yang partisipasinya rendah."}{" "}
+              Sisa{" "}
+              <strong>
+                {provisionalBaseline.activeEmployees -
+                  provisionalBaseline.respondents}{" "}
+                pegawai
+              </strong>{" "}
+              yang belum mengisi dapat dipantau per unit melalui menu{" "}
+              <Link
+                href="/monitoring"
+                className="text-emerald-700 font-semibold hover:underline"
+              >
+                Monitoring Survei
+              </Link>
+              .
+            </p>
+          </div>
+        )}
+
+        {activeBaselineInfo === "csi" && (
+          <div className="mt-3 rounded-lg border border-emerald-300 bg-white p-4 text-xs text-slate-700 space-y-1.5 leading-relaxed">
+            <p className="font-bold text-slate-900">
+              Penjelasan Hasil CSI ≥ 80 ({provisionalBaseline.csiGe80Pct.toFixed(1)}
+              %)
+            </p>
+            <p>
+              <strong>Rumus &amp; Arti Angka:</strong> Skor setiap responden
+              (skala 1–5) dikonversi ke indeks 0–100% (
+              <span className="font-medium">
+                CSI = (Skor Rata-rata ÷ 5) × 100%
+              </span>
+              ). Angka{" "}
+              <strong>{provisionalBaseline.csiGe80Pct.toFixed(1)}%</strong>{" "}
+              menunjukkan proporsi pegawai yang skor pribadinya mencapai
+              ambang batas minimal <strong>80</strong> (setara skala ≥ 4,00 dari
+              5).
+            </p>
+            <p>
+              <strong>Makna &amp; Tindak Lanjut:</strong> Metode ini berbasis
+              pemerataan (<em>headcount</em>), sehingga memastikan mayoritas
+              individu benar-benar puas dan tidak tertutup skor tinggi dari
+              sebagian kecil responden. Kelompok pegawai yang masih berada di
+              bawah ambang 80 (
+              <strong>
+                {(100 - provisionalBaseline.csiGe80Pct).toFixed(1)}%
+              </strong>
+              ) menjadi fokus penggalian akar masalah pada FGD per level jabatan
+              dan program perbaikan di menu{" "}
+              <Link
+                href="/hasil"
+                className="text-emerald-700 font-semibold hover:underline"
+              >
+                Hasil &amp; Tindak Lanjut
+              </Link>
+              .
+            </p>
+          </div>
+        )}
         <p className="text-xs text-slate-600 mt-3">
           Catatan: Angka di atas bersifat indikatif sebelum penutupan survei (9
           Des 2026) dan sebelum penguncian definisi &quot;puas&quot; oleh Kepala
