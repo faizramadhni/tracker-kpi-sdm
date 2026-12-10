@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ClientUser } from "./AppShell";
+import FgdProtocolTab, { FgdProtocolConfigs } from "./FgdProtocolTab";
+import FgdSessionPlanTab, {
+  FgdSessionPlan,
+  ParticipantSelectionRule,
+} from "./FgdSessionPlanTab";
 import {
   MessageSquare,
   Lock,
@@ -11,6 +16,8 @@ import {
   Info,
   Download,
   Sparkles,
+  RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
 
 const DIMENSIONS = [
@@ -152,6 +159,7 @@ interface FgdCandidate {
 
 interface FgdGroup {
   id: number;
+  code?: string | null;
   name: string;
   level_mapping_desc: string;
   mapped_job_levels?: string | null;
@@ -159,6 +167,11 @@ interface FgdGroup {
   matched_employee_count?: number;
   candidates?: FgdCandidate[];
   target_participants: number;
+  fgd_policy?: string | null;
+  alternative_policy?: string | null;
+  policy_reason?: string | null;
+  merge_with?: string | null;
+  session_codes?: string | null;
 }
 
 interface JobLevelCount {
@@ -166,21 +179,44 @@ interface JobLevelCount {
   cnt: number;
 }
 
+interface CoreForSessionEntry {
+  session: string;
+  sort_order: number;
+}
+
 interface FgdQuestion {
   id: number;
+  code?: string | null;
   dimension: string;
+  module_code?: string | null;
   target_group_id?: number | null;
   group_name: string | null;
   core_question: string;
   probing_notes: string | null;
   purpose: string | null;
+  applies_to_sessions?: string | null;
+  core_for_sessions?: string | null;
+  linked_survey_items?: string | null;
+  decision_question?: string | null;
+  phase?: string | null;
   sort_order: number;
+}
+
+function parseJsonArray<T>(raw: string | null | undefined): T[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 interface FgdSession {
   id: number;
   group_id: number;
   group_name: string;
+  plan_code?: string | null;
   session_date: string;
   session_time: string;
   location: string;
@@ -192,6 +228,7 @@ interface FgdSession {
   logistics_needs: string | null;
   invitation_status: string;
   recording_or_doc_path: string | null;
+  audio_consent_all?: number;
   status: string;
 }
 
@@ -209,15 +246,25 @@ interface FgdTheme {
   group_name: string;
   theme_category: string;
   frequency: number;
+  sticker_count?: number;
   anonymized_quote: string;
+  impact_note?: string | null;
+  root_cause_note?: string | null;
+  proposed_solution?: string | null;
+  action_category?: string | null;
+  is_strong_theme?: number;
 }
 
 export default function FgdClient({ user }: { user: ClientUser }) {
-  const [tab, setTab] = useState<"questions" | "groups" | "sessions" | "themes">(
-    "questions"
-  );
+  const [tab, setTab] = useState<
+    "protocol" | "plans" | "questions" | "groups" | "sessions" | "themes"
+  >("protocol");
   const [unlocked, setUnlocked] = useState(false);
   const [groups, setGroups] = useState<FgdGroup[]>([]);
+  const [sessionPlans, setSessionPlans] = useState<FgdSessionPlan[]>([]);
+  const [protocolConfigs, setProtocolConfigs] = useState<
+    FgdProtocolConfigs & { participant_selection?: ParticipantSelectionRule }
+  >({});
   const [jobLevels, setJobLevels] = useState<JobLevelCount[]>([]);
   const [questions, setQuestions] = useState<FgdQuestion[]>([]);
   const [sessions, setSessions] = useState<FgdSession[]>([]);
@@ -226,6 +273,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const [expandedGroupId, setExpandedGroupId] = useState<number | null>(null);
+
+  // Filter Bank Pertanyaan
+  const [qSessionFilter, setQSessionFilter] = useState("ALL");
+  const [qModuleFilter, setQModuleFilter] = useState("ALL");
+  const [qDimFilter, setQDimFilter] = useState("ALL");
+  const [qSearch, setQSearch] = useState("");
 
   // Form states
   const [qDim, setQDim] = useState(DIMENSIONS[0]);
@@ -239,15 +292,16 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [gTarget, setGTarget] = useState("7");
 
   const [sGroupId, setSGroupId] = useState("");
+  const [sPlanCode, setSPlanCode] = useState("");
   const [sDate, setSDate] = useState("2026-12-15");
   const [sTime, setSTime] = useState("09:00");
   const [sLoc, setSLoc] = useState("Ruang Rapat Yayasan");
-  const [sDur, setSDur] = useState("90");
+  const [sDur, setSDur] = useState("120");
   const [sFac, setSFac] = useState("Kabag Recruitment & Pengembangan");
   const [sNote, setSNote] = useState("Staf SDM");
-  const [sCount, setSCount] = useState("7");
+  const [sCount, setSCount] = useState("10");
   const [sInternal, setSInternal] = useState("");
-  const [sLog, setSLog] = useState("Konsumsi, proyektor, alat tulis");
+  const [sLog, setSLog] = useState("Konsumsi, kartu 3 warna, stiker, formulir persetujuan");
 
   const [noteSessionId, setNoteSessionId] = useState("");
   const [noteText, setNoteText] = useState("");
@@ -255,10 +309,77 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tSessionId, setTSessionId] = useState("");
   const [tCat, setTCat] = useState(THEME_CATEGORIES[0]);
   const [tFreq, setTFreq] = useState("1");
+  const [tStickers, setTStickers] = useState("0");
+  const [tActionCat, setTActionCat] = useState("A");
   const [tQuote, setTQuote] = useState("");
+  const [tImpact, setTImpact] = useState("");
+  const [tRootCause, setTRootCause] = useState("");
+  const [tSolution, setTSolution] = useState("");
 
   const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+
+  const forbiddenMatches = useMemo(() => {
+    const text = qCore.trim();
+    if (!text || !protocolConfigs.forbidden_patterns?.length) return [];
+    return protocolConfigs.forbidden_patterns.filter((fp) => {
+      try {
+        return new RegExp(fp.pattern, "i").test(text);
+      } catch {
+        return text.toLowerCase().includes(fp.pattern.toLowerCase());
+      }
+    });
+  }, [qCore, protocolConfigs.forbidden_patterns]);
+
+  const coreCountBySession = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const q of questions) {
+      const cores = parseJsonArray<CoreForSessionEntry>(q.core_for_sessions);
+      for (const c of cores) {
+        counts[c.session] = (counts[c.session] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [questions]);
+
+  const filteredQuestions = useMemo(() => {
+    const term = qSearch.trim().toLowerCase();
+    const list = questions.filter((q) => {
+      if (qModuleFilter !== "ALL" && (q.module_code || "") !== qModuleFilter) {
+        return false;
+      }
+      if (qDimFilter !== "ALL" && q.dimension !== qDimFilter) {
+        return false;
+      }
+      if (qSessionFilter !== "ALL") {
+        const applies = parseJsonArray<string>(q.applies_to_sessions);
+        const cores = parseJsonArray<CoreForSessionEntry>(q.core_for_sessions);
+        const matchesSession =
+          applies.includes(qSessionFilter) ||
+          cores.some((c) => c.session === qSessionFilter);
+        if (!matchesSession) return false;
+      }
+      if (term) {
+        const hay = `${q.code || ""} ${q.core_question} ${q.probing_notes || ""} ${q.purpose || ""}`.toLowerCase();
+        if (!hay.includes(term)) return false;
+      }
+      return true;
+    });
+
+    if (qSessionFilter !== "ALL") {
+      return [...list].sort((a, b) => {
+        const aCores = parseJsonArray<CoreForSessionEntry>(a.core_for_sessions);
+        const bCores = parseJsonArray<CoreForSessionEntry>(b.core_for_sessions);
+        const aMatch = aCores.find((c) => c.session === qSessionFilter);
+        const bMatch = bCores.find((c) => c.session === qSessionFilter);
+        if (aMatch && !bMatch) return -1;
+        if (!aMatch && bMatch) return 1;
+        if (aMatch && bMatch) return aMatch.sort_order - bMatch.sort_order;
+        return a.sort_order - b.sort_order;
+      });
+    }
+    return list;
+  }, [questions, qSessionFilter, qModuleFilter, qDimFilter, qSearch]);
 
   async function loadData() {
     setLoading(true);
@@ -267,6 +388,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       const d = await res.json();
       setUnlocked(Boolean(d.fgdExecutionUnlocked));
       setGroups(d.groups || []);
+      setSessionPlans(d.sessionPlans || []);
+      setProtocolConfigs(d.protocolConfigs || {});
       setJobLevels(d.jobLevels || []);
       setQuestions(d.questions || []);
       setSessions(d.sessions || []);
@@ -403,31 +526,6 @@ export default function FgdClient({ user }: { user: ClientUser }) {
     }
   }
 
-  async function handleSessionUpload(
-    sessionId: number,
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    const up = await fetch("/api/upload", { method: "POST", body: fd });
-    if (up.ok) {
-      const upData = await up.json();
-      await fetch("/api/fgd", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "session_upload",
-          id: sessionId,
-          recording_or_doc_path: upData.filePath,
-          status: "Selesai",
-        }),
-      });
-      loadData();
-    }
-  }
-
   return (
     <div className="space-y-6">
       <div className="pb-5 border-b border-[#E7E7E5]">
@@ -470,6 +568,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       {/* Tabs */}
       <div className="inline-flex flex-wrap gap-1 rounded-[8px] border border-[#E7E7E5] bg-[#F0F0EE] p-1">
         {[
+          { key: "protocol", label: "Instruksi Kerja & Protokol" },
+          { key: "plans", label: `Rencana Sesi (${sessionPlans.length})` },
           { key: "questions", label: `Bank Pertanyaan (${questions.length})` },
           { key: "groups", label: `Kelompok Jabatan (${groups.length})` },
           { key: "sessions", label: `Sesi & Notulen (${sessions.length})` },
@@ -495,18 +595,80 @@ export default function FgdClient({ user }: { user: ClientUser }) {
         </div>
       ) : (
         <>
+          {/* TAB 0A: Instruksi Kerja & Protokol */}
+          {tab === "protocol" && (
+            <div className="space-y-4">
+              {isAdmin && (
+                <div className="ui-card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#191919]">
+                      Sinkronisasi Data Seed FGD (UPSERT_BY_CODE)
+                    </p>
+                    <p className="text-[12px] text-[#737373]">
+                      Memperbarui protokol, 7 rencana sesi, dan 40 pertanyaan dari fgd_seed_data.json tanpa menyentuh skor survei maupun daftar pegawai.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      postFgd(
+                        { type: "sync_seed" },
+                        "Seed FGD berhasil disinkronkan (UPSERT_BY_CODE)."
+                      )
+                    }
+                    className="ui-btn-secondary px-3 py-1.5 text-[12px] shrink-0"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    Sinkronkan Seed FGD
+                  </button>
+                </div>
+              )}
+              <FgdProtocolTab configs={protocolConfigs} />
+            </div>
+          )}
+
+          {/* TAB 0B: Rencana Sesi (FGD-1 s.d. FGD-7) */}
+          {tab === "plans" && (
+            <FgdSessionPlanTab
+              plans={sessionPlans}
+              groups={groups}
+              selectionRule={protocolConfigs.participant_selection}
+              coreCountBySession={coreCountBySession}
+              onSelectSessionQuestions={(sessionCode) => {
+                setQSessionFilter(sessionCode);
+                setTab("questions");
+              }}
+            />
+          )}
+
           {/* TAB 1: Bank Pertanyaan */}
           {tab === "questions" && (
             <div className="space-y-4">
               <div className="ui-card p-5 space-y-3">
                 <div>
                   <p className="text-[14px] font-semibold text-[#191919]">
-                    Preview &amp; Unduh Panduan Pertanyaan FGD per Level (PDF)
+                    Preview &amp; Unduh Panduan Pertanyaan FGD (PDF)
                   </p>
                   <p className="text-[12px] text-[#737373] mt-0.5">
-                    Klik kelompok level di bawah untuk membuka preview PDF panduan pertanyaan (pertanyaan khusus level + pertanyaan umum) di tab baru yang siap diunduh atau dicetak.
+                    Pilih sesi rencana (FGD-1 s.d. FGD-7) atau kelompok level untuk membuka PDF panduan pertanyaan siap cetak (tanpa menyertakan skor survei).
                   </p>
                 </div>
+                {sessionPlans.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {sessionPlans.map((sp) => (
+                      <a
+                        key={sp.code}
+                        href={`/api/fgd/questions-pdf?sessionCode=${encodeURIComponent(sp.code)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ui-btn-secondary px-3 py-1.5 text-[12px] tabular-nums"
+                      >
+                        <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        {sp.code} ({coreCountBySession[sp.code] || 0} ★)
+                      </a>
+                    ))}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {groups.map((g) => {
                     const count = questions.filter(
@@ -644,6 +806,21 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     onChange={(e) => setQCore(e.target.value)}
                     className="sm:col-span-2 ui-input px-3 py-2 text-[13px]"
                   />
+                  {forbiddenMatches.length > 0 && (
+                    <div className="sm:col-span-2 p-3 rounded-[8px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold">
+                          Peringatan Pola Pertanyaan yang Sebaiknya Dihindari:
+                        </p>
+                        {forbiddenMatches.map((m, idx) => (
+                          <p key={idx}>
+                            • Pola <code>&quot;{m.pattern}&quot;</code>: {m.reason}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <input
                     type="text"
                     placeholder="Pertanyaan Pendalaman (Probing)"
@@ -669,51 +846,139 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 </form>
               )}
 
+              <div className="ui-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <select
+                  value={qSessionFilter}
+                  onChange={(e) => setQSessionFilter(e.target.value)}
+                  className="ui-input px-3 py-2 text-[12px]"
+                >
+                  <option value="ALL">Semua Sesi (FGD-1 s.d. FGD-7)</option>
+                  {sessionPlans.map((sp) => (
+                    <option key={sp.code} value={sp.code}>
+                      {sp.code} — {sp.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={qModuleFilter}
+                  onChange={(e) => setQModuleFilter(e.target.value)}
+                  className="ui-input px-3 py-2 text-[12px]"
+                >
+                  <option value="ALL">Semua Modul</option>
+                  <option value="BEN">BEN (Benefit &amp; Kompensasi)</option>
+                  <option value="PKR">PKR (Pengembangan &amp; Karir)</option>
+                  <option value="LNG">LNG (Lingkungan Kerja)</option>
+                  <option value="KBJ">KBJ (Pimpinan Unit C/D)</option>
+                  <option value="CADANGAN">CADANGAN (Org/Pekerjaan/Komitmen)</option>
+                </select>
+                <select
+                  value={qDimFilter}
+                  onChange={(e) => setQDimFilter(e.target.value)}
+                  className="ui-input px-3 py-2 text-[12px]"
+                >
+                  <option value="ALL">Semua Dimensi</option>
+                  {DIMENSIONS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  placeholder="Cari kode (BEN-01) atau teks..."
+                  value={qSearch}
+                  onChange={(e) => setQSearch(e.target.value)}
+                  className="ui-input px-3 py-2 text-[12px]"
+                />
+              </div>
+
               <div className="ui-card overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-[13px] text-left">
                     <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                       <tr>
-                        <th className="py-2.5 px-3.5">Dimensi</th>
-                        <th className="py-2.5 px-3.5">Target Level</th>
+                        <th className="py-2.5 px-3.5">Kode &amp; Modul</th>
+                        <th className="py-2.5 px-3.5">Dimensi &amp; Butir</th>
                         <th className="py-2.5 px-3.5">Pertanyaan Inti &amp; Probing</th>
-                        <th className="py-2.5 px-3.5">Tujuan</th>
+                        <th className="py-2.5 px-3.5">Tujuan &amp; Kaitan</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EEEEEC]">
-                      {questions.length === 0 ? (
+                      {filteredQuestions.length === 0 ? (
                         <tr>
                           <td
                             colSpan={4}
                             className="py-4 px-3.5 text-center text-[12px] text-[#737373]"
                           >
-                            Belum ada pertanyaan FGD.
+                            Tidak ada pertanyaan FGD yang sesuai filter.
                           </td>
                         </tr>
                       ) : (
-                        questions.map((q) => (
-                          <tr key={q.id} className="hover:bg-[#F7F7F5] transition-colors">
-                            <td className="py-3 px-3.5 text-[12px] font-medium text-[#191919] whitespace-nowrap">
-                              {q.dimension}
-                            </td>
-                            <td className="py-3 px-3.5 text-[12px] text-[#737373] whitespace-nowrap">
-                              {q.group_name || "Semua Kelompok"}
-                            </td>
-                            <td className="py-3 px-3.5 min-w-[260px]">
-                              <p className="font-medium text-[#191919]">
-                                {q.core_question}
-                              </p>
-                              {q.probing_notes && (
-                                <p className="text-[12px] text-[#737373] mt-0.5">
-                                  Probing: {q.probing_notes}
+                        filteredQuestions.map((q) => {
+                          const cores = parseJsonArray<CoreForSessionEntry>(
+                            q.core_for_sessions
+                          );
+                          const coreMatch =
+                            qSessionFilter !== "ALL"
+                              ? cores.find((c) => c.session === qSessionFilter)
+                              : null;
+                          return (
+                            <tr key={q.id} className="hover:bg-[#F7F7F5] transition-colors">
+                              <td className="py-3 px-3.5 text-[12px] whitespace-nowrap align-top">
+                                <div className="flex flex-col gap-1">
+                                  <span className="font-mono font-semibold text-[#191919]">
+                                    {q.code || `#${q.id}`}
+                                  </span>
+                                  {q.module_code && (
+                                    <span className="inline-flex w-fit px-1.5 py-0.5 rounded bg-[#F7F7F5] border border-[#E7E7E5] text-[10px] font-medium text-[#737373]">
+                                      Modul {q.module_code}
+                                    </span>
+                                  )}
+                                  {coreMatch && (
+                                    <span className="inline-flex w-fit px-1.5 py-0.5 rounded bg-[#292929] text-white text-[10px] font-medium">
+                                      ★ Inti #{coreMatch.sort_order}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3 px-3.5 text-[12px] whitespace-nowrap align-top">
+                                <p className="font-medium text-[#191919]">{q.dimension}</p>
+                                <p className="text-[11px] text-[#737373] mt-0.5">
+                                  {q.group_name || "Semua Kelompok"}
                                 </p>
-                              )}
-                            </td>
-                            <td className="py-3 px-3.5 text-[12px] text-[#737373]">
-                              {q.purpose || "-"}
-                            </td>
-                          </tr>
-                        ))
+                                {q.linked_survey_items && (
+                                  <p className="text-[11px] font-mono text-[#737373] mt-0.5">
+                                    Butir: {q.linked_survey_items}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-3 px-3.5 min-w-[260px] align-top">
+                                <p className="font-medium text-[#191919]">
+                                  {q.core_question}
+                                </p>
+                                {q.probing_notes && (
+                                  <p className="text-[12px] text-[#737373] mt-1">
+                                    Probing: {q.probing_notes}
+                                  </p>
+                                )}
+                                {cores.length > 0 && qSessionFilter === "ALL" && (
+                                  <p className="text-[11px] text-[#737373] mt-1">
+                                    ★ Inti di:{" "}
+                                    {cores.map((c) => c.session).join(", ")}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-3 px-3.5 text-[12px] text-[#737373] align-top">
+                                <p>{q.purpose || "-"}</p>
+                                {q.decision_question && (
+                                  <p className="text-[11px] text-[#191919] mt-1">
+                                    Keputusan: {q.decision_question}
+                                  </p>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -918,6 +1183,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       {
                         type: "session",
                         group_id: Number(sGroupId),
+                        plan_code: sPlanCode || null,
                         session_date: sDate,
                         session_time: sTime,
                         location: sLoc,
@@ -933,6 +1199,18 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   }}
                   className="ui-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5"
                 >
+                  <select
+                    value={sPlanCode}
+                    onChange={(e) => setSPlanCode(e.target.value)}
+                    className="ui-input px-3 py-2 text-[13px]"
+                  >
+                    <option value="">Pilih Kode Rencana (Opsional)</option>
+                    {sessionPlans.map((sp) => (
+                      <option key={sp.code} value={sp.code}>
+                        {sp.code} — {sp.label}
+                      </option>
+                    ))}
+                  </select>
                   <select
                     value={sGroupId}
                     onChange={(e) => setSGroupId(e.target.value)}
@@ -979,7 +1257,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   />
                   <input
                     type="number"
-                    placeholder="Jumlah Peserta (6-8)"
+                    placeholder="Jumlah Peserta (Target 10)"
                     value={sCount}
                     onChange={(e) => setSCount(e.target.value)}
                     className="ui-input px-3 py-2 text-[13px] tabular-nums"
@@ -996,7 +1274,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     placeholder="Catatan Peserta Internal SDM (tersembunyi dari Pimpinan)"
                     value={sInternal}
                     onChange={(e) => setSInternal(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
+                    className="sm:col-span-3 ui-input px-3 py-2 text-[13px]"
                   />
                   <div className="sm:col-span-3 flex justify-end pt-2 border-t border-[#EEEEEC]">
                     <button
@@ -1022,9 +1300,16 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     >
                       <div className="flex flex-wrap justify-between gap-2">
                         <div>
-                          <h3 className="text-[14px] font-semibold text-[#191919]">
-                            Sesi #{s.id}: {s.group_name}
-                          </h3>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {s.plan_code && (
+                              <span className="px-2 py-0.5 rounded bg-[#292929] text-white text-[11px] font-mono">
+                                {s.plan_code}
+                              </span>
+                            )}
+                            <h3 className="text-[14px] font-semibold text-[#191919]">
+                              Sesi #{s.id}: {s.group_name}
+                            </h3>
+                          </div>
                           <p className="text-[12px] text-[#737373] mt-0.5 tabular-nums">
                             {s.session_date} ({s.session_time}, {s.duration_minutes}{" "}
                             menit) • {s.location}
@@ -1044,7 +1329,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                           {s.participant_notes_internal}
                         </p>
                       )}
-                      <div className="flex items-center gap-3 pt-1">
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
                         {s.recording_or_doc_path && (
                           <a
                             href={s.recording_or_doc_path}
@@ -1056,14 +1341,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                           </a>
                         )}
                         {canEdit && unlocked && (
-                          <label className="ui-btn-secondary px-2.5 py-1 text-[12px]">
-                            <Upload className="w-3 h-3" strokeWidth={1.75} /> Unggah Rekaman/Notulen
-                            <input
-                              type="file"
-                              onChange={(e) => handleSessionUpload(s.id, e)}
-                              className="hidden"
-                            />
-                          </label>
+                          <span className="text-[11px] text-[#737373] bg-[#F7F7F5] px-2.5 py-1 rounded-[6px] border border-[#E7E7E5]">
+                            Unggah rekaman dinonaktifkan — simpan rekaman audio hanya di folder terbatas Bidang SDM &amp; hapus maks. H+14.
+                          </span>
                         )}
                       </div>
                     </div>
@@ -1150,13 +1430,23 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                         session_id: Number(tSessionId),
                         theme_category: tCat,
                         frequency: Number(tFreq),
+                        sticker_count: Number(tStickers || 0),
+                        action_category: tActionCat,
                         anonymized_quote: tQuote,
+                        impact_note: tImpact || null,
+                        root_cause_note: tRootCause || null,
+                        proposed_solution: tSolution || null,
                       },
                       "Tema kualitatif & kutipan anonim ditambahkan."
                     );
-                    if (ok) setTQuote("");
+                    if (ok) {
+                      setTQuote("");
+                      setTImpact("");
+                      setTRootCause("");
+                      setTSolution("");
+                    }
                   }}
-                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5"
+                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3.5"
                 >
                   <select
                     value={tSessionId}
@@ -1165,7 +1455,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   >
                     {sessions.map((s) => (
                       <option key={s.id} value={s.id}>
-                        Sesi #{s.id} — {s.group_name}
+                        {s.plan_code ? `${s.plan_code} — ` : ""}Sesi #{s.id} ({s.group_name})
                       </option>
                     ))}
                   </select>
@@ -1182,8 +1472,26 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   </select>
                   <input
                     type="number"
+                    min={0}
+                    placeholder="Jumlah Stiker Dukungan"
+                    value={tStickers}
+                    onChange={(e) => setTStickers(e.target.value)}
+                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
+                  />
+                  <select
+                    value={tActionCat}
+                    onChange={(e) => setTActionCat(e.target.value)}
+                    className="ui-input px-3 py-2 text-[13px]"
+                  >
+                    <option value="A">Golongan A: Kebijakan / Peraturan</option>
+                    <option value="B">Golongan B: Prosedur / Komunikasi</option>
+                    <option value="C">Golongan C: Anggaran</option>
+                    <option value="D">Golongan D: Di Luar Kewenangan SDM</option>
+                  </select>
+                  <input
+                    type="number"
                     min={1}
-                    placeholder="Frekuensi"
+                    placeholder="Frekuensi Sebutan"
                     value={tFreq}
                     onChange={(e) => setTFreq(e.target.value)}
                     className="ui-input px-3 py-2 text-[13px] tabular-nums"
@@ -1196,7 +1504,28 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     onChange={(e) => setTQuote(e.target.value)}
                     className="sm:col-span-3 ui-input px-3 py-2 text-[13px]"
                   />
-                  <div className="sm:col-span-3 flex justify-end pt-2 border-t border-[#EEEEEC]">
+                  <input
+                    type="text"
+                    placeholder="Dampak yang dirasakan (opsional)"
+                    value={tImpact}
+                    onChange={(e) => setTImpact(e.target.value)}
+                    className="sm:col-span-2 ui-input px-3 py-2 text-[13px]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Dugaan penyebab menurut peserta (opsional)"
+                    value={tRootCause}
+                    onChange={(e) => setTRootCause(e.target.value)}
+                    className="sm:col-span-2 ui-input px-3 py-2 text-[13px]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Usulan solusi peserta (opsional)"
+                    value={tSolution}
+                    onChange={(e) => setTSolution(e.target.value)}
+                    className="sm:col-span-4 ui-input px-3 py-2 text-[13px]"
+                  />
+                  <div className="sm:col-span-4 flex justify-end pt-2 border-t border-[#EEEEEC]">
                     <button
                       type="submit"
                       className="ui-btn-primary px-4 py-2 text-[12px]"
@@ -1208,10 +1537,15 @@ export default function FgdClient({ user }: { user: ClientUser }) {
               )}
 
               <div className="ui-card overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#EEEEEC] flex justify-between items-center">
-                  <h3 className="text-[15px] font-semibold text-[#191919]">
-                    Matriks Tema &amp; Kutipan Anonim
-                  </h3>
+                <div className="px-5 py-4 border-b border-[#EEEEEC] flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <h3 className="text-[15px] font-semibold text-[#191919]">
+                      Matriks Tema &amp; Kutipan Anonim
+                    </h3>
+                    <p className="text-[11px] text-[#737373] mt-0.5">
+                      Satuan pelaporan: jumlah sesi &amp; jumlah stiker dukungan (tanpa persentase peserta).
+                    </p>
+                  </div>
                   <span className="px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EFF4F8] text-[#527DA8] border border-[#D2E0EC]">
                     Temuan Kualitatif
                   </span>
@@ -1221,9 +1555,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                       <tr>
                         <th className="py-2.5 px-3.5">Kelompok FGD</th>
-                        <th className="py-2.5 px-3.5">Tema</th>
-                        <th className="py-2.5 px-3.5">Frekuensi</th>
-                        <th className="py-2.5 px-3.5">Kutipan Anonim</th>
+                        <th className="py-2.5 px-3.5">Tema &amp; Status</th>
+                        <th className="py-2.5 px-3.5">Stiker &amp; Frekuensi</th>
+                        <th className="py-2.5 px-3.5">Kutipan Anonim &amp; Ringkasan</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EEEEEC]">
@@ -1239,15 +1573,53 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       ) : (
                         themes.map((t) => (
                           <tr key={t.id} className="hover:bg-[#F7F7F5] transition-colors">
-                            <td className="py-2.5 px-3.5 text-[12px] font-medium text-[#191919]">
+                            <td className="py-2.5 px-3.5 text-[12px] font-medium text-[#191919] align-top">
                               {t.group_name}
                             </td>
-                            <td className="py-2.5 px-3.5 text-[12px] font-medium text-[#191919]">
-                              {t.theme_category}
+                            <td className="py-2.5 px-3.5 text-[12px] align-top">
+                              <p className="font-medium text-[#191919]">{t.theme_category}</p>
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                                    t.is_strong_theme === 1
+                                      ? "bg-[#292929] text-white"
+                                      : "bg-[#F7F7F5] text-[#737373] border border-[#E7E7E5]"
+                                  }`}
+                                >
+                                  {t.is_strong_theme === 1 ? "Tema Kuat" : "Tema Tunggal"}
+                                </span>
+                                {t.action_category && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] text-[10px] font-medium">
+                                    Gol. {t.action_category}
+                                  </span>
+                                )}
+                              </div>
                             </td>
-                            <td className="py-2.5 px-3.5 text-[12px] text-[#737373] tabular-nums">{t.frequency}</td>
-                            <td className="py-2.5 px-3.5 text-[12px] italic text-[#737373]">
-                              &quot;{t.anonymized_quote}&quot;
+                            <td className="py-2.5 px-3.5 text-[12px] text-[#737373] tabular-nums whitespace-nowrap align-top">
+                              {t.sticker_count ?? 0} stiker • {t.frequency}x
+                            </td>
+                            <td className="py-2.5 px-3.5 text-[12px] text-[#737373] align-top space-y-1">
+                              <p className="italic text-[#191919]">
+                                &quot;{t.anonymized_quote}&quot;
+                              </p>
+                              {t.impact_note && (
+                                <p className="text-[11px]">
+                                  <strong className="font-medium text-[#191919]">Dampak:</strong>{" "}
+                                  {t.impact_note}
+                                </p>
+                              )}
+                              {t.root_cause_note && (
+                                <p className="text-[11px]">
+                                  <strong className="font-medium text-[#191919]">Penyebab:</strong>{" "}
+                                  {t.root_cause_note}
+                                </p>
+                              )}
+                              {t.proposed_solution && (
+                                <p className="text-[11px]">
+                                  <strong className="font-medium text-[#191919]">Usulan:</strong>{" "}
+                                  {t.proposed_solution}
+                                </p>
+                              )}
                             </td>
                           </tr>
                         ))

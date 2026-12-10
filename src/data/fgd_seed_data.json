@@ -1,0 +1,1703 @@
+{
+  "schema_version": "1.0",
+  "import_mode": "UPSERT_BY_CODE",
+  "meta": {
+    "dokumen": "Seed data FGD SDM-CUS-002",
+    "sumber": "Instruksi Kerja Pelaksanaan FGD (draft 10 Des 2026) + Lampiran D",
+    "status": "DRAFT - belum diuji lapangan",
+    "catatan": [
+      "Seed ini sengaja TIDAK memuat skor atau hasil survei apa pun; field evidence_note_sdm_only dibiarkan kosong dan hanya diisi manual oleh SDM bila perlu (tidak boleh tampil di PDF fasilitator maupun role PIMPINAN/VISITOR).",
+      "Validasi V-12 hanya berlaku bila Gate E disetujui.",
+      "Seluruh angka evidence berasal dari ekspor survei 10 Des 2026; butir (Q) hanya dari 320 responden yang memiliki data butir."
+    ]
+  },
+  "dimensions": [
+    {
+      "code": "ORGANISASI",
+      "items": [
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q4"
+      ]
+    },
+    {
+      "code": "PEKERJAAN",
+      "items": [
+        "Q5",
+        "Q6",
+        "Q7",
+        "Q8",
+        "Q9",
+        "Q10"
+      ]
+    },
+    {
+      "code": "PENGEMBANGAN",
+      "items": [
+        "Q11",
+        "Q12",
+        "Q13",
+        "Q14",
+        "Q15"
+      ]
+    },
+    {
+      "code": "LINGKUNGAN",
+      "items": [
+        "Q16",
+        "Q17",
+        "Q18",
+        "Q19"
+      ]
+    },
+    {
+      "code": "BENEFIT",
+      "items": [
+        "Q20",
+        "Q21",
+        "Q22"
+      ]
+    },
+    {
+      "code": "KOMITMEN",
+      "items": [
+        "Q23",
+        "Q24",
+        "Q25"
+      ]
+    }
+  ],
+  "job_groups": [
+    {
+      "code": "LVL_AB",
+      "levels": [
+        "A",
+        "B"
+      ],
+      "fgd_policy": "TIDAK_FGD",
+      "alternative": "Wawancara individual terpisah",
+      "reason": "Responden 2 dari 5 pegawai; di bawah ambang n>=5"
+    },
+    {
+      "code": "LVL_C",
+      "levels": [
+        "C"
+      ],
+      "fgd_policy": "GABUNG",
+      "merge_with": "LVL_D",
+      "session": "FGD-7"
+    },
+    {
+      "code": "LVL_D",
+      "levels": [
+        "D"
+      ],
+      "fgd_policy": "GABUNG",
+      "merge_with": "LVL_C",
+      "session": "FGD-7"
+    },
+    {
+      "code": "LVL_E",
+      "levels": [
+        "E"
+      ],
+      "fgd_policy": "SESI_SENDIRI",
+      "session": "FGD-1"
+    },
+    {
+      "code": "LVL_F",
+      "levels": [
+        "F"
+      ],
+      "fgd_policy": "DIPECAH_2_SESI",
+      "sessions": [
+        "FGD-2",
+        "FGD-3"
+      ],
+      "subgroup_rule": {
+        "field": "jabatan",
+        "wali_kelas_pattern": "wali kelas|guru",
+        "flags": "i",
+        "others": "OPERASIONAL"
+      }
+    },
+    {
+      "code": "LVL_G",
+      "levels": [
+        "G"
+      ],
+      "fgd_policy": "DIPECAH_2_SESI",
+      "sessions": [
+        "FGD-4",
+        "FGD-5"
+      ]
+    },
+    {
+      "code": "LVL_I",
+      "levels": [
+        "I"
+      ],
+      "fgd_policy": "SESI_SENDIRI",
+      "session": "FGD-6"
+    }
+  ],
+  "session_plan": [
+    {
+      "code": "FGD-1",
+      "label": "Level E - Koordinator/Bendahara/Kepala TU",
+      "job_groups": [
+        "LVL_E"
+      ],
+      "priority": 1,
+      "focus": [
+        "BENEFIT"
+      ],
+      "modules": [
+        "BEN"
+      ],
+      "duration_min": 120
+    },
+    {
+      "code": "FGD-2",
+      "label": "Level F - Petugas operasional",
+      "job_groups": [
+        "LVL_F"
+      ],
+      "subgroup": "OPERASIONAL",
+      "priority": 1,
+      "focus": [
+        "BENEFIT",
+        "LINGKUNGAN"
+      ],
+      "modules": [
+        "BEN",
+        "LNG"
+      ],
+      "duration_min": 120
+    },
+    {
+      "code": "FGD-3",
+      "label": "Level F - Wali kelas",
+      "job_groups": [
+        "LVL_F"
+      ],
+      "subgroup": "WALI_KELAS",
+      "priority": 1,
+      "focus": [
+        "BENEFIT",
+        "PENGEMBANGAN",
+        "LINGKUNGAN"
+      ],
+      "modules": [
+        "BEN",
+        "PKR"
+      ],
+      "duration_min": 120
+    },
+    {
+      "code": "FGD-4",
+      "label": "Level G - Guru/Staf (kelompok 1)",
+      "job_groups": [
+        "LVL_G"
+      ],
+      "priority": 1,
+      "focus": [
+        "PENGEMBANGAN",
+        "BENEFIT"
+      ],
+      "modules": [
+        "PKR",
+        "BEN"
+      ],
+      "duration_min": 120
+    },
+    {
+      "code": "FGD-5",
+      "label": "Level G - Guru/Staf (kelompok 2)",
+      "job_groups": [
+        "LVL_G"
+      ],
+      "priority": 1,
+      "focus": [
+        "PENGEMBANGAN",
+        "BENEFIT"
+      ],
+      "modules": [
+        "PKR",
+        "BEN"
+      ],
+      "duration_min": 120
+    },
+    {
+      "code": "FGD-6",
+      "label": "Level I - Wali kelas/Pelaksana",
+      "job_groups": [
+        "LVL_I"
+      ],
+      "priority": 2,
+      "focus": [
+        "LINGKUNGAN"
+      ],
+      "modules": [
+        "LNG"
+      ],
+      "duration_min": 120
+    },
+    {
+      "code": "FGD-7",
+      "label": "Level C/D - Kepala dan Wakil Kepala Unit",
+      "job_groups": [
+        "LVL_C",
+        "LVL_D"
+      ],
+      "priority": 3,
+      "focus": [
+        "LINGKUNGAN",
+        "PENGEMBANGAN",
+        "KOMITMEN"
+      ],
+      "modules": [
+        "KBJ",
+        "LNG"
+      ],
+      "duration_min": 120
+    }
+  ],
+  "participant_selection": {
+    "method": "ACAK_BERSTRATA_PER_UNIT",
+    "source": "employees (roster aktif), BUKAN dari data survei",
+    "main": 10,
+    "reserve": 2,
+    "seed_stored": true,
+    "no_overlap_between_sessions": true,
+    "exclude": [
+      "atasan-bawahan langsung dalam sesi yang sama",
+      "pegawai yang menjadi fasilitator/notulen sesi tersebut",
+      "Level A dan B"
+    ]
+  },
+  "session_phases": [
+    {
+      "order": 1,
+      "code": "PEMBUKAAN",
+      "start": 0,
+      "end": 10,
+      "title": "Pembukaan, aturan, persetujuan"
+    },
+    {
+      "order": 2,
+      "code": "PEMANASAN",
+      "start": 10,
+      "end": 20,
+      "title": "Pemanasan"
+    },
+    {
+      "order": 3,
+      "code": "MENULIS_INDIVIDU",
+      "start": 20,
+      "end": 35,
+      "title": "Menulis individu senyap (3 kartu, tanpa nama)"
+    },
+    {
+      "order": 4,
+      "code": "BACA_BERGILIR",
+      "start": 35,
+      "end": 55,
+      "title": "Membacakan kartu bergilir tanpa sanggahan"
+    },
+    {
+      "order": 5,
+      "code": "PENGELOMPOKAN",
+      "start": 55,
+      "end": 65,
+      "title": "Pengelompokan tema"
+    },
+    {
+      "order": 6,
+      "code": "PEMILIHAN_PRIORITAS",
+      "start": 65,
+      "end": 70,
+      "title": "3 stiker per peserta"
+    },
+    {
+      "order": 7,
+      "code": "PENDALAMAN",
+      "start": 70,
+      "end": 105,
+      "title": "Pendalaman 2-3 tema teratas"
+    },
+    {
+      "order": 8,
+      "code": "TRADEOFF",
+      "start": 105,
+      "end": 115,
+      "title": "Prioritas trade-off"
+    },
+    {
+      "order": 9,
+      "code": "PENUTUP",
+      "start": 115,
+      "end": 120,
+      "title": "Pesan terakhir dan penjelasan tindak lanjut"
+    }
+  ],
+  "roles": [
+    {
+      "code": "PENANGGUNG_JAWAB",
+      "who_suggested": "Kepala Bidang SDM",
+      "duty": "Menyetujui IK, menetapkan kelompok, menerima laporan"
+    },
+    {
+      "code": "KOORDINATOR_LOGISTIK",
+      "who_suggested": "Staff SDM",
+      "duty": "Undangan, jadwal, ruang, konsumsi, daftar hadir, cadangan"
+    },
+    {
+      "code": "FASILITATOR",
+      "constraints": [
+        "bukan atasan langsung peserta",
+        "bukan pengelola payroll peserta",
+        "terlatih (briefing 60 menit)"
+      ],
+      "duty": "Memimpin sesi, probing, menjaga aturan, netral"
+    },
+    {
+      "code": "NOTULEN",
+      "constraints": [
+        "orang berbeda dari fasilitator",
+        "tidak ikut berpendapat"
+      ],
+      "duty": "Mencatat tema dan kutipan tanpa nama, dinamika kelompok"
+    },
+    {
+      "code": "PENGAMAT",
+      "optional": true,
+      "duty": "Mengisi lembar observasi; tidak berbicara"
+    }
+  ],
+  "tata_tertib": [
+    "Partisipasi sukarela; peserta boleh menolak atau keluar kapan saja; penolakan diganti dari cadangan tanpa desakan",
+    "Janji kerahasiaan (bukan anonimitas): isi dilaporkan sebagai tema tanpa nama",
+    "Dilarang mencocokkan peserta dengan skor/jawaban survei",
+    "Tidak ada pembalasan: isi FGD tidak dipakai untuk penilaian kinerja atau keputusan kepegawaian",
+    "Dilarang menjanjikan kenaikan gaji/tunjangan/perubahan kebijakan",
+    "Atasan langsung dan bawahannya tidak berada dalam sesi yang sama",
+    "Fasilitator independen dari pengelolaan payroll dan bukan atasan langsung peserta",
+    "Ketua Yayasan, pengurus, kepala bidang tidak hadir dalam sesi",
+    "Audio direkam hanya dengan persetujuan tertulis semua peserta; dihapus maksimal 14 hari setelah sesi; satu penolakan berarti tidak direkam",
+    "Nama orang tidak disebut; ceritakan situasi, bukan orang",
+    "Kasus pribadi diarahkan ke jalur pengaduan resmi Bidang SDM; isu pelanggaran serius dihentikan dan dilaporkan ke Kepala Bidang SDM"
+  ],
+  "prep_checklist": [
+    {
+      "when": "H-14",
+      "item": "Fasilitator dan notulen ditetapkan; briefing 60 menit dan latihan skrip",
+      "evidence": "Daftar hadir briefing"
+    },
+    {
+      "when": "H-10",
+      "item": "Undangan resmi + lembar informasi satu halaman (tanpa pekerjaan rumah)",
+      "evidence": "Undangan terkirim"
+    },
+    {
+      "when": "H-7",
+      "item": "Konfirmasi peserta; ganti yang menolak dengan cadangan; cocokkan dengan jadwal Bidang SDM",
+      "evidence": "Daftar konfirmasi"
+    },
+    {
+      "when": "H-3",
+      "item": "Cek ruang netral, kartu 3 warna, stiker 3/peserta, formulir persetujuan, konsumsi",
+      "evidence": "Ceklis logistik"
+    },
+    {
+      "when": "H-1",
+      "item": "Pengingat; waktu FGD dibebaskan sebagai jam kerja; keputusan pemisahan sesi laki-laki/perempuan telah diterapkan",
+      "evidence": "Bukti pengingat"
+    },
+    {
+      "when": "H",
+      "item": "Pembukaan sesuai skrip; persetujuan ditandatangani; keputusan perekaman dicatat",
+      "evidence": "Daftar hadir, persetujuan, notulen"
+    },
+    {
+      "when": "H+1",
+      "item": "Debriefing 30 menit fasilitator-notulen; notulen dirapikan",
+      "evidence": "Notulen final"
+    },
+    {
+      "when": "H+7",
+      "item": "Ringkasan tema kelompok; kartu fisik dipindai tanpa nama lalu dimusnahkan setelah ringkasan disetujui",
+      "evidence": "Ringkasan tema; catatan pemusnahan"
+    },
+    {
+      "when": "H+14",
+      "item": "Rekaman audio (bila ada) dihapus",
+      "evidence": "Catatan penghapusan"
+    }
+  ],
+  "opening_script_template": "Assalamu'alaikum warahmatullahi wabarakatuh. Terima kasih Ustadz/Ustadzah telah hadir. Saya {{fasilitator}} sebagai fasilitator dan {{notulen}} sebagai notulen. Tujuan pertemuan ini adalah mendengar pengalaman Ustadz/Ustadzah tentang pekerjaan di Dar el-Iman agar yayasan dapat menyusun kebijakan yang lebih tepat. Ini bukan penilaian kinerja dan tidak ada jawaban benar atau salah. Kesepakatan: saling menghormati dan tidak memotong; tidak menyebut nama orang; isi dilaporkan hanya sebagai tema tanpa nama; semua boleh berbicara dan boleh tidak menjawab; kami tidak dapat menjanjikan perubahan tertentu, tetapi semua masukan akan dilaporkan kepada pimpinan dan hasilnya disampaikan kembali. Dengan izin, kami ingin merekam audio; jika ada yang keberatan, kami tidak merekam. Mohon mengisi formulir persetujuan. Silakan bertanya sebelum kita mulai.",
+  "forbidden_patterns": [
+    {
+      "pattern": "survei menunjukkan",
+      "reason": "Mengungkap hasil dan mengarahkan"
+    },
+    {
+      "pattern": "berapa gaji",
+      "reason": "Data pribadi sensitif"
+    },
+    {
+      "pattern": "siapa atasan",
+      "reason": "Mendorong penyebutan nama"
+    },
+    {
+      "pattern": "apakah (anda|ustadz|ustadzah) puas",
+      "reason": "Pertanyaan tertutup yang mengulang survei"
+    }
+  ],
+  "analysis_rules": {
+    "strong_theme": "muncul pada >=2 sesi ATAU didukung >50% stiker peserta dalam satu sesi",
+    "single_theme": "muncul pada 1 sesi dan tidak memenuhi syarat kuat: dicatat, bukan dasar kebijakan",
+    "frequency_unit": "jumlah sesi yang menyebut tema dan jumlah stiker; DILARANG menampilkan persentase peserta",
+    "classification": {
+      "A": "kebijakan/peraturan",
+      "B": "prosedur/komunikasi",
+      "C": "anggaran",
+      "D": "di luar kewenangan"
+    }
+  },
+  "questions": [
+    {
+      "code": "BEN-01",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Ketika Ustadz/Ustadzah memikirkan penghasilan dan benefit dari yayasan, hal apa yang paling terasa cukup, dan hal apa yang paling terasa kurang?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q20",
+        "Q21",
+        "Q22"
+      ],
+      "decision_question": [
+        "K1",
+        "K2"
+      ],
+      "purpose": "Kerangka masalah dari sudut pegawai sebelum dipandu",
+      "phase": "PEMBUKA_ASPEK",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 1
+        },
+        {
+          "session": "FGD-2",
+          "sort_order": 1
+        },
+        {
+          "session": "FGD-3",
+          "sort_order": 1
+        }
+      ],
+      "sort_order": 1
+    },
+    {
+      "code": "BEN-02",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Bagaimana Ustadz/Ustadzah memahami cara gaji dan tunjangan dihitung? Bagian mana yang jelas, bagian mana yang belum?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q22"
+      ],
+      "decision_question": [
+        "K1"
+      ],
+      "purpose": "Pemahaman sistem: komunikasi vs kebijakan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 2
+        },
+        {
+          "session": "FGD-2",
+          "sort_order": 2
+        },
+        {
+          "session": "FGD-4",
+          "sort_order": 5
+        },
+        {
+          "session": "FGD-5",
+          "sort_order": 5
+        }
+      ],
+      "sort_order": 2
+    },
+    {
+      "code": "BEN-03",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Dalam sebulan, hal apa yang paling sering membuat penghasilan terasa tidak cukup? Mohon ceritakan situasinya.",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5"
+      ],
+      "linked_survey_items": [
+        "Q20"
+      ],
+      "decision_question": [
+        "K1"
+      ],
+      "purpose": "Dampak nyata pada kebutuhan hidup, bukan hanya angka",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 3
+        }
+      ],
+      "sort_order": 3
+    },
+    {
+      "code": "BEN-04",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Bila membandingkan tugas dan tanggung jawab dengan penghasilan yang diterima, bagian mana yang terasa belum seimbang? Tolong ceritakan situasinya, bukan orangnya.",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q20",
+        "Q22"
+      ],
+      "decision_question": [
+        "K1"
+      ],
+      "purpose": "Persepsi keadilan internal",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 4
+        },
+        {
+          "session": "FGD-3",
+          "sort_order": 2
+        },
+        {
+          "session": "FGD-4",
+          "sort_order": 6
+        },
+        {
+          "session": "FGD-5",
+          "sort_order": 6
+        }
+      ],
+      "sort_order": 4
+    },
+    {
+      "code": "BEN-05",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Tugas-tugas apa di luar tugas pokok yang Ustadz/Ustadzah kerjakan secara rutin? Bagaimana hal itu dirasakan dalam hal penghargaan atau kompensasi?",
+      "applies_to_sessions": [
+        "FGD-3",
+        "FGD-4",
+        "FGD-5"
+      ],
+      "linked_survey_items": [
+        "Q20"
+      ],
+      "decision_question": [
+        "K1"
+      ],
+      "purpose": "Tugas tambahan yang belum terakui",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-3",
+          "sort_order": 3
+        }
+      ],
+      "sort_order": 5
+    },
+    {
+      "code": "BEN-06",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Waktu kerja dan beban di unit Ustadz/Ustadzah, seperti jaga, lembur, atau tugas tambahan, apakah terasa sebanding?",
+      "applies_to_sessions": [
+        "FGD-2"
+      ],
+      "linked_survey_items": [
+        "Q20"
+      ],
+      "decision_question": [
+        "K1"
+      ],
+      "purpose": "Beban kerja dan lembur",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-2",
+          "sort_order": 3
+        }
+      ],
+      "sort_order": 6
+    },
+    {
+      "code": "BEN-07",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Dari benefit yang ada sekarang (misalnya jaminan kesehatan, THR, cuti), mana yang paling bermanfaat dan mana yang kurang dirasakan manfaatnya?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q21"
+      ],
+      "decision_question": [
+        "K2"
+      ],
+      "purpose": "Komponen benefit yang bernilai",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-2",
+          "sort_order": 4
+        },
+        {
+          "session": "FGD-6",
+          "sort_order": 6
+        }
+      ],
+      "sort_order": 7
+    },
+    {
+      "code": "BEN-08",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Bila Ustadz/Ustadzah menghadapi keperluan mendesak (sakit, keluarga, pendidikan anak), dukungan apa dari yayasan yang pernah dirasakan atau yang diharapkan?",
+      "applies_to_sessions": [
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5"
+      ],
+      "linked_survey_items": [
+        "Q21"
+      ],
+      "decision_question": [
+        "K2"
+      ],
+      "purpose": "Kebutuhan kesejahteraan nonuang",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 8
+    },
+    {
+      "code": "BEN-09",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Ketika rekan atau bawahan bertanya tentang gaji atau tunjangan, apa yang paling sering ditanyakan dan bagaimana biasanya dijawab?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q22"
+      ],
+      "decision_question": [
+        "K1"
+      ],
+      "purpose": "Titik kebingungan umum; peran TU/koordinator sebagai penerima pertanyaan pertama",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 5
+        }
+      ],
+      "sort_order": 9
+    },
+    {
+      "code": "BEN-10",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Apa yang pernah dilakukan, atau ingin dilakukan, bila Ustadz/Ustadzah memiliki pertanyaan tentang penghasilan? Ke mana, dan bagaimana tanggapannya?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q22"
+      ],
+      "decision_question": [
+        "K1"
+      ],
+      "purpose": "Efektivitas jalur pengaduan/penjelasan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 10
+    },
+    {
+      "code": "BEN-11",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Bila hanya satu perbaikan yang dapat dilakukan tahun depan, mana yang Ustadz/Ustadzah pilih: penyesuaian besaran, kejelasan cara hitung, tunjangan tertentu, kepastian status, atau benefit nonuang? Mengapa?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q20",
+        "Q21",
+        "Q22"
+      ],
+      "decision_question": [
+        "K2"
+      ],
+      "purpose": "Prioritas trade-off",
+      "phase": "TRADEOFF",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 6
+        },
+        {
+          "session": "FGD-2",
+          "sort_order": 5
+        },
+        {
+          "session": "FGD-3",
+          "sort_order": 4
+        },
+        {
+          "session": "FGD-4",
+          "sort_order": 7
+        },
+        {
+          "session": "FGD-5",
+          "sort_order": 7
+        }
+      ],
+      "sort_order": 11
+    },
+    {
+      "code": "BEN-12",
+      "dimension": "BENEFIT",
+      "module": "BEN",
+      "core_question": "Bagaimana penghasilan di sini dibandingkan dengan tempat lain yang Ustadz/Ustadzah ketahui? Apa yang membuat Ustadz/Ustadzah tetap bertahan di sini?",
+      "applies_to_sessions": [
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5"
+      ],
+      "linked_survey_items": [
+        "Q20",
+        "Q4"
+      ],
+      "decision_question": [
+        "K2"
+      ],
+      "purpose": "Faktor retensi nonuang",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 12
+    },
+    {
+      "code": "PKR-01",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Apa yang Ustadz/Ustadzah ketahui tentang bagaimana seseorang naik jabatan atau mendapat tanggung jawab lebih besar di sini?",
+      "applies_to_sessions": [
+        "FGD-4",
+        "FGD-5",
+        "FGD-2",
+        "FGD-3",
+        "FGD-1"
+      ],
+      "linked_survey_items": [
+        "Q12",
+        "Q13"
+      ],
+      "decision_question": [
+        "K3"
+      ],
+      "purpose": "Kejelasan kriteria promosi",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 7
+        },
+        {
+          "session": "FGD-4",
+          "sort_order": 1
+        },
+        {
+          "session": "FGD-5",
+          "sort_order": 1
+        }
+      ],
+      "sort_order": 13
+    },
+    {
+      "code": "PKR-02",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Ceritakan situasi, tanpa menyebut nama, saat promosi atau penugasan terasa tepat, dan saat terasa kurang tepat. Apa yang membuatnya begitu?",
+      "applies_to_sessions": [
+        "FGD-4",
+        "FGD-5",
+        "FGD-1"
+      ],
+      "linked_survey_items": [
+        "Q13"
+      ],
+      "decision_question": [
+        "K3"
+      ],
+      "purpose": "Sumber persepsi ketidakadilan promosi",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-4",
+          "sort_order": 2
+        },
+        {
+          "session": "FGD-5",
+          "sort_order": 2
+        }
+      ],
+      "sort_order": 14
+    },
+    {
+      "code": "PKR-03",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Dalam tiga tahun ke depan, Ustadz/Ustadzah membayangkan diri berkembang ke arah mana di yayasan ini? Apa yang menghalangi?",
+      "applies_to_sessions": [
+        "FGD-4",
+        "FGD-5",
+        "FGD-3"
+      ],
+      "linked_survey_items": [
+        "Q11",
+        "Q12"
+      ],
+      "decision_question": [
+        "K3"
+      ],
+      "purpose": "Aspirasi karier dan hambatan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-3",
+          "sort_order": 5
+        },
+        {
+          "session": "FGD-4",
+          "sort_order": 3
+        },
+        {
+          "session": "FGD-5",
+          "sort_order": 3
+        }
+      ],
+      "sort_order": 15
+    },
+    {
+      "code": "PKR-04",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Jalur karier seperti apa yang menurut Ustadz/Ustadzah paling masuk akal untuk posisi seperti Ustadz/Ustadzah?",
+      "applies_to_sessions": [
+        "FGD-4",
+        "FGD-5",
+        "FGD-3",
+        "FGD-1"
+      ],
+      "linked_survey_items": [
+        "Q12"
+      ],
+      "decision_question": [
+        "K3"
+      ],
+      "purpose": "Masukan desain jalur karier (Renstra 2027)",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 16
+    },
+    {
+      "code": "PKR-05",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Seberapa sering dan dalam bentuk apa Ustadz/Ustadzah menerima umpan balik tentang kinerja? Bentuk mana yang paling membantu?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q14"
+      ],
+      "decision_question": [
+        "K4"
+      ],
+      "purpose": "Praktik umpan balik atasan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-3",
+          "sort_order": 6
+        },
+        {
+          "session": "FGD-4",
+          "sort_order": 4
+        },
+        {
+          "session": "FGD-6",
+          "sort_order": 7
+        },
+        {
+          "session": "FGD-5",
+          "sort_order": 4
+        }
+      ],
+      "sort_order": 17
+    },
+    {
+      "code": "PKR-06",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Bila Ustadz/Ustadzah mengikuti pelatihan terakhir, apa yang bermanfaat dan apa yang kurang? Pelatihan apa yang paling dibutuhkan tetapi belum didapat?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q15"
+      ],
+      "decision_question": [
+        "K4"
+      ],
+      "purpose": "Kebutuhan pelatihan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 18
+    },
+    {
+      "code": "PKR-07",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Apa yang menghalangi Ustadz/Ustadzah mengikuti pelatihan: waktu, biaya, informasi, atau izin atasan?",
+      "applies_to_sessions": [
+        "FGD-4",
+        "FGD-5",
+        "FGD-2",
+        "FGD-3"
+      ],
+      "linked_survey_items": [
+        "Q15"
+      ],
+      "decision_question": [
+        "K4"
+      ],
+      "purpose": "Hambatan akses pelatihan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 19
+    },
+    {
+      "code": "PKR-08",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Bagaimana Ustadz/Ustadzah menjelaskan jenjang karier kepada rekan yang baru bergabung?",
+      "applies_to_sessions": [
+        "FGD-7",
+        "FGD-1"
+      ],
+      "linked_survey_items": [
+        "Q12"
+      ],
+      "decision_question": [
+        "K3"
+      ],
+      "purpose": "Kejelasan komunikasi jenjang bagi pemimpin unit",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 20
+    },
+    {
+      "code": "PKR-09",
+      "dimension": "PENGEMBANGAN",
+      "module": "PKR",
+      "core_question": "Sebagai atasan, kendala apa yang Ustadz/Ustadzah hadapi dalam memberi umpan balik dan bimbingan kepada bawahan?",
+      "applies_to_sessions": [
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q14"
+      ],
+      "decision_question": [
+        "K4"
+      ],
+      "purpose": "Kapasitas atasan memberi umpan balik",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-7",
+          "sort_order": 7
+        }
+      ],
+      "sort_order": 21
+    },
+    {
+      "code": "LNG-01",
+      "dimension": "LINGKUNGAN",
+      "module": "LNG",
+      "core_question": "Ceritakan satu contoh kerja sama dalam tim yang berjalan baik, dan satu yang menghambat. Apa yang membedakannya?",
+      "applies_to_sessions": [
+        "FGD-6",
+        "FGD-7",
+        "FGD-2",
+        "FGD-3"
+      ],
+      "linked_survey_items": [
+        "Q16"
+      ],
+      "decision_question": [
+        "K6"
+      ],
+      "purpose": "Pola kerja sama",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-6",
+          "sort_order": 1
+        },
+        {
+          "session": "FGD-7",
+          "sort_order": 3
+        }
+      ],
+      "sort_order": 22
+    },
+    {
+      "code": "LNG-02",
+      "dimension": "LINGKUNGAN",
+      "module": "LNG",
+      "core_question": "Bila terjadi masalah atau perbedaan pendapat dalam tim, bagaimana biasanya diselesaikan? Apa yang membantu dan apa yang menyulitkan?",
+      "applies_to_sessions": [
+        "FGD-6",
+        "FGD-7",
+        "FGD-2",
+        "FGD-3"
+      ],
+      "linked_survey_items": [
+        "Q17"
+      ],
+      "decision_question": [
+        "K6"
+      ],
+      "purpose": "Mekanisme penyelesaian masalah",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-6",
+          "sort_order": 2
+        },
+        {
+          "session": "FGD-7",
+          "sort_order": 4
+        }
+      ],
+      "sort_order": 23
+    },
+    {
+      "code": "LNG-03",
+      "dimension": "LINGKUNGAN",
+      "module": "LNG",
+      "core_question": "Pernahkah masalah dalam tim dibiarkan berlarut? Apa yang membuatnya tidak terselesaikan?",
+      "applies_to_sessions": [
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q17"
+      ],
+      "decision_question": [
+        "K6"
+      ],
+      "purpose": "Akar hambatan penyelesaian masalah",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-6",
+          "sort_order": 3
+        }
+      ],
+      "sort_order": 24
+    },
+    {
+      "code": "LNG-04",
+      "dimension": "LINGKUNGAN",
+      "module": "LNG",
+      "core_question": "Kebijakan atau peraturan mana yang menurut Ustadz/Ustadzah kurang jelas atau menyulitkan pekerjaan? Mengapa?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q18"
+      ],
+      "decision_question": [
+        "K5"
+      ],
+      "purpose": "Kebijakan spesifik yang perlu direvisi",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 8
+        },
+        {
+          "session": "FGD-3",
+          "sort_order": 7
+        },
+        {
+          "session": "FGD-4",
+          "sort_order": 8
+        },
+        {
+          "session": "FGD-7",
+          "sort_order": 5
+        },
+        {
+          "session": "FGD-5",
+          "sort_order": 8
+        }
+      ],
+      "sort_order": 25
+    },
+    {
+      "code": "LNG-05",
+      "dimension": "LINGKUNGAN",
+      "module": "LNG",
+      "core_question": "Peraturan mana yang diterapkan berbeda antar unit atau antar orang? Bagaimana dampaknya pada rasa keadilan?",
+      "applies_to_sessions": [
+        "FGD-7",
+        "FGD-1",
+        "FGD-4",
+        "FGD-5"
+      ],
+      "linked_survey_items": [
+        "Q18"
+      ],
+      "decision_question": [
+        "K5"
+      ],
+      "purpose": "Konsistensi penerapan kebijakan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-7",
+          "sort_order": 6
+        }
+      ],
+      "sort_order": 26
+    },
+    {
+      "code": "LNG-06",
+      "dimension": "LINGKUNGAN",
+      "module": "LNG",
+      "core_question": "Kondisi ruang dan fasilitas kerja apa yang paling mengganggu produktivitas? Mohon beri contoh.",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q19"
+      ],
+      "decision_question": [
+        "K5"
+      ],
+      "purpose": "Prioritas perbaikan fisik",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-2",
+          "sort_order": 6
+        },
+        {
+          "session": "FGD-3",
+          "sort_order": 8
+        },
+        {
+          "session": "FGD-6",
+          "sort_order": 4
+        }
+      ],
+      "sort_order": 27
+    },
+    {
+      "code": "LNG-07",
+      "dimension": "LINGKUNGAN",
+      "module": "LNG",
+      "core_question": "Apa yang membuat Ustadz/Ustadzah merasa dihargai atau tidak dihargai di tempat kerja?",
+      "applies_to_sessions": [
+        "FGD-2",
+        "FGD-6"
+      ],
+      "linked_survey_items": [
+        "Q2",
+        "Q16"
+      ],
+      "decision_question": [
+        "K6"
+      ],
+      "purpose": "Pengakuan dan penghargaan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-2",
+          "sort_order": 7
+        },
+        {
+          "session": "FGD-6",
+          "sort_order": 5
+        }
+      ],
+      "sort_order": 28
+    },
+    {
+      "code": "LNG-08",
+      "dimension": "LINGKUNGAN",
+      "module": "LNG",
+      "core_question": "Ketika ada keluhan atau usulan, bagaimana Ustadz/Ustadzah biasanya menyampaikannya? Bagaimana tanggapannya?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q18"
+      ],
+      "decision_question": [
+        "K5"
+      ],
+      "purpose": "Saluran komunikasi ke atas",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-2",
+          "sort_order": 8
+        },
+        {
+          "session": "FGD-6",
+          "sort_order": 8
+        }
+      ],
+      "sort_order": 29
+    },
+    {
+      "code": "KBJ-01",
+      "dimension": "LINGKUNGAN",
+      "module": "KBJ",
+      "core_question": "Keluhan apa dari tim yang paling sering sampai kepada Ustadz/Ustadzah? Bagaimana biasanya Ustadz/Ustadzah menanggapinya?",
+      "applies_to_sessions": [
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q16",
+        "Q17"
+      ],
+      "decision_question": [
+        "K5",
+        "K6"
+      ],
+      "purpose": "Gambaran keluhan dari sudut pimpinan unit",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-7",
+          "sort_order": 1
+        }
+      ],
+      "sort_order": 30
+    },
+    {
+      "code": "KBJ-02",
+      "dimension": "LINGKUNGAN",
+      "module": "KBJ",
+      "core_question": "Dalam menerapkan kebijakan SDM, bagian mana yang paling sulit dijelaskan atau dilaksanakan di unit?",
+      "applies_to_sessions": [
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q18"
+      ],
+      "decision_question": [
+        "K5"
+      ],
+      "purpose": "Hambatan implementasi kebijakan",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-7",
+          "sort_order": 2
+        }
+      ],
+      "sort_order": 31
+    },
+    {
+      "code": "KBJ-03",
+      "dimension": "LINGKUNGAN",
+      "module": "KBJ",
+      "core_question": "Dukungan apa dari Bidang SDM yang paling membantu, dan apa yang masih kurang?",
+      "applies_to_sessions": [
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q18"
+      ],
+      "decision_question": [
+        "K5"
+      ],
+      "purpose": "Peran Bidang SDM sebagai pendukung",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [
+        {
+          "session": "FGD-7",
+          "sort_order": 8
+        }
+      ],
+      "sort_order": 32
+    },
+    {
+      "code": "KBJ-04",
+      "dimension": "KOMITMEN",
+      "module": "KBJ",
+      "core_question": "Bagaimana Ustadz/Ustadzah menjaga komitmen dan motivasi tim ketika sumber daya terbatas?",
+      "applies_to_sessions": [
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q24"
+      ],
+      "decision_question": [
+        "K6"
+      ],
+      "purpose": "Praktik baik dan kendala",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh perilaku yang terlihat; hindari menilai individu.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 33
+    },
+    {
+      "code": "KBJ-05",
+      "dimension": "PENGEMBANGAN",
+      "module": "KBJ",
+      "core_question": "Bagaimana Ustadz/Ustadzah menilai kesiapan calon pemimpin berikutnya di unit?",
+      "applies_to_sessions": [
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q11",
+        "Q12"
+      ],
+      "decision_question": [
+        "K3"
+      ],
+      "purpose": "Kesiapan kaderisasi (Renstra 2027)",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 34
+    },
+    {
+      "code": "ORG-01",
+      "dimension": "ORGANISASI",
+      "module": "CADANGAN",
+      "core_question": "Apa yang membuat Ustadz/Ustadzah bangga, atau kurang bangga, menyebut bahwa Ustadz/Ustadzah bekerja di Dar el-Iman?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q3"
+      ],
+      "decision_question": [],
+      "purpose": "Cadangan: kesan umum terhadap organisasi",
+      "phase": "PEMANASAN",
+      "probing_notes": "Minta contoh konkret yang membentuk kesan tersebut.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 35
+    },
+    {
+      "code": "ORG-02",
+      "dimension": "ORGANISASI",
+      "module": "CADANGAN",
+      "core_question": "Menurut pengalaman Ustadz/Ustadzah, bagaimana yayasan memperlakukan pegawainya? Adakah contoh yang menggambarkannya?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q2"
+      ],
+      "decision_question": [],
+      "purpose": "Cadangan: perlakuan organisasi terhadap pegawai",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh konkret yang membentuk kesan tersebut.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 36
+    },
+    {
+      "code": "PKJ-01",
+      "dimension": "PEKERJAAN",
+      "module": "CADANGAN",
+      "core_question": "Bagian mana dari tugas harian yang paling bermakna bagi Ustadz/Ustadzah, dan bagian mana yang paling melelahkan?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q5",
+        "Q6"
+      ],
+      "decision_question": [],
+      "purpose": "Cadangan: makna dan beban tugas",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh tugas harian; bedakan beban, makna, dan sarana.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 37
+    },
+    {
+      "code": "PKJ-02",
+      "dimension": "PEKERJAAN",
+      "module": "CADANGAN",
+      "core_question": "Apakah peralatan dan sarana yang dibutuhkan untuk bekerja tersedia? Apa yang paling kurang?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q8"
+      ],
+      "decision_question": [],
+      "purpose": "Cadangan: sarana kerja",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh tugas harian; bedakan beban, makna, dan sarana.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 38
+    },
+    {
+      "code": "KMT-01",
+      "dimension": "KOMITMEN",
+      "module": "CADANGAN",
+      "core_question": "Bagaimana Ustadz/Ustadzah melihat semangat dan komitmen rekan kerja dalam mendukung kemajuan yayasan? Apa yang mendorong atau melemahkannya?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q24"
+      ],
+      "decision_question": [],
+      "purpose": "Cadangan: komitmen kolektif",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh perilaku yang terlihat; hindari menilai individu.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 39
+    },
+    {
+      "code": "KMT-02",
+      "dimension": "KOMITMEN",
+      "module": "CADANGAN",
+      "core_question": "Dari nilai P.I.N.T.A.R, mana yang paling terlihat dalam keseharian di unit, dan mana yang paling sulit diterapkan?",
+      "applies_to_sessions": [
+        "FGD-1",
+        "FGD-2",
+        "FGD-3",
+        "FGD-4",
+        "FGD-5",
+        "FGD-6",
+        "FGD-7"
+      ],
+      "linked_survey_items": [
+        "Q25"
+      ],
+      "decision_question": [],
+      "purpose": "Cadangan: penerapan tata nilai",
+      "phase": "PENDALAMAN",
+      "probing_notes": "Minta contoh perilaku yang terlihat; hindari menilai individu.",
+      "evidence_note_sdm_only": null,
+      "core_for_sessions": [],
+      "sort_order": 40
+    }
+  ]
+}

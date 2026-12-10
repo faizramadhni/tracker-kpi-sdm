@@ -93,6 +93,7 @@ export async function GET(req: NextRequest) {
   if (errorResponse || !user) return errorResponse;
 
   const { searchParams } = new URL(req.url);
+  const sessionCodeParam = searchParams.get("sessionCode")?.trim() || "";
   const groupIdParam = searchParams.get("groupId") || "all";
 
   const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -128,6 +129,196 @@ export async function GET(req: NextRequest) {
       );
     }
   };
+
+  // Mode khusus: Panduan Sesi Rencana (FGD-1 s.d. FGD-7) — tanpa skor survei & tanpa evidence_note_sdm_only
+  if (sessionCodeParam) {
+    const plan = await queryOne<{
+      code: string;
+      label: string;
+      job_group_codes: string;
+      focus_dimensions: string;
+      modules: string;
+      duration_minutes: number;
+      target_main: number;
+      target_reserve: number;
+    }>("SELECT * FROM fgd_session_plans WHERE code = ?", [sessionCodeParam]);
+
+    if (!plan) {
+      return NextResponse.json(
+        { error: "Rencana sesi FGD tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    const allQ = await queryAll<
+      QuestionRow & {
+        code?: string | null;
+        module_code?: string | null;
+        applies_to_sessions?: string | null;
+        core_for_sessions?: string | null;
+        linked_survey_items?: string | null;
+      }
+    >("SELECT * FROM fgd_questions ORDER BY sort_order ASC, id ASC");
+
+    const parseArr = <T,>(raw: string | null | undefined): T[] => {
+      if (!raw) return [];
+      try {
+        const v = JSON.parse(raw);
+        return Array.isArray(v) ? v : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const coreList: Array<typeof allQ[number] & { coreOrder: number }> = [];
+    const backupList: typeof allQ = [];
+
+    for (const q of allQ) {
+      const cores = parseArr<{ session: string; sort_order: number }>(
+        q.core_for_sessions
+      );
+      const applies = parseArr<string>(q.applies_to_sessions);
+      const coreMatch = cores.find((c) => c.session === plan.code);
+      if (coreMatch) {
+        coreList.push({ ...q, coreOrder: coreMatch.sort_order });
+      } else if (applies.includes(plan.code)) {
+        backupList.push(q);
+      }
+    }
+    coreList.sort((a, b) => a.coreOrder - b.coreOrder);
+
+    const scriptRow = await queryOne<{ config_json: string }>(
+      "SELECT config_json FROM fgd_protocol_configs WHERE config_key = 'opening_script_template'"
+    );
+    const openingScript = scriptRow
+      ? cleanPdfText(JSON.parse(scriptRow.config_json) as string)
+      : "";
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(25, 25, 25);
+    doc.text(
+      cleanPdfText(`PANDUAN FASILITATOR ${plan.code}: ${plan.label}`),
+      marginX,
+      y
+    );
+    y += 18;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(115, 115, 115);
+    doc.text(
+      cleanPdfText(
+        `Modul: ${plan.modules} | Durasi: ${plan.duration_minutes} menit | Target: ${plan.target_main} utama + ${plan.target_reserve} cadangan`
+      ),
+      marginX,
+      y
+    );
+    y += 13;
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(185, 133, 53);
+    doc.text(
+      "ATURAN KETAT: Jangan menyebut skor/hasil survei atau nama individu kepada peserta.",
+      marginX,
+      y
+    );
+    y += 14;
+    doc.setDrawColor(231, 231, 229);
+    doc.line(marginX, y, pageWidth - marginX, y);
+    y += 16;
+
+    if (plan.code === "FGD-2") {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(25, 25, 25);
+      doc.text("Catatan Bahasa (FGD-2 Operasional):", marginX, y);
+      y += 12;
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(80, 80, 80);
+      const noteLines = doc.splitTextToSize(
+        "Gunakan kalimat pendek dan contoh konkret (jaga malam, lembur, jam istirahat). Ganti istilah 'sistem pengupahan' dengan 'cara gaji dan tunjangan dihitung'. Beri opsi jawab lisan.",
+        maxWidth
+      );
+      doc.text(noteLines, marginX, y);
+      y += noteLines.length * 12 + 10;
+    }
+
+    if (openingScript) {
+      ensureSpace(70);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(25, 25, 25);
+      doc.text("SKRIP PEMBUKAAN FASILITATOR", marginX, y);
+      y += 13;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(60, 60, 60);
+      const sLines = doc.splitTextToSize(openingScript, maxWidth);
+      doc.text(sLines, marginX, y);
+      y += sLines.length * 11 + 14;
+    }
+
+    const renderSection = (
+      title: string,
+      items: Array<typeof allQ[number]>,
+      isCore: boolean
+    ) => {
+      if (items.length === 0) return;
+      ensureSpace(36);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(25, 25, 25);
+      doc.text(title, marginX, y);
+      y += 16;
+
+      items.forEach((q, idx) => {
+        const header = `${idx + 1}. [${q.code || q.id}] ${isCore ? "[INTI] " : "[CADANGAN] "}${cleanPdfText(q.core_question)}`;
+        const qLines = doc.splitTextToSize(header, maxWidth - 8);
+        const pLines = q.probing_notes
+          ? doc.splitTextToSize(`Probing: ${cleanPdfText(q.probing_notes)}`, maxWidth - 16)
+          : [];
+        ensureSpace((qLines.length + pLines.length) * 12 + 16);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9.5);
+        doc.setTextColor(25, 25, 25);
+        doc.text(qLines, marginX, y);
+        y += qLines.length * 12 + 2;
+
+        if (pLines.length > 0) {
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8.5);
+          doc.setTextColor(100, 100, 100);
+          doc.text(pLines, marginX + 10, y);
+          y += pLines.length * 11 + 4;
+        }
+        y += 6;
+      });
+    };
+
+    renderSection(`PERTANYAAN INTI (${coreList.length})`, coreList, true);
+    renderSection(`PERTANYAAN CADANGAN (${backupList.length})`, backupList, false);
+
+    addPageFooters();
+    await logAudit({
+      userId: user.userId,
+      userName: user.name,
+      userRole: user.role,
+      action: "EXPORT",
+      entityType: "FGD_QUESTIONS_PDF",
+      entityId: plan.code,
+      summary: `Membuka/mengunduh PDF Panduan Fasilitator ${plan.code}`,
+    });
+
+    const pdfBuffer = Buffer.from(doc.output("arraybuffer"));
+    return new NextResponse(pdfBuffer, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="panduan-fgd-${plan.code.toLowerCase()}.pdf"`,
+      },
+    });
+  }
 
   // Mode khusus: 25 Butir Kuesioner Survei SIMAK
   if (groupIdParam === "survey25") {

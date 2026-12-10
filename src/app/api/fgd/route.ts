@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { execute, queryAll, logAudit } from "@/lib/db";
+import { execute, getDb, queryAll, queryOne, logAudit } from "@/lib/db";
+import { upsertFgdSeed } from "@/lib/fgd-seed";
 
 export async function GET() {
   const { user, errorResponse } = await requireApiUser();
@@ -73,14 +74,40 @@ export async function GET() {
     };
   });
 
-  const questions = await queryAll(
+  const rawQuestions = await queryAll<Record<string, unknown>>(
     `
       SELECT q.*, g.name as group_name
       FROM fgd_questions q
       LEFT JOIN fgd_job_groups g ON q.target_group_id = g.id
-      ORDER BY q.dimension ASC, q.sort_order ASC, q.id ASC
+      ORDER BY q.sort_order ASC, q.dimension ASC, q.id ASC
     `
   );
+
+  // ATURAN KERAHASIAAN: evidence_note_sdm_only tidak boleh dikirim ke PIMPINAN/VISITOR
+  const questions = rawQuestions.map((q) => {
+    if (isPimpinan) {
+      const { evidence_note_sdm_only: _omit, ...safeQ } = q;
+      return safeQ;
+    }
+    return q;
+  });
+
+  const sessionPlans = await queryAll(
+    "SELECT * FROM fgd_session_plans ORDER BY sort_order ASC, id ASC"
+  );
+
+  const rawProtocolConfigs = await queryAll<{
+    config_key: string;
+    config_json: string;
+  }>("SELECT config_key, config_json FROM fgd_protocol_configs");
+  const protocolConfigs: Record<string, unknown> = {};
+  for (const row of rawProtocolConfigs) {
+    try {
+      protocolConfigs[row.config_key] = JSON.parse(row.config_json);
+    } catch {
+      protocolConfigs[row.config_key] = row.config_json;
+    }
+  }
 
   const rawSessions = await queryAll<Record<string, unknown>>(
     `
@@ -123,6 +150,8 @@ export async function GET() {
     fgdExecutionUnlocked: Boolean(gates["C"] && gates["D"]),
     gates,
     groups,
+    sessionPlans,
+    protocolConfigs,
     jobLevels,
     questions,
     sessions,
@@ -141,6 +170,27 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+
+    if (body.type === "sync_seed") {
+      if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          { error: "Hanya Admin SDM yang dapat menyinkronkan seed FGD." },
+          { status: 403 }
+        );
+      }
+      const pool = await getDb();
+      const stats = await upsertFgdSeed(pool);
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_SEED",
+        summary: `Sinkronisasi seed FGD (UPSERT_BY_CODE): ${stats.plansUpserted} rencana sesi, ${stats.questionsUpserted} pertanyaan, ${stats.groupsUpserted} kelompok`,
+        newValue: stats,
+      });
+      return NextResponse.json({ ok: true, ...stats });
+    }
 
     if (body.type === "group") {
       if (user.role !== "ADMIN") {
@@ -327,16 +377,17 @@ export async function POST(req: NextRequest) {
       const res = await execute(
         `
           INSERT INTO fgd_sessions
-          (group_id, session_date, session_time, location, duration_minutes, facilitator,
-           notetaker, participant_count, participant_notes_internal, logistics_needs, invitation_status)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (group_id, plan_code, session_date, session_time, location, duration_minutes, facilitator,
+           notetaker, participant_count, participant_notes_internal, logistics_needs, invitation_status, audio_consent_all)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         [
           Number(body.group_id),
+          body.plan_code ? String(body.plan_code).trim() : null,
           String(body.session_date),
           String(body.session_time),
           String(body.location),
-          Number(body.duration_minutes || 90),
+          Number(body.duration_minutes || 120),
           String(body.facilitator),
           String(body.notetaker),
           Number(body.participant_count || 0),
@@ -345,6 +396,7 @@ export async function POST(req: NextRequest) {
             : null,
           body.logistics_needs ? String(body.logistics_needs) : null,
           String(body.invitation_status || "Direncanakan"),
+          body.audio_consent_all ? 1 : 0,
         ]
       );
       await logAudit({
@@ -354,7 +406,7 @@ export async function POST(req: NextRequest) {
         action: "CREATE",
         entityType: "FGD_SESSION",
         entityId: Number(res.insertId),
-        summary: `Menjadwalkan sesi FGD pada ${body.session_date} di ${body.location}`,
+        summary: `Menjadwalkan sesi FGD${body.plan_code ? ` (${body.plan_code})` : ""} pada ${body.session_date} di ${body.location}`,
       });
       return NextResponse.json({ ok: true });
     }
@@ -382,15 +434,54 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.type === "theme") {
+      const sessionId = Number(body.session_id);
+      const themeCategory = String(body.theme_category || "").trim();
+      const stickerCount = Math.max(0, Number(body.sticker_count || 0));
+      const actionCat = body.action_category
+        ? String(body.action_category).trim().toUpperCase()
+        : null;
+
+      const sessionRow = await queryOne<{ participant_count: number }>(
+        "SELECT participant_count FROM fgd_sessions WHERE id = ?",
+        [sessionId]
+      );
+      const participantCount = Number(sessionRow?.participant_count || 0);
+
+      const otherSessions = await queryAll<{ session_id: number }>(
+        "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?) AND session_id != ?",
+        [themeCategory, sessionId]
+      );
+      const appearsInMultipleSessions = otherSessions.length >= 1;
+      const majorityStickers =
+        participantCount > 0 && stickerCount > participantCount / 2;
+      const isStrongTheme = appearsInMultipleSessions || majorityStickers ? 1 : 0;
+
       const res = await execute(
-        "INSERT INTO fgd_qualitative_themes (session_id, theme_category, frequency, anonymized_quote) VALUES (?, ?, ?, ?)",
+        `INSERT INTO fgd_qualitative_themes
+         (session_id, theme_category, frequency, sticker_count, anonymized_quote,
+          impact_note, root_cause_note, proposed_solution, action_category, is_strong_theme)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          Number(body.session_id),
-          String(body.theme_category),
-          Number(body.frequency || 1),
+          sessionId,
+          themeCategory,
+          Math.max(1, Number(body.frequency || 1)),
+          stickerCount,
           String(body.anonymized_quote || "").trim(),
+          body.impact_note ? String(body.impact_note).trim() : null,
+          body.root_cause_note ? String(body.root_cause_note).trim() : null,
+          body.proposed_solution ? String(body.proposed_solution).trim() : null,
+          actionCat && ["A", "B", "C", "D"].includes(actionCat) ? actionCat : null,
+          isStrongTheme,
         ]
       );
+
+      if (appearsInMultipleSessions) {
+        await execute(
+          "UPDATE fgd_qualitative_themes SET is_strong_theme = 1 WHERE LOWER(theme_category) = LOWER(?)",
+          [themeCategory]
+        );
+      }
+
       await logAudit({
         userId: user.userId,
         userName: user.name,
@@ -398,9 +489,9 @@ export async function POST(req: NextRequest) {
         action: "CREATE",
         entityType: "FGD_THEME",
         entityId: Number(res.insertId),
-        summary: `Menambahkan kode tema kualitatif (${body.theme_category}) pada sesi FGD #${body.session_id}`,
+        summary: `Menambahkan kode tema kualitatif (${themeCategory}, ${stickerCount} stiker) pada sesi FGD #${sessionId}`,
       });
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, is_strong_theme: isStrongTheme });
     }
 
     return NextResponse.json({ error: "Tipe aksi tidak dikenali." }, { status: 400 });

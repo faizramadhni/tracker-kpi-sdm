@@ -1,0 +1,258 @@
+"use client";
+
+import { CalendarClock, Download, Filter, Info, Users } from "lucide-react";
+
+export interface FgdSessionPlan {
+  id: number;
+  code: string;
+  label: string;
+  job_group_codes: string;
+  subgroup: string | null;
+  priority: number;
+  focus_dimensions: string;
+  modules: string;
+  duration_minutes: number;
+  target_main: number;
+  target_reserve: number;
+}
+
+export interface FgdGroupPolicy {
+  id: number;
+  code?: string | null;
+  name: string;
+  fgd_policy?: string | null;
+  alternative_policy?: string | null;
+  policy_reason?: string | null;
+  merge_with?: string | null;
+  session_codes?: string | null;
+}
+
+export interface ParticipantSelectionRule {
+  method?: string;
+  source?: string;
+  main?: number;
+  reserve?: number;
+  no_overlap_between_sessions?: boolean;
+  exclude?: string[];
+}
+
+export default function FgdSessionPlanTab({
+  plans,
+  groups,
+  selectionRule,
+  coreCountBySession,
+  onSelectSessionQuestions,
+}: {
+  plans: FgdSessionPlan[];
+  groups: FgdGroupPolicy[];
+  selectionRule?: ParticipantSelectionRule;
+  coreCountBySession: Record<string, number>;
+  onSelectSessionQuestions: (sessionCode: string) => void;
+}) {
+  return (
+    <div className="space-y-4">
+      {/* Ringkasan Rencana 7 Sesi FGD */}
+      <div className="ui-card p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <CalendarClock className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
+              <h2 className="text-[15px] font-semibold text-[#191919]">
+                Rencana 7 Sesi FGD (FGD-1 s.d. FGD-7)
+              </h2>
+            </div>
+            <p className="text-[12px] text-[#737373] mt-1">
+              Desain sesi berdasarkan pemetaan level jabatan, fokus aspek terendah, modul pertanyaan, dan aturan pemisahan atasan-bawahan.
+            </p>
+          </div>
+          <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] text-[11px] font-medium bg-[#F7F7F5] border border-[#E7E7E5] text-[#191919] shrink-0">
+            {plans.length} Sesi Terencana
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-[12px] text-left">
+            <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] uppercase tracking-wider border-b border-[#E7E7E5]">
+              <tr>
+                <th className="py-2.5 px-3">Kode</th>
+                <th className="py-2.5 px-3">Kelompok Sesi</th>
+                <th className="py-2.5 px-3">Prioritas</th>
+                <th className="py-2.5 px-3">Fokus Aspek</th>
+                <th className="py-2.5 px-3">Modul</th>
+                <th className="py-2.5 px-3">Peserta &amp; Durasi</th>
+                <th className="py-2.5 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEEEEC]">
+              {plans.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-4 px-3 text-center text-[#737373]">
+                    Belum ada rencana sesi FGD.
+                  </td>
+                </tr>
+              ) : (
+                plans.map((p) => {
+                  const coreCount = coreCountBySession[p.code] || 0;
+                  return (
+                    <tr key={p.code} className="hover:bg-[#F7F7F5] transition-colors">
+                      <td className="py-3 px-3 font-semibold text-[#191919] whitespace-nowrap">
+                        {p.code}
+                      </td>
+                      <td className="py-3 px-3 min-w-[200px]">
+                        <p className="font-medium text-[#191919]">{p.label}</p>
+                        <p className="text-[11px] text-[#737373] mt-0.5">
+                          Level: {p.job_group_codes}
+                          {p.subgroup ? ` • Subkelompok: ${p.subgroup}` : ""}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium ${
+                            p.priority === 1
+                              ? "bg-[#292929] text-white"
+                              : "bg-[#F0F0EE] text-[#191919] border border-[#E7E7E5]"
+                          }`}
+                        >
+                          Prioritas {p.priority}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-[#191919]">
+                        {p.focus_dimensions.split(",").join(", ")}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="flex flex-wrap gap-1">
+                          {p.modules.split(",").map((m) => (
+                            <span
+                              key={m}
+                              className="px-1.5 py-0.5 rounded bg-[#F7F7F5] border border-[#E7E7E5] text-[11px] font-mono text-[#191919]"
+                            >
+                              {m}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-[#737373] whitespace-nowrap tabular-nums">
+                        {p.target_main} utama + {p.target_reserve} cadangan
+                        <div className="text-[11px]">{p.duration_minutes} menit</div>
+                      </td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onSelectSessionQuestions(p.code)}
+                            className="ui-btn-secondary px-2.5 py-1 text-[11px]"
+                          >
+                            <Filter className="w-3 h-3" strokeWidth={1.75} />
+                            Pertanyaan ({coreCount} ★)
+                          </button>
+                          <a
+                            href={`/api/fgd/questions-pdf?sessionCode=${encodeURIComponent(p.code)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ui-btn-primary px-2.5 py-1 text-[11px]"
+                          >
+                            <Download className="w-3 h-3" strokeWidth={1.75} />
+                            PDF
+                          </a>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Kebijakan Level & Pengecualian Level A/B */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="ui-card p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <Info className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
+            <h3 className="text-[14px] font-semibold text-[#191919]">
+              Kebijakan Pengelompokan Level Jabatan
+            </h3>
+          </div>
+          <div className="space-y-2">
+            {groups.map((g) => (
+              <div
+                key={g.id}
+                className="p-3 rounded-[8px] border border-[#E7E7E5] bg-[#F7F7F5] text-[12px]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-[#191919]">
+                    {g.code ? `${g.code} — ` : ""}
+                    {g.name}
+                  </span>
+                  {g.fgd_policy && (
+                    <span
+                      className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                        g.fgd_policy === "TIDAK_FGD"
+                          ? "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
+                          : "bg-[#FFFFFF] text-[#191919] border border-[#E7E7E5]"
+                      }`}
+                    >
+                      {g.fgd_policy.replace(/_/g, " ")}
+                    </span>
+                  )}
+                </div>
+                {g.session_codes && (
+                  <p className="text-[11px] text-[#737373] mt-1">
+                    Sesi terkait: <strong className="text-[#191919]">{g.session_codes}</strong>
+                    {g.merge_with ? ` (digabung dengan ${g.merge_with})` : ""}
+                  </p>
+                )}
+                {g.alternative_policy && (
+                  <p className="text-[11px] text-[#B98535] mt-1">
+                    Alternatif: {g.alternative_policy}
+                    {g.policy_reason ? ` — ${g.policy_reason}` : ""}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Aturan Seleksi Peserta (Manual/Roster) */}
+        {selectionRule && (
+          <div className="ui-card p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
+              <h3 className="text-[14px] font-semibold text-[#191919]">
+                Ketentuan Seleksi Peserta (Roster Internal SDM)
+              </h3>
+            </div>
+            <div className="space-y-2 text-[12px] text-[#191919]">
+              <div className="p-3 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5] space-y-1">
+                <p>
+                  <strong className="font-semibold">Metode:</strong>{" "}
+                  {selectionRule.method?.replace(/_/g, " ") || "Acak berstrata per unit"}
+                </p>
+                <p>
+                  <strong className="font-semibold">Sumber Data:</strong>{" "}
+                  {selectionRule.source || "employees (roster aktif), BUKAN dari data survei"}
+                </p>
+                <p>
+                  <strong className="font-semibold">Kuota per Sesi:</strong>{" "}
+                  {selectionRule.main ?? 10} peserta utama + {selectionRule.reserve ?? 2} cadangan
+                  {selectionRule.no_overlap_between_sessions ? " (tanpa tumpang tindih antar sesi)" : ""}
+                </p>
+              </div>
+              {selectionRule.exclude && selectionRule.exclude.length > 0 && (
+                <div className="p-3 rounded-[8px] border border-[#E7E7E5] space-y-1">
+                  <p className="font-semibold text-[#191919]">Kriteria Pengecualian:</p>
+                  <ul className="list-disc pl-4 text-[#737373] space-y-0.5">
+                    {selectionRule.exclude.map((ex, idx) => (
+                      <li key={idx}>{ex}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

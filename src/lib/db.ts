@@ -1,5 +1,6 @@
 import mysql, { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { hashPassword } from "./auth-utils";
+import { importFgdSeedIfNeeded } from "./fgd-seed";
 
 export type UserRole =
   | "SUPER_ADMIN"
@@ -244,20 +245,56 @@ const SCHEMA_STATEMENTS: string[] = [
 
   `CREATE TABLE IF NOT EXISTS fgd_job_groups (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(50) NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
     level_mapping_desc TEXT NOT NULL,
     mapped_job_levels VARCHAR(255) NULL,
     target_participants INT NOT NULL DEFAULT 7,
+    sort_order INT NOT NULL DEFAULT 1,
+    fgd_policy VARCHAR(50) NULL,
+    alternative_policy TEXT NULL,
+    policy_reason TEXT NULL,
+    merge_with VARCHAR(50) NULL,
+    session_codes VARCHAR(100) NULL,
+    subgroup_rule_json TEXT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_session_plans (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(30) NOT NULL UNIQUE,
+    label VARCHAR(255) NOT NULL,
+    job_group_codes VARCHAR(100) NOT NULL,
+    subgroup VARCHAR(100) NULL,
+    priority INT NOT NULL DEFAULT 1,
+    focus_dimensions VARCHAR(255) NOT NULL,
+    modules VARCHAR(100) NOT NULL,
+    duration_minutes INT NOT NULL DEFAULT 120,
+    target_main INT NOT NULL DEFAULT 10,
+    target_reserve INT NOT NULL DEFAULT 2,
     sort_order INT NOT NULL DEFAULT 1
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_protocol_configs (
+    config_key VARCHAR(100) NOT NULL PRIMARY KEY,
+    config_json MEDIUMTEXT NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   `CREATE TABLE IF NOT EXISTS fgd_questions (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(50) NULL UNIQUE,
     dimension VARCHAR(255) NOT NULL,
+    module_code VARCHAR(50) NULL,
     target_group_id INT NULL,
     core_question TEXT NOT NULL,
     probing_notes TEXT,
     purpose TEXT,
+    applies_to_sessions TEXT NULL,
+    core_for_sessions TEXT NULL,
+    linked_survey_items VARCHAR(255) NULL,
+    decision_question VARCHAR(100) NULL,
+    phase VARCHAR(100) NULL,
+    evidence_note_sdm_only TEXT NULL,
     sort_order INT NOT NULL DEFAULT 1,
     CONSTRAINT fk_fgd_q_group FOREIGN KEY (target_group_id) REFERENCES fgd_job_groups(id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
@@ -265,10 +302,11 @@ const SCHEMA_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS fgd_sessions (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     group_id INT NOT NULL,
+    plan_code VARCHAR(30) NULL,
     session_date VARCHAR(30) NOT NULL,
     session_time VARCHAR(30) NOT NULL,
     location VARCHAR(255) NOT NULL,
-    duration_minutes INT NOT NULL DEFAULT 90,
+    duration_minutes INT NOT NULL DEFAULT 120,
     facilitator VARCHAR(255) NOT NULL,
     notetaker VARCHAR(255) NOT NULL,
     participant_count INT NOT NULL DEFAULT 0,
@@ -278,6 +316,8 @@ const SCHEMA_STATEMENTS: string[] = [
     budget_item_id INT NULL,
     prep_checklist TEXT,
     recording_or_doc_path TEXT,
+    audio_consent_all TINYINT NOT NULL DEFAULT 0,
+    recording_deleted_at VARCHAR(30) NULL,
     status VARCHAR(50) NOT NULL DEFAULT 'Terjadwal',
     CONSTRAINT fk_fgd_s_group FOREIGN KEY (group_id) REFERENCES fgd_job_groups(id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
@@ -298,7 +338,13 @@ const SCHEMA_STATEMENTS: string[] = [
     session_id INT NOT NULL,
     theme_category VARCHAR(255) NOT NULL,
     frequency INT NOT NULL DEFAULT 1,
+    sticker_count INT NOT NULL DEFAULT 0,
     anonymized_quote TEXT NOT NULL,
+    impact_note TEXT NULL,
+    root_cause_note TEXT NULL,
+    proposed_solution TEXT NULL,
+    action_category VARCHAR(10) NULL,
+    is_strong_theme TINYINT NOT NULL DEFAULT 0,
     CONSTRAINT fk_fgd_themes_session FOREIGN KEY (session_id) REFERENCES fgd_sessions(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
@@ -337,36 +383,81 @@ const SCHEMA_STATEMENTS: string[] = [
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
+async function ensureColumn(
+  pool: Pool,
+  table: string,
+  column: string,
+  definition: string
+): Promise<void> {
+  const [cols] = await pool.query<RowDataPacket[]>(
+    `SHOW COLUMNS FROM \`${table}\` LIKE ?`,
+    [column]
+  );
+  if (cols.length === 0) {
+    await pool.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+  }
+}
+
+async function ensureUniqueIndex(
+  pool: Pool,
+  table: string,
+  indexName: string,
+  column: string
+): Promise<void> {
+  const [idxs] = await pool.query<RowDataPacket[]>(
+    `SHOW INDEX FROM \`${table}\` WHERE Key_name = ?`,
+    [indexName]
+  );
+  if (idxs.length === 0) {
+    await pool.query(
+      `ALTER TABLE \`${table}\` ADD UNIQUE INDEX \`${indexName}\` (\`${column}\`)`
+    );
+  }
+}
+
 async function createSchema(pool: Pool): Promise<void> {
   for (const stmt of SCHEMA_STATEMENTS) {
     await pool.query(stmt);
   }
 
   // Migrasi aman kolom status partisipasi pada tabel employees yang sudah ada
-  const [p1Col] = await pool.query<RowDataPacket[]>(
-    "SHOW COLUMNS FROM employees LIKE 'survey_p1_filled'"
-  );
-  if (p1Col.length === 0) {
-    await pool.query(
-      "ALTER TABLE employees ADD COLUMN survey_p1_filled TINYINT NOT NULL DEFAULT 0"
-    );
-  }
-  const [p2Col] = await pool.query<RowDataPacket[]>(
-    "SHOW COLUMNS FROM employees LIKE 'survey_p2_filled'"
-  );
-  if (p2Col.length === 0) {
-    await pool.query(
-      "ALTER TABLE employees ADD COLUMN survey_p2_filled TINYINT NOT NULL DEFAULT 0"
-    );
-  }
-  const [fgdMapCol] = await pool.query<RowDataPacket[]>(
-    "SHOW COLUMNS FROM fgd_job_groups LIKE 'mapped_job_levels'"
-  );
-  if (fgdMapCol.length === 0) {
-    await pool.query(
-      "ALTER TABLE fgd_job_groups ADD COLUMN mapped_job_levels VARCHAR(255) NULL"
-    );
-  }
+  await ensureColumn(pool, "employees", "survey_p1_filled", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "employees", "survey_p2_filled", "TINYINT NOT NULL DEFAULT 0");
+
+  // Migrasi aman kolom penyelarasan Modul FGD
+  await ensureColumn(pool, "fgd_job_groups", "mapped_job_levels", "VARCHAR(255) NULL");
+  await ensureColumn(pool, "fgd_job_groups", "code", "VARCHAR(50) NULL");
+  await ensureColumn(pool, "fgd_job_groups", "fgd_policy", "VARCHAR(50) NULL");
+  await ensureColumn(pool, "fgd_job_groups", "alternative_policy", "TEXT NULL");
+  await ensureColumn(pool, "fgd_job_groups", "policy_reason", "TEXT NULL");
+  await ensureColumn(pool, "fgd_job_groups", "merge_with", "VARCHAR(50) NULL");
+  await ensureColumn(pool, "fgd_job_groups", "session_codes", "VARCHAR(100) NULL");
+  await ensureColumn(pool, "fgd_job_groups", "subgroup_rule_json", "TEXT NULL");
+  await ensureUniqueIndex(pool, "fgd_job_groups", "uq_fgd_job_groups_code", "code");
+
+  await ensureColumn(pool, "fgd_questions", "code", "VARCHAR(50) NULL");
+  await ensureColumn(pool, "fgd_questions", "module_code", "VARCHAR(50) NULL");
+  await ensureColumn(pool, "fgd_questions", "applies_to_sessions", "TEXT NULL");
+  await ensureColumn(pool, "fgd_questions", "core_for_sessions", "TEXT NULL");
+  await ensureColumn(pool, "fgd_questions", "linked_survey_items", "VARCHAR(255) NULL");
+  await ensureColumn(pool, "fgd_questions", "decision_question", "VARCHAR(100) NULL");
+  await ensureColumn(pool, "fgd_questions", "phase", "VARCHAR(100) NULL");
+  await ensureColumn(pool, "fgd_questions", "evidence_note_sdm_only", "TEXT NULL");
+  await ensureUniqueIndex(pool, "fgd_questions", "uq_fgd_questions_code", "code");
+
+  await ensureColumn(pool, "fgd_sessions", "plan_code", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "fgd_sessions", "audio_consent_all", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_sessions", "recording_deleted_at", "VARCHAR(30) NULL");
+
+  await ensureColumn(pool, "fgd_qualitative_themes", "sticker_count", "INT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_qualitative_themes", "impact_note", "TEXT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "root_cause_note", "TEXT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "proposed_solution", "TEXT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "action_category", "VARCHAR(10) NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "is_strong_theme", "TINYINT NOT NULL DEFAULT 0");
+
+  // Impor idempoten seed FGD (UPSERT_BY_CODE) tanpa menyentuh data employees/survei
+  await importFgdSeedIfNeeded(pool);
 
   // Pastikan CHECK constraint tabel users mengizinkan peran VISITOR
   const [chkRows] = await pool.query<RowDataPacket[]>(
