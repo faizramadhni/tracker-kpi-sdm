@@ -243,7 +243,7 @@ export default function AuditLogClient({
                             onChange={(e) =>
                               handleUpdateUser(u.id, { role: e.target.value })
                             }
-                            className="ui-input px-2 py-1 text-[12px] font-medium w-auto cursor-pointer"
+                            className="ui-input px-2.5 py-1 text-[12px] font-medium w-auto min-w-[140px] cursor-pointer"
                           >
                             {currentUser.role === "SUPER_ADMIN" && (
                               <option value="SUPER_ADMIN">SUPER_ADMIN</option>

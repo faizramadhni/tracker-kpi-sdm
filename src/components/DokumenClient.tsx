@@ -452,7 +452,7 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
                                 onChange={(e) =>
                                   handleStatusChange(d, e.target.value)
                                 }
-                                className="ui-input px-2 py-1 text-[12px] w-auto"
+                                className="ui-input px-2.5 py-1 text-[12px] w-auto min-w-[125px]"
                               >
                                 <option value="DIMINTA">Diminta</option>
                                 <option value="DITERIMA">Diterima</option>

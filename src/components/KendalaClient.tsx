@@ -235,14 +235,14 @@ export default function KendalaClient({ user }: { user: ClientUser }) {
                       <div className="font-medium text-[#191919]">{r.pic}</div>
                       <div className="text-[#737373] tabular-nums">{r.due_date || "-"}</div>
                     </td>
-                    <td className="py-3 px-3.5 text-[12px]">
+                    <td className="py-3 px-3.5 text-[12px] whitespace-nowrap">
                       {canEdit ? (
                         <select
                           value={r.status}
                           onChange={(e) =>
                             handleStatusChange(r.id, e.target.value)
                           }
-                          className="ui-input px-2 py-1 text-[12px] w-auto"
+                          className="ui-input px-2.5 py-1 text-[12px] w-auto min-w-[110px]"
                         >
                           <option value="TERBUKA">Terbuka</option>
                           <option value="MITIGASI">Mitigasi</option>

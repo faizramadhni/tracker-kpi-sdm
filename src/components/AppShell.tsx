@@ -198,7 +198,7 @@ export default function AppShell({
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-0.5">
+      <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5">
         {visibleNavItems.map((item, idx) => {
           const Icon = item.icon;
           const active = pathname === item.href;
@@ -210,7 +210,7 @@ export default function AppShell({
               {showGroupHeader && (
                 <p
                   className={`px-2.5 text-[10px] font-medium uppercase tracking-wider text-[#A3A3A3] ${
-                    idx === 0 ? "mb-1" : "mt-3.5 mb-1"
+                    idx === 0 ? "mb-0.5" : "mt-2.5 mb-0.5"
                   }`}
                 >
                   {item.group}
@@ -222,7 +222,7 @@ export default function AppShell({
                 title={collapsed ? item.label : undefined}
                 className={`flex items-center ${
                   collapsed ? "justify-center px-2 py-2" : "gap-2.5 px-2.5 py-1.5"
-                } rounded-[7px] text-[13px] transition-colors duration-150 ${
+                } rounded-[7px] text-[12.5px] transition-colors duration-150 ${
                   active
                     ? "bg-[#EBEBE9] text-[#191919] font-medium"
                     : "text-[#737373] hover:bg-[#F0F0EE] hover:text-[#191919] font-normal"
@@ -242,22 +242,22 @@ export default function AppShell({
       </nav>
 
       {/* Account footer */}
-      <div className="p-3 border-t border-[#EEEEEC] bg-[#FFFFFF]">
+      <div className="p-2.5 border-t border-[#EEEEEC] bg-[#FFFFFF]">
         {!collapsed ? (
           <>
-            <div className="mb-2.5 px-1">
-              <p className="text-[13px] font-medium text-[#191919] truncate">
+            <div className="mb-2 px-1 flex items-center justify-between gap-2">
+              <p className="text-[12.5px] font-medium text-[#191919] truncate">
                 {user.name}
               </p>
               <span
-                className={`inline-block mt-1 px-2 py-0.5 rounded-[5px] text-[11px] font-medium ${badge.cls}`}
+                className={`inline-block px-1.5 py-0.5 rounded-[5px] text-[10px] font-medium shrink-0 ${badge.cls}`}
               >
                 {badge.label}
               </span>
             </div>
 
             {(user.actualRole === "SUPER_ADMIN" || user.role === "SUPER_ADMIN") && (
-              <div className="mb-2.5">
+              <div className="mb-2">
                 <label className="block text-[10px] font-medium uppercase tracking-wider text-[#737373] mb-1 px-1">
                   Mode Tampilan
                 </label>
@@ -273,7 +273,7 @@ export default function AppShell({
                       window.location.reload();
                     }
                   }}
-                  className="w-full px-2.5 py-1.5 text-[12px] font-medium border border-[#E7E7E5] rounded-[7px] bg-[#F7F7F5] text-[#191919] focus:outline-none focus:border-[#292929] cursor-pointer"
+                  className="w-full px-2 py-1 text-[12px] font-medium border border-[#E7E7E5] rounded-[7px] bg-[#F7F7F5] text-[#191919] focus:outline-none focus:border-[#292929] cursor-pointer"
                 >
                   <option value="SUPER_ADMIN">Super Admin (Penuh)</option>
                   <option value="ADMIN">Admin (Kabid/Kabag SDM)</option>
@@ -285,23 +285,23 @@ export default function AppShell({
               </div>
             )}
 
-            <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               <button
                 onClick={() => {
                   setPwdMsg(null);
                   setShowPwdModal(true);
                   setMobileOpen(false);
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-[12px] font-medium text-[#191919] bg-[#FFFFFF] hover:bg-[#F0F0EE] border border-[#E7E7E5] rounded-[7px] transition-colors duration-150 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11.5px] font-medium text-[#191919] bg-[#FFFFFF] hover:bg-[#F0F0EE] border border-[#E7E7E5] rounded-[7px] transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
-                <KeyRound className="w-3.5 h-3.5 text-[#737373]" strokeWidth={1.75} />
-                Ubah Kata Sandi
+                <KeyRound className="w-3.5 h-3.5 text-[#737373] shrink-0" strokeWidth={1.75} />
+                Sandi
               </button>
               <button
                 onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-[12px] font-medium text-[#C45353] bg-[#FFFFFF] hover:bg-[#FBF0F0] border border-[#E7E7E5] hover:border-[#EED3D3] rounded-[7px] transition-colors duration-150 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11.5px] font-medium text-[#C45353] bg-[#FFFFFF] hover:bg-[#FBF0F0] border border-[#E7E7E5] hover:border-[#EED3D3] rounded-[7px] transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
-                <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <LogOut className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                 Keluar
               </button>
             </div>
@@ -395,7 +395,7 @@ export default function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-[1400px] w-full mx-auto">
           {isVisitorRestrictedRoute ? (
             <div className="bg-[#FFFFFF] border border-[#E7E7E5] rounded-[10px] p-6 text-center space-y-3 max-w-lg mx-auto mt-8">
               <p className="text-[16px] font-semibold text-[#191919]">

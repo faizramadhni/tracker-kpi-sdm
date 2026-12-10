@@ -208,7 +208,7 @@ export default function AnggaranClient({ user }: { user: ClientUser }) {
                                 [item.id]: { ...ed, status: e.target.value },
                               })
                             }
-                            className="ui-input px-2 py-1 text-[12px] w-auto"
+                            className="ui-input px-2.5 py-1 text-[12px] w-auto min-w-[125px]"
                           >
                             <option value="Belum Diisi">Belum Diisi</option>
                             <option value="Diajukan">Diajukan</option>
