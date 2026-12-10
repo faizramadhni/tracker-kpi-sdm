@@ -65,6 +65,8 @@ export async function GET() {
         FROM survey_monitoring_snapshots
         GROUP BY unit_id
       ) latest ON s.id = latest.max_id
+      INNER JOIN units u ON u.id = s.unit_id
+      WHERE u.active_employees > 0
     `
   );
 

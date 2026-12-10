@@ -32,7 +32,7 @@ export async function GET() {
           GROUP BY unit_id
         ) s2 ON s1.id = s2.max_id
       ) latest ON u.id = latest.unit_id
-      WHERE u.active_employees > 0 OR latest.id IS NOT NULL
+      WHERE u.active_employees > 0
       ORDER BY u.id ASC
     `
   );
