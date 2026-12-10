@@ -134,10 +134,13 @@ export default function DashboardClient() {
 
       {/* 6 KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="ui-card p-5">
+        <Link
+          href="/rencana-kerja"
+          className="ui-card p-5 block transition-colors duration-150 hover:border-[#292929] group"
+        >
           <div className="flex items-center justify-between text-[#737373] text-[12px] font-medium">
-            <span>Progres 10 Tahap</span>
-            <CheckCircle2 className="w-4 h-4 text-[#737373]" strokeWidth={1.75} />
+            <span className="group-hover:text-[#191919] transition-colors">Progres 10 Tahap</span>
+            <CheckCircle2 className="w-4 h-4 text-[#737373] group-hover:text-[#191919] transition-colors" strokeWidth={1.75} />
           </div>
           <p className="text-[28px] font-semibold text-[#191919] mt-2 tracking-tight tabular-nums leading-none">
             {summary.progressPct}%
@@ -145,14 +148,19 @@ export default function DashboardClient() {
           <p className="text-[12px] text-[#737373] mt-2 tabular-nums">
             {summary.completedStages} dari {summary.totalStages} tahap selesai
           </p>
-        </div>
+        </Link>
 
-        <div className="ui-card p-5">
+        <Link
+          href="/rencana-kerja"
+          className="ui-card p-5 block transition-colors duration-150 hover:border-[#292929] group"
+        >
           <div className="flex items-center justify-between text-[#737373] text-[12px] font-medium">
-            <span>Tugas Terlambat</span>
+            <span className="group-hover:text-[#191919] transition-colors">Tugas Terlambat</span>
             <Clock
-              className={`w-4 h-4 ${
-                summary.overdueTasks > 0 ? "text-[#C45353]" : "text-[#737373]"
+              className={`w-4 h-4 transition-colors ${
+                summary.overdueTasks > 0
+                  ? "text-[#C45353]"
+                  : "text-[#737373] group-hover:text-[#191919]"
               }`}
               strokeWidth={1.75}
             />
@@ -167,14 +175,19 @@ export default function DashboardClient() {
           <p className="text-[12px] text-[#737373] mt-2">
             Tahap melewati tenggat / berstatus terlambat
           </p>
-        </div>
+        </Link>
 
-        <div className="ui-card p-5">
+        <Link
+          href="/kendala"
+          className="ui-card p-5 block transition-colors duration-150 hover:border-[#292929] group"
+        >
           <div className="flex items-center justify-between text-[#737373] text-[12px] font-medium">
-            <span>Kendala &amp; Risiko Terbuka</span>
+            <span className="group-hover:text-[#191919] transition-colors">Kendala &amp; Risiko Terbuka</span>
             <AlertTriangle
-              className={`w-4 h-4 ${
-                summary.openRisks > 0 ? "text-[#B98535]" : "text-[#737373]"
+              className={`w-4 h-4 transition-colors ${
+                summary.openRisks > 0
+                  ? "text-[#B98535]"
+                  : "text-[#737373] group-hover:text-[#191919]"
               }`}
               strokeWidth={1.75}
             />
@@ -185,12 +198,15 @@ export default function DashboardClient() {
           <p className="text-[12px] text-[#737373] mt-2">
             Memerlukan mitigasi aktif
           </p>
-        </div>
+        </Link>
 
-        <div className="ui-card p-5">
+        <Link
+          href="/monitoring"
+          className="ui-card p-5 block transition-colors duration-150 hover:border-[#292929] group"
+        >
           <div className="flex items-center justify-between text-[#737373] text-[12px] font-medium">
-            <span>Response Rate Survei</span>
-            <Users className="w-4 h-4 text-[#737373]" strokeWidth={1.75} />
+            <span className="group-hover:text-[#191919] transition-colors">Response Rate Survei</span>
+            <Users className="w-4 h-4 text-[#737373] group-hover:text-[#191919] transition-colors" strokeWidth={1.75} />
           </div>
           <p className="text-[28px] font-semibold text-[#191919] mt-2 tracking-tight tabular-nums leading-none">
             {summary.responseRate}%
@@ -199,28 +215,31 @@ export default function DashboardClient() {
             {summary.currentResponded} dari {summary.currentInvited} pegawai{" "}
             {!summary.hasMonitoringData && "(baseline sementara)"}
           </p>
-        </div>
+        </Link>
 
-        <div className="ui-card p-5">
+        <Link
+          href="/gerbang"
+          className="ui-card p-5 block transition-colors duration-150 hover:border-[#292929] group"
+        >
           <div className="flex items-center justify-between text-[#737373] text-[12px] font-medium">
-            <span>Status Gerbang Keputusan</span>
-            <ShieldAlert className="w-4 h-4 text-[#737373]" strokeWidth={1.75} />
+            <span className="group-hover:text-[#191919] transition-colors">Status Gerbang Keputusan</span>
+            <ShieldAlert className="w-4 h-4 text-[#737373] group-hover:text-[#191919] transition-colors" strokeWidth={1.75} />
           </div>
           <p className="text-[28px] font-semibold text-[#191919] mt-2 tracking-tight tabular-nums leading-none">
             {summary.gatesFulfilled} / {summary.gatesTotal}
           </p>
-          <Link
-            href="/gerbang"
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#191919] hover:text-[#737373] transition-colors mt-2"
-          >
+          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#191919] group-hover:text-[#737373] transition-colors mt-2">
             Kelola Gerbang A–D <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
+          </span>
+        </Link>
 
-        <div className="ui-card p-5">
+        <Link
+          href="/rencana-kerja"
+          className="ui-card p-5 block transition-colors duration-150 hover:border-[#292929] group"
+        >
           <div className="flex items-center justify-between text-[#737373] text-[12px] font-medium">
-            <span>Tanggal Penting Terdekat</span>
-            <Calendar className="w-4 h-4 text-[#737373]" strokeWidth={1.75} />
+            <span className="group-hover:text-[#191919] transition-colors">Tanggal Penting Terdekat</span>
+            <Calendar className="w-4 h-4 text-[#737373] group-hover:text-[#191919] transition-colors" strokeWidth={1.75} />
           </div>
           <p className="text-[22px] font-semibold text-[#191919] mt-2 tracking-tight tabular-nums leading-tight">
             {nearestDate ? nearestDate.date : "-"}
@@ -228,7 +247,7 @@ export default function DashboardClient() {
           <p className="text-[12px] text-[#737373] mt-2 truncate">
             {nearestDate ? nearestDate.label : "Tidak ada tenggat aktif"}
           </p>
-        </div>
+        </Link>
       </div>
 
       {/* Baseline Sementara (Hanya-Baca) */}
