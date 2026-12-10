@@ -131,6 +131,7 @@ export async function POST(req: NextRequest) {
 
       let imported = 0;
       let skipped = 0;
+      const importedNips: string[] = [];
 
       await withTransaction(async (conn) => {
         const [existingUnits] = await conn.query<RowDataPacket[]>(
@@ -193,19 +194,29 @@ export async function POST(req: NextRequest) {
           `,
             [nip, nama, email, unitId, jobLevel, empStatus, tenureYears, isActive]
           );
+          importedNips.push(nip);
           imported++;
         }
 
-        // Hitung ulang active_employees per unit yang memiliki data pegawai
+        // Nonaktifkan pegawai lama yang tidak ada di berkas unggahan terbaru agar jumlah pegawai sinkron
+        if (importedNips.length > 0) {
+          const placeholders = importedNips.map(() => "?").join(", ");
+          await conn.execute(
+            `UPDATE employees SET is_active = 0, employment_status = 'Nonaktif', updated_at = NOW() WHERE nip NOT IN (${placeholders})`,
+            importedNips
+          );
+        }
+
+        // Hitung ulang active_employees per unit (termasuk mereset unit yang sudah tidak memiliki pegawai aktif)
         await conn.execute(`
           UPDATE units u
-          INNER JOIN (
+          LEFT JOIN (
             SELECT unit_id, COUNT(*) as cnt
             FROM employees
             WHERE unit_id IS NOT NULL AND is_active = 1 AND employment_status = 'Aktif'
             GROUP BY unit_id
           ) c ON u.id = c.unit_id
-          SET u.active_employees = c.cnt
+          SET u.active_employees = COALESCE(c.cnt, 0)
         `);
 
         // Bersihkan unit dummy awal yang tidak punya pegawai maupun data survei
