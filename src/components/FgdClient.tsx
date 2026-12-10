@@ -430,49 +430,45 @@ export default function FgdClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <MessageSquare className="w-5 h-5 text-emerald-700" />
+      <div className="pb-5 border-b border-[#E7E7E5]">
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
           Modul FGD (Focus Group Discussion)
         </h1>
-        <p className="text-sm text-slate-600 mt-0.5">
-          Bank pertanyaan per dimensi, pengelompokan level jabatan, pengaturan
-          sesi, notulen terstruktur, dan analisis tema kualitatif.
+        <p className="text-[13px] text-[#737373] mt-1">
+          Bank pertanyaan per dimensi, pengelompokan level jabatan, pengaturan sesi, notulen terstruktur, dan analisis tema kualitatif.
         </p>
       </div>
 
       {/* Peringatan Kualitatif & Kerahasiaan */}
-      <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-start gap-2">
-        <Info className="w-4 h-4 shrink-0 mt-0.5" />
+      <div className="p-3.5 rounded-[8px] bg-[#EFF4F8] border border-[#D2E0EC] text-[12px] text-[#527DA8] flex items-start gap-2">
+        <Info className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
         <div>
-          <strong>Temuan Kualitatif:</strong> Seluruh hasil FGD ditandai sebagai{" "}
-          <em>&quot;temuan kualitatif&quot;</em>. Aplikasi tidak menarik
-          kesimpulan kausal otomatis.{" "}
+          <strong className="font-semibold">Temuan Kualitatif:</strong> Seluruh hasil FGD ditandai sebagai{" "}
+          <em>&quot;temuan kualitatif&quot;</em>. Aplikasi tidak menarik kesimpulan kausal otomatis.{" "}
           {!canEdit &&
             "Daftar/identitas peserta FGD disembunyikan untuk peran Pimpinan (hanya menampilkan jumlah peserta)."}
         </div>
       </div>
 
       {!unlocked && (
-        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-          <Lock className="w-4 h-4 shrink-0" />
+        <div className="p-3.5 rounded-[8px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] flex items-center gap-2">
+          <Lock className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>
-            Pembuatan & pelaksanaan sesi FGD <strong>terkunci</strong> sampai{" "}
-            <strong>Gerbang C</strong> (Protokol Kerahasiaan) dan{" "}
-            <strong>Gerbang D</strong> (Survei Putaran 1 Ditutup) terpenuhi.
-            Anda tetap dapat menyiapkan bank pertanyaan dan kelompok jabatan.
+            Pembuatan &amp; pelaksanaan sesi FGD <strong className="font-semibold">terkunci</strong> sampai{" "}
+            <strong className="font-semibold">Gerbang C</strong> (Protokol Kerahasiaan) dan{" "}
+            <strong className="font-semibold">Gerbang D</strong> (Survei Putaran 1 Ditutup) terpenuhi. Anda tetap dapat menyiapkan bank pertanyaan dan kelompok jabatan.
           </span>
         </div>
       )}
 
       {msg && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+        <div className="p-3 rounded-[8px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
           {msg}
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+      <div className="inline-flex flex-wrap gap-1 rounded-[8px] border border-[#E7E7E5] bg-[#F0F0EE] p-1">
         {[
           { key: "questions", label: `Bank Pertanyaan (${questions.length})` },
           { key: "groups", label: `Kelompok Jabatan (${groups.length})` },
@@ -482,10 +478,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           <button
             key={t.key}
             onClick={() => setTab(t.key as typeof tab)}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg cursor-pointer ${
+            className={`px-3 py-1.5 text-[12px] font-medium rounded-[6px] transition-colors cursor-pointer ${
               tab === t.key
-                ? "bg-emerald-700 text-white"
-                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                ? "bg-[#FFFFFF] text-[#191919] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                : "text-[#737373] hover:text-[#191919]"
             }`}
           >
             {t.label}
@@ -494,7 +490,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       </div>
 
       {loading ? (
-        <div className="p-6 bg-white rounded-xl border border-slate-200 text-sm text-slate-500">
+        <div className="ui-card p-6 text-[13px] text-[#737373]">
           Memuat data FGD...
         </div>
       ) : (
@@ -502,15 +498,13 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           {/* TAB 1: Bank Pertanyaan */}
           {tab === "questions" && (
             <div className="space-y-4">
-              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+              <div className="ui-card p-5 space-y-3">
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Preview & Unduh Panduan Pertanyaan FGD per Level (PDF)
+                  <p className="text-[14px] font-semibold text-[#191919]">
+                    Preview &amp; Unduh Panduan Pertanyaan FGD per Level (PDF)
                   </p>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Klik kelompok level di bawah untuk membuka preview PDF
-                    panduan pertanyaan (pertanyaan khusus level + pertanyaan umum)
-                    di tab baru yang siap diunduh atau dicetak.
+                  <p className="text-[12px] text-[#737373] mt-0.5">
+                    Klik kelompok level di bawah untuk membuka preview PDF panduan pertanyaan (pertanyaan khusus level + pertanyaan umum) di tab baru yang siap diunduh atau dicetak.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -527,9 +521,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                         href={`/api/fgd/questions-pdf?groupId=${g.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-lg"
+                        className="ui-btn-secondary px-3 py-1.5 text-[12px] tabular-nums"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                         {g.name} ({count})
                       </a>
                     );
@@ -538,45 +532,44 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     href="/api/fgd/questions-pdf?groupId=all"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg"
+                    className="ui-btn-secondary px-3 py-1.5 text-[12px] tabular-nums"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                     Semua Level ({questions.length})
                   </a>
                   <a
                     href="/api/fgd/questions-pdf?groupId=survey25"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-lg"
+                    className="ui-btn-primary px-3 py-1.5 text-[12px]"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                     Referensi 25 Butir Kuesioner (PDF)
                   </a>
                 </div>
               </div>
 
               {canEdit && (
-                <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="ui-card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      Template & Impor Pertanyaan FGD (Berbasis Form Survei 6 Dimensi)
+                    <p className="text-[14px] font-semibold text-[#191919]">
+                      Template &amp; Impor Pertanyaan FGD (Berbasis Form Survei 6 Dimensi)
                     </p>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Unduh template CSV yang sudah dipetakan dari 25 butir survei,
-                      sesuaikan bila perlu, lalu impor ke Bank Pertanyaan.
+                    <p className="text-[12px] text-[#737373] mt-0.5">
+                      Unduh template CSV yang sudah dipetakan dari 25 butir survei, sesuaikan bila perlu, lalu impor ke Bank Pertanyaan.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={handleDownloadQuestionTemplate}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg cursor-pointer"
+                      className="ui-btn-secondary px-3 py-1.5 text-[12px]"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                       Unduh Template CSV
                     </button>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-700 hover:bg-blue-800 text-white rounded-lg cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
+                    <label className="ui-btn-secondary px-3 py-1.5 text-[12px]">
+                      <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
                       Impor CSV
                       <input
                         type="file"
@@ -588,9 +581,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     <button
                       type="button"
                       onClick={handleLoadSurveyTemplate}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer"
+                      className="ui-btn-primary px-3 py-1.5 text-[12px]"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
                       Muat Template 6 Dimensi
                     </button>
                   </div>
@@ -618,12 +611,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       setQPurpose("");
                     }
                   }}
-                  className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-2 gap-3"
+                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5"
                 >
                   <select
                     value={qDim}
                     onChange={(e) => setQDim(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    className="ui-input px-3 py-2 text-[13px]"
                   >
                     {DIMENSIONS.map((d) => (
                       <option key={d} value={d}>
@@ -634,7 +627,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   <select
                     value={qGroupId}
                     onChange={(e) => setQGroupId(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    className="ui-input px-3 py-2 text-[13px]"
                   >
                     <option value="">Semua Level Jabatan</option>
                     {groups.map((g) => (
@@ -649,80 +642,82 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     placeholder="Pertanyaan Inti"
                     value={qCore}
                     onChange={(e) => setQCore(e.target.value)}
-                    className="sm:col-span-2 px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="sm:col-span-2 ui-input px-3 py-2 text-[13px]"
                   />
                   <input
                     type="text"
                     placeholder="Pertanyaan Pendalaman (Probing)"
                     value={qProbe}
                     onChange={(e) => setQProbe(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
                   <input
                     type="text"
                     placeholder="Tujuan Pertanyaan"
                     value={qPurpose}
                     onChange={(e) => setQPurpose(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
-                  <div className="sm:col-span-2 flex justify-end">
+                  <div className="sm:col-span-2 flex justify-end pt-2 border-t border-[#EEEEEC]">
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                      className="ui-btn-primary px-4 py-1.5 text-[12px]"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Tambah Pertanyaan
+                      <Plus className="w-3.5 h-3.5" strokeWidth={1.75} /> Tambah Pertanyaan
                     </button>
                   </div>
                 </form>
               )}
 
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-3">Dimensi</th>
-                      <th className="py-2.5 px-3">Target Level</th>
-                      <th className="py-2.5 px-3">Pertanyaan Inti & Probing</th>
-                      <th className="py-2.5 px-3">Tujuan</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {questions.length === 0 ? (
+              <div className="ui-card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[13px] text-left">
+                    <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                       <tr>
-                        <td
-                          colSpan={4}
-                          className="py-4 px-3 text-center text-xs text-slate-500"
-                        >
-                          Belum ada pertanyaan FGD.
-                        </td>
+                        <th className="py-2.5 px-3.5">Dimensi</th>
+                        <th className="py-2.5 px-3.5">Target Level</th>
+                        <th className="py-2.5 px-3.5">Pertanyaan Inti &amp; Probing</th>
+                        <th className="py-2.5 px-3.5">Tujuan</th>
                       </tr>
-                    ) : (
-                      questions.map((q) => (
-                        <tr key={q.id}>
-                          <td className="py-2.5 px-3 text-xs font-semibold">
-                            {q.dimension}
-                          </td>
-                          <td className="py-2.5 px-3 text-xs text-slate-600">
-                            {q.group_name || "Semua Kelompok"}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <p className="font-medium text-slate-900">
-                              {q.core_question}
-                            </p>
-                            {q.probing_notes && (
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                Probing: {q.probing_notes}
-                              </p>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-xs text-slate-600">
-                            {q.purpose || "-"}
+                    </thead>
+                    <tbody className="divide-y divide-[#EEEEEC]">
+                      {questions.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="py-4 px-3.5 text-center text-[12px] text-[#737373]"
+                          >
+                            Belum ada pertanyaan FGD.
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                      ) : (
+                        questions.map((q) => (
+                          <tr key={q.id} className="hover:bg-[#F7F7F5] transition-colors">
+                            <td className="py-3 px-3.5 text-[12px] font-medium text-[#191919] whitespace-nowrap">
+                              {q.dimension}
+                            </td>
+                            <td className="py-3 px-3.5 text-[12px] text-[#737373] whitespace-nowrap">
+                              {q.group_name || "Semua Kelompok"}
+                            </td>
+                            <td className="py-3 px-3.5 min-w-[260px]">
+                              <p className="font-medium text-[#191919]">
+                                {q.core_question}
+                              </p>
+                              {q.probing_notes && (
+                                <p className="text-[12px] text-[#737373] mt-0.5">
+                                  Probing: {q.probing_notes}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-3 px-3.5 text-[12px] text-[#737373]">
+                              {q.purpose || "-"}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -748,7 +743,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       setGDesc("");
                     }
                   }}
-                  className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
+                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5"
                 >
                   <input
                     type="text"
@@ -756,7 +751,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     placeholder="Nama Kelompok FGD"
                     value={gName}
                     onChange={(e) => setGName(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
                   <input
                     type="text"
@@ -764,7 +759,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     placeholder="Pemetaan Level Jabatan"
                     value={gDesc}
                     onChange={(e) => setGDesc(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
                   <div className="flex gap-2">
                     <input
@@ -773,11 +768,11 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       max={15}
                       value={gTarget}
                       onChange={(e) => setGTarget(e.target.value)}
-                      className="w-24 px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                      className="ui-input w-24 px-3 py-2 text-[13px] tabular-nums"
                     />
                     <button
                       type="submit"
-                      className="flex-1 px-3 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                      className="ui-btn-primary flex-1 px-3 py-2 text-[12px]"
                     >
                       Tambah Kelompok
                     </button>
@@ -786,18 +781,17 @@ export default function FgdClient({ user }: { user: ClientUser }) {
               )}
 
               {jobLevels.length > 0 && (
-                <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
-                  <p className="text-xs font-semibold text-slate-800 mb-2">
-                    Level Jabatan Terdata di Database Pegawai (klik chip pada
-                    kartu di bawah untuk memadankan):
+                <div className="ui-card p-4 bg-[#FFFFFF]">
+                  <p className="text-[12px] font-medium text-[#191919] mb-2.5">
+                    Level Jabatan Terdata di Database Pegawai (klik chip pada kartu di bawah untuk memadankan):
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {jobLevels.map((jl) => (
                       <span
                         key={jl.job_level}
-                        className="px-2.5 py-1 rounded-md text-xs bg-white border border-slate-200 text-slate-700"
+                        className="px-2.5 py-1 rounded-[6px] text-[12px] bg-[#F7F7F5] border border-[#E7E7E5] text-[#737373] tabular-nums"
                       >
-                        <strong>{jl.job_level}</strong> ({jl.cnt})
+                        <strong className="font-medium text-[#191919]">{jl.job_level}</strong> ({jl.cnt})
                       </span>
                     ))}
                   </div>
@@ -808,28 +802,28 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 {groups.map((g) => (
                   <div
                     key={g.id}
-                    className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5"
+                    className="ui-card p-5 space-y-3"
                   >
                     <div className="flex justify-between items-start gap-2">
-                      <h3 className="text-sm font-bold text-slate-900">
+                      <h3 className="text-[14px] font-semibold text-[#191919]">
                         {g.name}
                       </h3>
-                      <div className="flex flex-wrap gap-1 justify-end shrink-0">
-                        <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800 font-semibold">
+                      <div className="flex flex-wrap gap-1.5 justify-end shrink-0">
+                        <span className="px-2 py-0.5 rounded-[5px] text-[11px] bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9] font-medium tabular-nums">
                           Usulan: {g.target_participants} orang
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-800 border border-blue-200 font-semibold">
+                        <span className="px-2 py-0.5 rounded-[5px] text-[11px] bg-[#F7F7F5] text-[#191919] border border-[#E7E7E5] font-medium tabular-nums">
                           DB: {g.matched_employee_count || 0} pegawai
                         </span>
                       </div>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-[12px] text-[#737373]">
                       Pemetaan: {g.level_mapping_desc}
                     </p>
                     {jobLevels.length > 0 && (
-                      <div className="pt-2 border-t border-slate-100 space-y-2">
+                      <div className="pt-3 border-t border-[#EEEEEC] space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-[11px] font-medium text-slate-500">
+                          <p className="text-[11px] font-medium text-[#737373]">
                             Padanan Level Database:
                           </p>
                           {user.role !== "PIMPINAN" &&
@@ -842,7 +836,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                     expandedGroupId === g.id ? null : g.id
                                   )
                                 }
-                                className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                                className="text-[11px] font-medium text-[#191919] hover:underline cursor-pointer"
                               >
                                 {expandedGroupId === g.id
                                   ? "Tutup Daftar Pegawai"
@@ -850,7 +844,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                               </button>
                             )}
                         </div>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1.5">
                           {jobLevels.map((jl) => {
                             const active = (g.mapped_levels || []).some(
                               (m) =>
@@ -864,10 +858,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                 onClick={() =>
                                   handleToggleGroupLevel(g, jl.job_level)
                                 }
-                                className={`px-2 py-0.5 rounded text-[11px] font-medium border transition ${
+                                className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium border transition-colors ${
                                   active
-                                    ? "bg-emerald-700 text-white border-emerald-700"
-                                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                    ? "bg-[#292929] text-white border-[#292929]"
+                                    : "bg-[#F7F7F5] text-[#737373] border-[#E7E7E5] hover:bg-[#F0F0EE] hover:text-[#191919]"
                                 } ${isAdmin ? "cursor-pointer" : "cursor-default"}`}
                               >
                                 {jl.job_level}
@@ -878,25 +872,25 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                         {expandedGroupId === g.id &&
                           g.candidates &&
                           g.candidates.length > 0 && (
-                            <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
+                            <div className="max-h-56 overflow-y-auto rounded-[8px] border border-[#E7E7E5] bg-[#F7F7F5] p-2.5">
                               <table className="w-full text-[11px] text-left">
-                                <thead className="text-slate-500 border-b border-slate-200">
+                                <thead className="text-[#737373] border-b border-[#E7E7E5]">
                                   <tr>
                                     <th className="py-1 px-1.5">NIP</th>
                                     <th className="py-1 px-1.5">Nama</th>
                                     <th className="py-1 px-1.5">Unit Kerja</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-200/70">
+                                <tbody className="divide-y divide-[#EEEEEC]">
                                   {g.candidates.map((c) => (
                                     <tr key={c.nip}>
-                                      <td className="py-1 px-1.5 font-mono">
+                                      <td className="py-1 px-1.5 font-mono text-[#737373]">
                                         {c.nip}
                                       </td>
-                                      <td className="py-1 px-1.5 font-medium text-slate-800">
+                                      <td className="py-1 px-1.5 font-medium text-[#191919]">
                                         {c.nama}
                                       </td>
-                                      <td className="py-1 px-1.5 text-slate-600">
+                                      <td className="py-1 px-1.5 text-[#737373]">
                                         {c.unit_name}
                                       </td>
                                     </tr>
@@ -937,12 +931,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       "Sesi FGD berhasil dijadwalkan."
                     );
                   }}
-                  className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
+                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5"
                 >
                   <select
                     value={sGroupId}
                     onChange={(e) => setSGroupId(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    className="ui-input px-3 py-2 text-[13px]"
                   >
                     {groups.map((g) => (
                       <option key={g.id} value={g.id}>
@@ -954,60 +948,60 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     type="date"
                     value={sDate}
                     onChange={(e) => setSDate(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
                   />
                   <input
                     type="time"
                     value={sTime}
                     onChange={(e) => setSTime(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
                   />
                   <input
                     type="text"
                     placeholder="Lokasi"
                     value={sLoc}
                     onChange={(e) => setSLoc(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
                   <input
                     type="text"
                     placeholder="Fasilitator"
                     value={sFac}
                     onChange={(e) => setSFac(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
                   <input
                     type="text"
                     placeholder="Notulis"
                     value={sNote}
                     onChange={(e) => setSNote(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
                   <input
                     type="number"
                     placeholder="Jumlah Peserta (6-8)"
                     value={sCount}
                     onChange={(e) => setSCount(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
                   />
                   <input
                     type="text"
                     placeholder="Kebutuhan (konsumsi, ruang, alat)"
                     value={sLog}
                     onChange={(e) => setSLog(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
                   <input
                     type="text"
                     placeholder="Catatan Peserta Internal SDM (tersembunyi dari Pimpinan)"
                     value={sInternal}
                     onChange={(e) => setSInternal(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
-                  <div className="sm:col-span-3 flex justify-end">
+                  <div className="sm:col-span-3 flex justify-end pt-2 border-t border-[#EEEEEC]">
                     <button
                       type="submit"
-                      className="px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                      className="ui-btn-primary px-4 py-2 text-[12px]"
                     >
                       Jadwalkan Sesi FGD
                     </button>
@@ -1017,35 +1011,35 @@ export default function FgdClient({ user }: { user: ClientUser }) {
 
               <div className="space-y-3">
                 {sessions.length === 0 ? (
-                  <div className="bg-white rounded-xl border border-slate-200 p-5 text-xs text-slate-500">
+                  <div className="ui-card p-5 text-[12px] text-[#737373]">
                     Belum ada sesi FGD yang dijadwalkan.
                   </div>
                 ) : (
                   sessions.map((s) => (
                     <div
                       key={s.id}
-                      className="bg-white rounded-xl border border-slate-200 p-4 space-y-2"
+                      className="ui-card p-5 space-y-2.5"
                     >
                       <div className="flex flex-wrap justify-between gap-2">
                         <div>
-                          <h3 className="text-sm font-bold text-slate-900">
+                          <h3 className="text-[14px] font-semibold text-[#191919]">
                             Sesi #{s.id}: {s.group_name}
                           </h3>
-                          <p className="text-xs text-slate-600">
+                          <p className="text-[12px] text-[#737373] mt-0.5 tabular-nums">
                             {s.session_date} ({s.session_time}, {s.duration_minutes}{" "}
                             menit) • {s.location}
                           </p>
                         </div>
-                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 self-start">
+                        <span className="px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EBEBE9] text-[#191919] self-start tabular-nums">
                           {s.status} • {s.participant_count} Peserta
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-[12px] text-[#737373]">
                         Fasilitator: {s.facilitator} • Notulis: {s.notetaker} •
                         Kebutuhan: {s.logistics_needs || "-"}
                       </p>
                       {canEdit && s.participant_notes_internal && (
-                        <p className="text-xs text-amber-800 bg-amber-50 p-2 rounded border border-amber-200">
+                        <p className="text-[12px] text-[#B98535] bg-[#FAF4E8] p-2.5 rounded-[7px] border border-[#EDE0C2]">
                           Catatan Peserta Internal SDM:{" "}
                           {s.participant_notes_internal}
                         </p>
@@ -1056,14 +1050,14 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                             href={s.recording_or_doc_path}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-xs text-emerald-700 hover:underline"
+                            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#191919] hover:underline"
                           >
                             Rekaman / Dokumen <ExternalLink className="w-3 h-3" />
                           </a>
                         )}
                         {canEdit && unlocked && (
-                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 rounded cursor-pointer">
-                            <Upload className="w-3 h-3" /> Unggah Rekaman/Notulen
+                          <label className="ui-btn-secondary px-2.5 py-1 text-[12px]">
+                            <Upload className="w-3 h-3" strokeWidth={1.75} /> Unggah Rekaman/Notulen
                             <input
                               type="file"
                               onChange={(e) => handleSessionUpload(s.id, e)}
@@ -1091,15 +1085,15 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     );
                     if (ok) setNoteText("");
                   }}
-                  className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+                  className="ui-card p-5 space-y-3"
                 >
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-[14px] font-semibold text-[#191919]">
                     Catat Notulen Terstruktur
                   </h3>
                   <select
                     value={noteSessionId}
                     onChange={(e) => setNoteSessionId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    className="ui-input px-3 py-2 text-[13px]"
                   >
                     {sessions.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -1113,11 +1107,11 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     placeholder="Ringkasan poin diskusi terstruktur..."
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px]"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                    className="ui-btn-primary px-4 py-2 text-[12px]"
                   >
                     Simpan Notulen
                   </button>
@@ -1125,17 +1119,17 @@ export default function FgdClient({ user }: { user: ClientUser }) {
               )}
 
               {notes.length > 0 && (
-                <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-2">
-                  <h3 className="text-sm font-bold text-slate-900">
+                <div className="ui-card p-5 space-y-2.5">
+                  <h3 className="text-[14px] font-semibold text-[#191919]">
                     Daftar Notulen FGD
                   </h3>
                   {notes.map((n) => (
                     <div
                       key={n.id}
-                      className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                      className="p-3 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5] text-[12px] text-[#191919]"
                     >
                       <span className="font-semibold">Sesi #{n.session_id}</span>{" "}
-                      ({n.created_by}): {n.structured_notes}
+                      <span className="text-[#737373]">({n.created_by}):</span> {n.structured_notes}
                     </div>
                   ))}
                 </div>
@@ -1162,12 +1156,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     );
                     if (ok) setTQuote("");
                   }}
-                  className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-3"
+                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5"
                 >
                   <select
                     value={tSessionId}
                     onChange={(e) => setTSessionId(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    className="ui-input px-3 py-2 text-[13px]"
                   >
                     {sessions.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -1178,7 +1172,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   <select
                     value={tCat}
                     onChange={(e) => setTCat(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    className="ui-input px-3 py-2 text-[13px]"
                   >
                     {THEME_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -1192,7 +1186,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     placeholder="Frekuensi"
                     value={tFreq}
                     onChange={(e) => setTFreq(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
                   />
                   <input
                     type="text"
@@ -1200,12 +1194,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     placeholder="Kutipan anonim (tanpa nama/identitas)"
                     value={tQuote}
                     onChange={(e) => setTQuote(e.target.value)}
-                    className="sm:col-span-3 px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    className="sm:col-span-3 ui-input px-3 py-2 text-[13px]"
                   />
-                  <div className="sm:col-span-3 flex justify-end">
+                  <div className="sm:col-span-3 flex justify-end pt-2 border-t border-[#EEEEEC]">
                     <button
                       type="submit"
-                      className="px-4 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                      className="ui-btn-primary px-4 py-2 text-[12px]"
                     >
                       Simpan Kode Tema
                     </button>
@@ -1213,52 +1207,54 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 </form>
               )}
 
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="px-5 py-3 border-b border-slate-200 flex justify-between items-center">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Matriks Tema & Kutipan Anonim
+              <div className="ui-card overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#EEEEEC] flex justify-between items-center">
+                  <h3 className="text-[15px] font-semibold text-[#191919]">
+                    Matriks Tema &amp; Kutipan Anonim
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">
+                  <span className="px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EFF4F8] text-[#527DA8] border border-[#D2E0EC]">
                     Temuan Kualitatif
                   </span>
                 </div>
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-3">Kelompok FGD</th>
-                      <th className="py-2.5 px-3">Tema</th>
-                      <th className="py-2.5 px-3">Frekuensi</th>
-                      <th className="py-2.5 px-3">Kutipan Anonim</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {themes.length === 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[13px] text-left">
+                    <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                       <tr>
-                        <td
-                          colSpan={4}
-                          className="py-4 px-3 text-center text-xs text-slate-500"
-                        >
-                          Belum ada pengkodean tema kualitatif.
-                        </td>
+                        <th className="py-2.5 px-3.5">Kelompok FGD</th>
+                        <th className="py-2.5 px-3.5">Tema</th>
+                        <th className="py-2.5 px-3.5">Frekuensi</th>
+                        <th className="py-2.5 px-3.5">Kutipan Anonim</th>
                       </tr>
-                    ) : (
-                      themes.map((t) => (
-                        <tr key={t.id}>
-                          <td className="py-2.5 px-3 text-xs font-medium">
-                            {t.group_name}
-                          </td>
-                          <td className="py-2.5 px-3 text-xs font-semibold">
-                            {t.theme_category}
-                          </td>
-                          <td className="py-2.5 px-3 text-xs">{t.frequency}</td>
-                          <td className="py-2.5 px-3 text-xs italic text-slate-700">
-                            &quot;{t.anonymized_quote}&quot;
+                    </thead>
+                    <tbody className="divide-y divide-[#EEEEEC]">
+                      {themes.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="py-4 px-3.5 text-center text-[12px] text-[#737373]"
+                          >
+                            Belum ada pengkodean tema kualitatif.
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                      ) : (
+                        themes.map((t) => (
+                          <tr key={t.id} className="hover:bg-[#F7F7F5] transition-colors">
+                            <td className="py-2.5 px-3.5 text-[12px] font-medium text-[#191919]">
+                              {t.group_name}
+                            </td>
+                            <td className="py-2.5 px-3.5 text-[12px] font-medium text-[#191919]">
+                              {t.theme_category}
+                            </td>
+                            <td className="py-2.5 px-3.5 text-[12px] text-[#737373] tabular-nums">{t.frequency}</td>
+                            <td className="py-2.5 px-3.5 text-[12px] italic text-[#737373]">
+                              &quot;{t.anonymized_quote}&quot;
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}

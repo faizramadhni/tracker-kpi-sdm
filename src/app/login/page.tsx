@@ -36,66 +36,72 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4 py-8">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+    <div className="min-h-screen flex items-center justify-center bg-[#F7F7F5] px-4 py-8">
+      <div className="w-full max-w-md bg-[#FFFFFF] rounded-[12px] border border-[#E7E7E5] p-6 sm:p-8 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-[8px] bg-[#292929] text-white flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[#737373]">
               Bidang SDM Yayasan Dar el-Iman
             </p>
-            <h1 className="text-lg font-bold text-slate-900">
+            <h1 className="text-[18px] font-semibold text-[#191919] tracking-tight">
               Tracker KPI SDM-CUS-002
             </h1>
           </div>
         </div>
 
-        <p className="text-sm text-slate-600 mb-6">
+        <p className="text-[13px] text-[#737373] leading-relaxed mb-6">
           Silakan masuk menggunakan akun internal Anda untuk mengelola atau
           memantau progres KPI Tingkat Kepuasan Kerja Pegawai (Jul 2026–Jun
           2027).
         </p>
 
         {error && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">
-            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+          <div className="mb-4 flex items-start gap-2 rounded-[8px] bg-[#FBF0F0] border border-[#EED3D3] p-3 text-[13px] text-[#C45353]">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={1.75} />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label className="block text-[12px] font-medium text-[#191919] mb-1.5">
               NIY / Nama Pengguna
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+              <User
+                className="w-4 h-4 text-[#A3A3A3] absolute left-3 top-2.5"
+                strokeWidth={1.75}
+              />
               <input
                 type="text"
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Masukkan NIY (contoh: 24041541)"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="ui-input pl-9 pr-3 py-2 text-[13px]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label className="block text-[12px] font-medium text-[#191919] mb-1.5">
               Kata Sandi
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+              <Lock
+                className="w-4 h-4 text-[#A3A3A3] absolute left-3 top-2.5"
+                strokeWidth={1.75}
+              />
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan kata sandi"
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="ui-input pl-9 pr-3 py-2 text-[13px]"
               />
             </div>
           </div>
@@ -103,24 +109,24 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+            className="ui-btn-primary w-full py-2.5 px-4 text-[13px]"
           >
             {loading ? "Memverifikasi..." : "Masuk ke Sistem"}
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-slate-200">
-          <p className="text-xs font-semibold text-slate-500 mb-1.5">
-            Panduan Masuk Awal:
+        <div className="mt-6 pt-5 border-t border-[#EEEEEC]">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[#737373] mb-2">
+            Panduan Masuk Awal
           </p>
-          <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+          <div className="text-[12px] text-[#737373] bg-[#F7F7F5] p-3.5 rounded-[8px] border border-[#E7E7E5] space-y-1.5 leading-relaxed">
             <p>
-              Untuk pegawai Bidang SDM, gunakan <strong>NIY</strong> sebagai{" "}
-              <em>NIY / Nama Pengguna</em> dan <em>Kata Sandi</em> awal.
+              Untuk pegawai Bidang SDM, gunakan <strong className="font-medium text-[#191919]">NIY</strong> sebagai{" "}
+              <span className="italic">NIY / Nama Pengguna</span> dan <span className="italic">Kata Sandi</span> awal.
             </p>
-            <p className="text-slate-500">
+            <p>
               Setelah masuk, segera ubah kata sandi Anda melalui menu{" "}
-              <strong>Ubah Kata Sandi</strong> di bilah samping.
+              <strong className="font-medium text-[#191919]">Ubah Kata Sandi</strong> di bilah samping.
             </p>
           </div>
         </div>

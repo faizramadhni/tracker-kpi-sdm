@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { ClientUser } from "./AppShell";
 import CsiOptionGuide from "./CsiOptionGuide";
 import {
-  ShieldAlert,
   Lock,
   Unlock,
   CheckCircle2,
@@ -124,7 +123,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
 
   if (loading) {
     return (
-      <div className="p-6 bg-white rounded-xl border border-slate-200 text-sm text-slate-500">
+      <div className="ui-card p-6 text-[13px] text-[#737373]">
         Memuat status Gerbang Keputusan...
       </div>
     );
@@ -164,59 +163,56 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <ShieldAlert className="w-5 h-5 text-emerald-700" />
+      <div className="pb-5 border-b border-[#E7E7E5]">
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
           Gerbang Keputusan (Decision Gates A–D)
         </h1>
-        <p className="text-sm text-slate-600 mt-0.5">
-          Pengendali prasyarat sebelum analisis hasil, FGD, intervensi, dan
-          laporan akhir dapat dibuka. Persetujuan gerbang hanya dapat dilakukan
-          oleh Admin (Kepala Bidang SDM).
+        <p className="text-[13px] text-[#737373] mt-1">
+          Pengendali prasyarat sebelum analisis hasil, FGD, intervensi, dan laporan akhir dapat dibuka. Persetujuan gerbang hanya dapat dilakukan oleh Admin (Kepala Bidang SDM).
         </p>
       </div>
 
       {savingMsg && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div className="p-3 rounded-[8px] bg-[#EEF6F1] border border-[#D0E6D9] text-[13px] text-[#39835D] flex items-center gap-2 font-medium">
+          <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{savingMsg}</span>
         </div>
       )}
 
       {/* Matriks Penguncian Modul */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 className="text-base font-semibold text-slate-900 mb-3">
+      <div className="ui-card p-5">
+        <h2 className="text-[16px] font-semibold text-[#191919] pb-3 mb-4 border-b border-[#EEEEEC]">
           Status Penguncian Modul Terkait
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {moduleLocks.map((m, idx) => (
             <div
               key={idx}
-              className={`p-3.5 rounded-lg border ${
+              className={`p-4 rounded-[8px] border ${
                 m.unlocked
-                  ? "bg-emerald-50/60 border-emerald-200"
-                  : "bg-slate-50 border-slate-200"
+                  ? "bg-[#FFFFFF] border-[#D0E6D9]"
+                  : "bg-[#F7F7F5] border-[#E7E7E5]"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-slate-900">
+                <span className="text-[13px] font-medium text-[#191919]">
                   {m.name}
                 </span>
                 {m.unlocked ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                    <Unlock className="w-3 h-3" /> Terbuka
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9] shrink-0">
+                    <Unlock className="w-3 h-3" strokeWidth={1.75} /> Terbuka
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
-                    <Lock className="w-3 h-3" /> Terkunci
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] shrink-0">
+                    <Lock className="w-3 h-3" strokeWidth={1.75} /> Terkunci
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Prasyarat: <span className="font-medium">{m.req}</span>
+              <p className="text-[12px] text-[#737373] mt-1.5">
+                Prasyarat: <span className="font-medium text-[#191919]">{m.req}</span>
               </p>
               {!m.unlocked && (
-                <p className="text-xs text-amber-800 mt-1 font-medium">
+                <p className="text-[12px] text-[#B98535] mt-1 font-medium">
                   {m.lockedMsg}
                 </p>
               )}
@@ -233,43 +229,45 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
           return (
             <div
               key={g.code}
-              className={`bg-white rounded-xl border p-5 ${
-                ok ? "border-emerald-300" : "border-slate-200"
-              }`}
+              className="ui-card p-5"
             >
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-900 text-white">
+                  <div className="flex items-center gap-2.5">
+                    <span className="px-2 py-0.5 rounded-[5px] text-[11px] font-semibold bg-[#292929] text-white">
                       Gerbang {g.code}
                     </span>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-[15px] font-semibold text-[#191919]">
                       {g.title}
                     </h3>
                   </div>
-                  <p className="text-sm text-slate-600 mt-1">{g.description}</p>
+                  <p className="text-[13px] text-[#737373] mt-1.5 leading-relaxed">
+                    {g.description}
+                  </p>
                   {g.approved_by && (
-                    <p className="text-xs text-emerald-700 mt-1.5">
-                      Disetujui oleh <strong>{g.approved_by}</strong> pada{" "}
-                      {new Date(g.approved_at || "").toLocaleString("id-ID")}
+                    <p className="text-[12px] text-[#39835D] mt-2">
+                      Disetujui oleh <strong className="font-medium">{g.approved_by}</strong> pada{" "}
+                      <span className="tabular-nums">
+                        {new Date(g.approved_at || "").toLocaleString("id-ID")}
+                      </span>
                     </p>
                   )}
                 </div>
 
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 self-start ${
+                  className={`px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium shrink-0 self-start ${
                     ok
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-amber-100 text-amber-800"
+                      ? "bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9]"
+                      : "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
                   }`}
                 >
                   {ok ? "TERPENUHI" : "BELUM TERPENUHI"}
                 </span>
               </div>
 
-              <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="mt-4 pt-4 border-t border-[#EEEEEC] grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                  <label className="block text-[12px] font-medium text-[#737373] mb-1">
                     Tautan Bukti / Dokumen Persetujuan
                   </label>
                   <input
@@ -283,11 +281,11 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                       })
                     }
                     placeholder="https://... atau nomor surat keputusan"
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg disabled:bg-slate-50"
+                    className="ui-input px-3 py-1.5 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                  <label className="block text-[12px] font-medium text-[#737373] mb-1">
                     Catatan Verifikasi
                   </label>
                   <input
@@ -301,19 +299,17 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                       })
                     }
                     placeholder="Catatan persetujuan / prasyarat"
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg disabled:bg-slate-50"
+                    className="ui-input px-3 py-1.5 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
                   />
                 </div>
               </div>
 
               {isAdmin && (
-                <div className="mt-3 flex justify-end">
+                <div className="mt-3.5 flex justify-end">
                   <button
                     onClick={() => handleToggleGate(g)}
-                    className={`px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                      ok
-                        ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                        : "bg-emerald-700 hover:bg-emerald-800 text-white"
+                    className={`px-4 py-1.5 text-[12px] ${
+                      ok ? "ui-btn-secondary" : "ui-btn-primary"
                     }`}
                   >
                     {ok
@@ -330,19 +326,19 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
       {/* Pengaturan Definisi KPI & Ambang Kerahasiaan */}
       <form
         onSubmit={handleSaveSettings}
-        className="bg-white rounded-xl border border-slate-200 p-5 space-y-4"
+        className="ui-card p-5 space-y-4"
       >
-        <div className="flex items-center gap-2">
-          <Settings className="w-5 h-5 text-emerald-700" />
-          <h2 className="text-base font-semibold text-slate-900">
-            Pengaturan Definisi KPI & Ambang Kerahasiaan
+        <div className="flex items-center gap-2 pb-3 border-b border-[#EEEEEC]">
+          <Settings className="w-4 h-4 text-[#292929]" strokeWidth={1.75} />
+          <h2 className="text-[16px] font-semibold text-[#191919]">
+            Pengaturan Definisi KPI &amp; Ambang Kerahasiaan
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Definisi Resmi &quot;Puas&quot; (Menunggu Kabid SDM & Ketua Yayasan)
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              Definisi Resmi &quot;Puas&quot; (Menunggu Kabid SDM &amp; Ketua Yayasan)
             </label>
             <select
               disabled={!isAdmin}
@@ -353,7 +349,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                   kpi_satisfied_definition: e.target.value,
                 })
               }
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-50"
+              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
             >
               <option value="">-- Belum Ditetapkan --</option>
               <option value="PROPORTION">
@@ -363,7 +359,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
               Ambang CSI Minimum Puas (misal: 80)
             </label>
             <input
@@ -374,12 +370,12 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 setSettings({ ...settings, kpi_csi_threshold: e.target.value })
               }
               placeholder="Kosongkan jika belum ditetapkan"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-50"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
               Ambang Pelaporan Minimum Responden per Unit (n)
             </label>
             <input
@@ -393,12 +389,12 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                   min_respondent_threshold: e.target.value,
                 })
               }
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-50"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
               Target Response Rate Survei (%)
             </label>
             <input
@@ -414,18 +410,18 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 })
               }
               placeholder="Kosong sampai ditetapkan Admin"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-50"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
             />
           </div>
         </div>
 
         {isAdmin && (
-          <div className="flex justify-end">
+          <div className="flex justify-end pt-2 border-t border-[#EEEEEC]">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer"
+              className="ui-btn-primary px-4 py-2 text-[12px]"
             >
-              <Save className="w-4 h-4" />
+              <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
               Simpan Pengaturan
             </button>
           </div>

@@ -3,13 +3,11 @@
 import { useEffect, useState } from "react";
 import { ClientUser } from "./AppShell";
 import {
-  BarChart3,
   AlertTriangle,
   Upload,
   Download,
   Send,
   Calendar,
-  Plus,
 } from "lucide-react";
 
 interface UnitMon {
@@ -196,67 +194,73 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#E7E7E5]">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-emerald-700" />
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
             Monitoring Survei (Agregat per Unit)
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
-            Pantau tingkat partisipasi per unit kerja, unit prioritas, dan log
-            aksi dorongan tanpa data pribadi responden.
+          <p className="text-[13px] text-[#737373] mt-1">
+            Pantau tingkat partisipasi per unit kerja, unit prioritas, dan log aksi dorongan tanpa data pribadi responden.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs bg-white border border-slate-200 px-3 py-2 rounded-lg">
-          <Calendar className="w-4 h-4 text-emerald-700" />
+        <div className="inline-flex items-center gap-2 text-[12px] bg-[#FFFFFF] border border-[#E7E7E5] px-3 py-1.5 rounded-[7px] text-[#737373] shrink-0">
+          <Calendar className="w-3.5 h-3.5 text-[#737373]" strokeWidth={1.75} />
           <span>
             Penutupan Survei:{" "}
-            <strong>{settings.survey_close_date || "2026-12-09"}</strong>
+            <strong className="font-medium text-[#191919] tabular-nums">
+              {settings.survey_close_date || "2026-12-09"}
+            </strong>
           </span>
         </div>
       </div>
 
       {/* Ringkasan & Peringatan Target */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs text-slate-500">Total Partisipasi Agregat</p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">
+        <div className="ui-card p-5">
+          <p className="text-[12px] font-medium text-[#737373]">
+            Total Partisipasi Agregat
+          </p>
+          <p className="text-[26px] font-semibold text-[#191919] mt-2 tracking-tight tabular-nums leading-none">
             {totalResponded} / {totalInvited}
           </p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Response rate total: <strong>{totalRate}%</strong>
+          <p className="text-[12px] text-[#737373] mt-2 tabular-nums">
+            Response rate total: <strong className="font-medium text-[#191919]">{totalRate}%</strong>
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-xs text-slate-500">Target Response Rate</p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">
+        <div className="ui-card p-5">
+          <p className="text-[12px] font-medium text-[#737373]">
+            Target Response Rate
+          </p>
+          <p className="text-[26px] font-semibold text-[#191919] mt-2 tracking-tight tabular-nums leading-none">
             {targetRate !== null ? `${targetRate}%` : "Belum Ditetapkan"}
           </p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Diatur oleh Admin pada menu Gerbang & Pengaturan
+          <p className="text-[12px] text-[#737373] mt-2">
+            Diatur oleh Admin pada menu Gerbang &amp; Pengaturan
           </p>
         </div>
 
         <div
-          className={`rounded-xl border p-4 ${
+          className={`rounded-[10px] border p-5 ${
             belowTarget
-              ? "bg-rose-50 border-rose-200"
-              : "bg-white border-slate-200"
+              ? "bg-[#FBF0F0] border-[#EED3D3]"
+              : "bg-[#FFFFFF] border-[#E7E7E5]"
           }`}
         >
-          <p className="text-xs text-slate-500">Status Peringatan Target</p>
+          <p className="text-[12px] font-medium text-[#737373]">
+            Status Peringatan Target
+          </p>
           {belowTarget ? (
-            <div className="mt-1 flex items-start gap-2 text-rose-800">
-              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-              <div className="text-xs font-semibold">
-                Di bawah target ({totalRate}% &lt; {targetRate}%). Segera
-                lakukan aksi dorongan pada unit prioritas!
+            <div className="mt-2 flex items-start gap-2 text-[#C45353]">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+              <div className="text-[12px] font-medium leading-relaxed tabular-nums">
+                Di bawah target ({totalRate}% &lt; {targetRate}%). Segera lakukan aksi dorongan pada unit prioritas.
               </div>
             </div>
           ) : (
-            <p className="text-sm font-medium text-slate-700 mt-2">
+            <p className="text-[14px] font-medium text-[#191919] mt-2">
               {targetRate === null
                 ? "Menunggu penetapan target Admin"
                 : "Mencapai target response rate"}
@@ -266,41 +270,55 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
       </div>
 
       {msg && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+        <div className="p-3 rounded-[8px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
           {msg}
         </div>
       )}
 
       {/* Grafik Batang Response Rate per Unit */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 className="text-base font-semibold text-slate-900 mb-4">
-          Grafik Response Rate per Unit Kerja
-        </h2>
+      <div className="ui-card p-5">
+        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#EEEEEC]">
+          <h2 className="text-[16px] font-semibold text-[#191919]">
+            Grafik Response Rate per Unit Kerja
+          </h2>
+          <div className="hidden sm:flex items-center gap-4 text-[11px] text-[#737373]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#292929]" /> ≥ 50%
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#B98535]" /> &lt; 50%
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#C45353]" /> 0%
+            </span>
+          </div>
+        </div>
         {loading ? (
-          <p className="text-sm text-slate-500">Memuat data unit...</p>
+          <p className="text-[13px] text-[#737373]">Memuat data unit...</p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {units.map((u) => {
               const rate =
                 u.invited_count > 0
                   ? Math.round((u.responded_count / u.invited_count) * 100)
                   : 0;
               return (
-                <div key={u.id} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-medium text-slate-800">{u.name}</span>
-                    <span className="text-slate-600">
-                      {u.responded_count}/{u.invited_count} ({rate}%)
+                <div key={u.id} className="space-y-1.5">
+                  <div className="flex justify-between text-[12px]">
+                    <span className="font-medium text-[#191919]">{u.name}</span>
+                    <span className="text-[#737373] tabular-nums">
+                      {u.responded_count}/{u.invited_count}{" "}
+                      <span className="font-medium text-[#191919]">({rate}%)</span>
                     </span>
                   </div>
-                  <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[#F0F0EE] rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${
+                      className={`h-full rounded-full transition-all duration-300 ${
                         rate === 0
-                          ? "bg-rose-400"
+                          ? "bg-[#C45353]"
                           : rate < 50
-                            ? "bg-amber-500"
-                            : "bg-emerald-600"
+                            ? "bg-[#B98535]"
+                            : "bg-[#292929]"
                       }`}
                       style={{ width: `${Math.min(100, rate)}%` }}
                     />
@@ -317,64 +335,80 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <form
             onSubmit={handleManualSubmit}
-            className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+            className="ui-card p-5 space-y-3.5"
           >
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-[14px] font-semibold text-[#191919]">
               Update Manual Agregat per Unit
             </h2>
-            <select
-              value={unitId}
-              onChange={(e) => setUnitId(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-            >
-              {units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
+            <div>
+              <label className="block text-[12px] font-medium text-[#737373] mb-1">
+                Unit Kerja
+              </label>
+              <select
+                value={unitId}
+                onChange={(e) => setUnitId(e.target.value)}
+                className="ui-input px-3 py-2 text-[13px]"
+              >
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="grid grid-cols-2 gap-3">
-              <input
-                type="number"
-                min={0}
-                required
-                placeholder="Jumlah undangan"
-                value={invitedCount}
-                onChange={(e) => setInvitedCount(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-              <input
-                type="number"
-                min={0}
-                required
-                placeholder="Jumlah respons"
-                value={respondedCount}
-                onChange={(e) => setRespondedCount(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
+              <div>
+                <label className="block text-[12px] font-medium text-[#737373] mb-1">
+                  Jumlah Undangan
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  placeholder="0"
+                  value={invitedCount}
+                  onChange={(e) => setInvitedCount(e.target.value)}
+                  className="ui-input px-3 py-2 text-[13px] tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium text-[#737373] mb-1">
+                  Jumlah Respons
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  placeholder="0"
+                  value={respondedCount}
+                  onChange={(e) => setRespondedCount(e.target.value)}
+                  className="ui-input px-3 py-2 text-[13px] tabular-nums"
+                />
+              </div>
             </div>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer"
+              className="ui-btn-primary px-4 py-2 text-[12px]"
             >
               Simpan Data Unit
             </button>
           </form>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-            <h2 className="text-sm font-bold text-slate-900">
+          <div className="ui-card p-5 space-y-3.5">
+            <h2 className="text-[14px] font-semibold text-[#191919]">
               Impor Excel / CSV Agregat atau Export SIMAK
             </h2>
-            <p className="text-xs text-slate-600">
-              Pilih <strong>Impor Excel / CSV SIMAK</strong> untuk langsung
-              mengunggah hasil ekspor survei SIMAK format <code>.xlsx</code>,{" "}
-              <code>.xls</code>, atau <code>.csv</code> (nama &amp; email
+            <p className="text-[12px] text-[#737373] leading-relaxed">
+              Pilih <strong className="font-medium text-[#191919]">Impor Excel / CSV SIMAK</strong> untuk langsung
+              mengunggah hasil ekspor survei SIMAK format <code className="px-1 py-0.5 rounded bg-[#F7F7F5] text-[#191919]">.xlsx</code>,{" "}
+              <code className="px-1 py-0.5 rounded bg-[#F7F7F5] text-[#191919]">.xls</code>, atau{" "}
+              <code className="px-1 py-0.5 rounded bg-[#F7F7F5] text-[#191919]">.csv</code> (nama &amp; email
               otomatis dibuang), atau unggah CSV sederhana:{" "}
-              <code>unit,jumlah_undangan,jumlah_respons</code>
+              <code className="px-1 py-0.5 rounded bg-[#F7F7F5] text-[#191919]">unit,jumlah_undangan,jumlah_respons</code>
             </p>
             <div className="flex flex-wrap gap-2">
-              <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer">
-                <Upload className="w-4 h-4" />
+              <label className="ui-btn-primary px-3.5 py-2 text-[12px]">
+                <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Impor Excel / CSV Export SIMAK
                 <input
                   type="file"
@@ -383,8 +417,8 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
                   className="hidden"
                 />
               </label>
-              <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg cursor-pointer">
-                <Upload className="w-4 h-4" />
+              <label className="ui-btn-secondary px-3.5 py-2 text-[12px]">
+                <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Impor CSV Unit Sederhana
                 <input
                   type="file"
@@ -395,28 +429,26 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
               </label>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 space-y-2">
-              <p className="text-xs font-semibold text-slate-800">
+            <div className="pt-3.5 border-t border-[#EEEEEC] space-y-2">
+              <p className="text-[12px] font-medium text-[#191919]">
                 Export Daftar Pegawai Belum Mengisi (Khusus Internal SDM)
               </p>
-              <p className="text-[11px] text-slate-500">
-                Mengunduh daftar nama &amp; NIP pegawai aktif per unit yang
-                belum mengisi berdasarkan impor SIMAK terakhir (tanpa skor/jawaban
-                survei).
+              <p className="text-[11px] text-[#737373] leading-relaxed">
+                Mengunduh daftar nama &amp; NIP pegawai aktif per unit yang belum mengisi berdasarkan impor SIMAK terakhir (tanpa skor/jawaban survei).
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 pt-0.5">
                 <a
                   href="/api/employees/non-respondents?round=P1&format=xlsx"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-lg"
+                  className="ui-btn-secondary px-3 py-1.5 text-[12px]"
                 >
-                  <Download className="w-4 h-4" />
+                  <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                   Export Belum Mengisi (.xlsx)
                 </a>
                 <a
                   href="/api/employees/non-respondents?round=P1&format=csv"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg"
+                  className="ui-btn-secondary px-3 py-1.5 text-[12px]"
                 >
-                  <Download className="w-4 h-4" />
+                  <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                   Export Belum Mengisi (.csv)
                 </a>
               </div>
@@ -427,11 +459,11 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
 
       {/* Unit Prioritas & Log Aksi Dorongan */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
-          <h2 className="text-base font-semibold text-slate-900 mb-3">
+        <div className="ui-card p-5">
+          <h2 className="text-[16px] font-semibold text-[#191919] pb-3 mb-3 border-b border-[#EEEEEC]">
             Daftar Unit Prioritas (Cakupan Terendah)
           </h2>
-          <div className="space-y-2">
+          <div className="divide-y divide-[#EEEEEC]">
             {priorityUnits.map((u) => {
               const rate =
                 u.invited_count > 0
@@ -440,19 +472,19 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
               return (
                 <div
                   key={u.id}
-                  className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 text-xs"
+                  className="flex items-center justify-between py-2.5 first:pt-1 last:pb-1 text-[12px]"
                 >
                   <div>
-                    <p className="font-semibold text-slate-900">{u.name}</p>
-                    <p className="text-slate-500">
+                    <p className="font-medium text-[#191919]">{u.name}</p>
+                    <p className="text-[#737373] tabular-nums">
                       {u.responded_count} dari {u.invited_count} pegawai
                     </p>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded-full font-bold ${
+                    className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium tabular-nums ${
                       u.responded_count === 0
-                        ? "bg-rose-100 text-rose-800"
-                        : "bg-amber-100 text-amber-800"
+                        ? "bg-[#FBF0F0] text-[#C45353] border border-[#EED3D3]"
+                        : "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
                     }`}
                   >
                     {u.responded_count === 0 ? "0 Responden" : `${rate}%`}
@@ -463,18 +495,18 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-          <h2 className="text-base font-semibold text-slate-900">
+        <div className="ui-card p-5 space-y-4">
+          <h2 className="text-[16px] font-semibold text-[#191919] pb-3 border-b border-[#EEEEEC]">
             Log Aksi Dorongan (Nudge)
           </h2>
 
           {canEdit && (
-            <form onSubmit={handleAddNudge} className="space-y-2 pb-3 border-b border-slate-100">
-              <div className="grid grid-cols-2 gap-2">
+            <form onSubmit={handleAddNudge} className="space-y-2.5 pb-4 border-b border-[#EEEEEC]">
+              <div className="grid grid-cols-2 gap-2.5">
                 <select
                   value={nudgeUnitId}
                   onChange={(e) => setNudgeUnitId(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                  className="ui-input px-2.5 py-1.5 text-[12px]"
                 >
                   <option value="">Semua Unit</option>
                   {units.map((u) => (
@@ -487,7 +519,7 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
                   type="date"
                   value={nudgeDate}
                   onChange={(e) => setNudgeDate(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  className="ui-input px-2.5 py-1.5 text-[12px] tabular-nums"
                 />
               </div>
               <input
@@ -496,7 +528,7 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
                 placeholder="Tindakan dorongan (misal: Broadcast WA melalui Kepala Unit)"
                 value={nudgeAction}
                 onChange={(e) => setNudgeAction(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                className="ui-input px-2.5 py-1.5 text-[12px]"
               />
               <div className="flex gap-2">
                 <input
@@ -505,13 +537,13 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
                   placeholder="PIC"
                   value={nudgePic}
                   onChange={(e) => setNudgePic(e.target.value)}
-                  className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                  className="ui-input flex-1 px-2.5 py-1.5 text-[12px]"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                  className="ui-btn-primary px-3.5 py-1.5 text-[12px]"
                 >
-                  <Send className="w-3 h-3" /> Catat
+                  <Send className="w-3.5 h-3.5" strokeWidth={1.75} /> Catat
                 </button>
               </div>
             </form>
@@ -519,21 +551,21 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
 
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {nudgeLogs.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-[12px] text-[#737373]">
                 Belum ada aksi dorongan yang dicatat.
               </p>
             ) : (
               nudgeLogs.map((n) => (
                 <div
                   key={n.id}
-                  className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                  className="p-3 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5] text-[12px]"
                 >
-                  <div className="flex justify-between font-semibold text-slate-800">
+                  <div className="flex justify-between font-medium text-[#191919]">
                     <span>{n.unit_name || "Semua Unit"}</span>
-                    <span className="text-slate-500">{n.action_date}</span>
+                    <span className="text-[#737373] tabular-nums">{n.action_date}</span>
                   </div>
-                  <p className="text-slate-700 mt-1">{n.action_taken}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[#191919] mt-1">{n.action_taken}</p>
+                  <p className="text-[11px] text-[#737373] mt-1">
                     PIC: {n.pic}
                   </p>
                 </div>

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { ClientUser } from "./AppShell";
 import {
-  FolderCheck,
   Plus,
   Upload,
   Download,
@@ -46,10 +45,10 @@ interface UnitRow {
 }
 
 const DOC_STATUS_CLS: Record<string, string> = {
-  DIMINTA: "bg-slate-100 text-slate-700",
-  DITERIMA: "bg-blue-100 text-blue-800",
-  DIVERIFIKASI: "bg-emerald-100 text-emerald-800",
-  DITOLAK: "bg-rose-100 text-rose-800",
+  DIMINTA: "bg-[#F0F0EE] text-[#737373] border border-[#E7E7E5]",
+  DITERIMA: "bg-[#EFF4F8] text-[#527DA8] border border-[#D2E0EC]",
+  DIVERIFIKASI: "bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9]",
+  DITOLAK: "bg-[#FBF0F0] text-[#C45353] border border-[#EED3D3]",
 };
 
 export default function DokumenClient({ user }: { user: ClientUser }) {
@@ -228,26 +227,24 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#E7E7E5]">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <FolderCheck className="w-5 h-5 text-emerald-700" />
-            Pengumpulan Data & Dokumen
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
+            Pengumpulan Data &amp; Dokumen
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
-            Checklist dokumen prasyarat, verifikasi, penanda hambatan tahap,
-            dan kerangka sampel internal Bidang SDM.
+          <p className="text-[13px] text-[#737373] mt-1">
+            Checklist dokumen prasyarat, verifikasi, penanda hambatan tahap, dan kerangka sampel internal Bidang SDM.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-[7px] border border-[#E7E7E5] bg-[#F0F0EE] p-0.5">
             <button
               onClick={() => setActiveTab("docs")}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+              className={`px-3 py-1 text-[12px] font-medium rounded-[5px] transition-colors cursor-pointer ${
                 activeTab === "docs"
-                  ? "bg-emerald-700 text-white"
-                  : "text-slate-600"
+                  ? "bg-[#FFFFFF] text-[#191919] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                  : "text-[#737373] hover:text-[#191919]"
               }`}
             >
               Checklist Dokumen ({docs.length})
@@ -255,13 +252,13 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
             {isSdm && (
               <button
                 onClick={() => setActiveTab("employees")}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer flex items-center gap-1 ${
+                className={`px-3 py-1 text-[12px] font-medium rounded-[5px] transition-colors cursor-pointer flex items-center gap-1.5 ${
                   activeTab === "employees"
-                    ? "bg-emerald-700 text-white"
-                    : "text-slate-600"
+                    ? "bg-[#FFFFFF] text-[#191919] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                    : "text-[#737373] hover:text-[#191919]"
                 }`}
               >
-                <Users className="w-3.5 h-3.5" />
+                <Users className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Kerangka Sampel SDM
               </button>
             )}
@@ -270,9 +267,9 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
           {isSdm && activeTab === "docs" && (
             <button
               onClick={() => setShowAddDoc(!showAddDoc)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer"
+              className="ui-btn-primary px-3 py-1.5 text-[12px]"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
               Tambah Item
             </button>
           )}
@@ -280,33 +277,31 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
       </div>
 
       {msg && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+        <div className="p-3 rounded-[8px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
           {msg}
         </div>
       )}
 
       {!isSdm && (
-        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
-          <Lock className="w-4 h-4 shrink-0" />
-          Data kerangka sampel individu (Nama, NIP, Email) bersifat rahasia
-          internal Bidang SDM dan tidak ditampilkan untuk peran Pimpinan.
+        <div className="p-3.5 rounded-[8px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] flex items-center gap-2">
+          <Lock className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+          Data kerangka sampel individu (Nama, NIP, Email) bersifat rahasia internal Bidang SDM dan tidak ditampilkan untuk peran Pimpinan.
         </div>
       )}
 
       {activeTab === "docs" && (
         <>
           {overdueDocs.length > 0 && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-              <div className="font-bold flex items-center gap-1.5 mb-1">
-                <AlertTriangle className="w-4 h-4" />
-                Pengingat Jadwal Pengumpulan ({overdueDocs.length} dokumen lewat
-                tenggat)
+            <div className="p-4 rounded-[10px] bg-[#FBF0F0] border border-[#EED3D3] text-[12px] text-[#C45353]">
+              <div className="font-semibold flex items-center gap-1.5 mb-2">
+                <AlertTriangle className="w-4 h-4" strokeWidth={1.75} />
+                Pengingat Jadwal Pengumpulan ({overdueDocs.length} dokumen lewat tenggat)
               </div>
               <div className="flex flex-wrap gap-2">
                 {overdueDocs.map((d) => (
                   <span
                     key={d.id}
-                    className="px-2 py-0.5 rounded bg-white border border-rose-200"
+                    className="px-2.5 py-0.5 rounded-[5px] bg-[#FFFFFF] border border-[#EED3D3] tabular-nums"
                   >
                     {d.title} (Tenggat: {d.due_date})
                   </span>
@@ -318,7 +313,7 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
           {showAddDoc && isSdm && (
             <form
               onSubmit={handleAddDoc}
-              className="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+              className="ui-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
             >
               <input
                 type="text"
@@ -326,14 +321,14 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
                 placeholder="Nama dokumen / data"
                 value={docTitle}
                 onChange={(e) => setDocTitle(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
               <input
                 type="text"
                 placeholder="Kategori"
                 value={docCat}
                 onChange={(e) => setDocCat(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
               <input
                 type="text"
@@ -341,39 +336,39 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
                 placeholder="PIC"
                 value={docPic}
                 onChange={(e) => setDocPic(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
               <input
                 type="date"
                 value={docDue}
                 onChange={(e) => setDocDue(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px] tabular-nums"
               />
               <input
                 type="text"
                 placeholder="Menghambat Tahap (misal: 18)"
                 value={docBlock}
                 onChange={(e) => setDocBlock(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
               <input
                 type="text"
                 placeholder="Catatan"
                 value={docNotes}
                 onChange={(e) => setDocNotes(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
-              <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
+              <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
                 <button
                   type="button"
                   onClick={() => setShowAddDoc(false)}
-                  className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg cursor-pointer"
+                  className="ui-btn-secondary px-3 py-1.5 text-[12px]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 text-xs font-semibold bg-emerald-700 text-white rounded-lg cursor-pointer"
+                  className="ui-btn-primary px-4 py-1.5 text-[12px]"
                 >
                   Simpan Dokumen
                 </button>
@@ -381,83 +376,83 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
             </form>
           )}
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="ui-card overflow-hidden">
             {loading ? (
-              <div className="p-6 text-sm text-slate-500">Memuat dokumen...</div>
+              <div className="p-6 text-[13px] text-[#737373]">Memuat dokumen...</div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <table className="w-full text-[13px] text-left">
+                  <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                     <tr>
-                      <th className="py-3 px-3">Dokumen / Data</th>
-                      <th className="py-3 px-3">PIC</th>
-                      <th className="py-3 px-3">Tenggat / Terima</th>
-                      <th className="py-3 px-3">Hambatan</th>
-                      <th className="py-3 px-3">Status</th>
-                      <th className="py-3 px-3">Berkas</th>
-                      {isSdm && <th className="py-3 px-3">Aksi</th>}
+                      <th className="py-2.5 px-3.5">Dokumen / Data</th>
+                      <th className="py-2.5 px-3.5">PIC</th>
+                      <th className="py-2.5 px-3.5">Tenggat / Terima</th>
+                      <th className="py-2.5 px-3.5">Hambatan</th>
+                      <th className="py-2.5 px-3.5">Status</th>
+                      <th className="py-2.5 px-3.5">Berkas</th>
+                      {isSdm && <th className="py-2.5 px-3.5">Aksi</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#EEEEEC]">
                     {docs.map((d) => (
-                      <tr key={d.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-3 min-w-[230px]">
-                          <p className="font-medium text-slate-900">{d.title}</p>
-                          <p className="text-xs text-slate-500">
+                      <tr key={d.id} className="hover:bg-[#F7F7F5] transition-colors">
+                        <td className="py-3 px-3.5 min-w-[230px]">
+                          <p className="font-medium text-[#191919]">{d.title}</p>
+                          <p className="text-[12px] text-[#737373] mt-0.5">
                             {d.category} • {d.version}
                             {d.notes ? ` • ${d.notes}` : ""}
                           </p>
                         </td>
-                        <td className="py-3 px-3 text-xs text-slate-700 whitespace-nowrap">
+                        <td className="py-3 px-3.5 text-[12px] text-[#191919] whitespace-nowrap">
                           {d.pic}
                         </td>
-                        <td className="py-3 px-3 text-xs whitespace-nowrap">
-                          <div>Tenggat: {d.due_date || "-"}</div>
-                          <div className="text-emerald-700">
+                        <td className="py-3 px-3.5 text-[12px] whitespace-nowrap tabular-nums">
+                          <div className="text-[#737373]">Tenggat: {d.due_date || "-"}</div>
+                          <div className="text-[#39835D] font-medium">
                             Terima: {d.received_date || "-"}
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-xs whitespace-nowrap">
+                        <td className="py-3 px-3.5 text-[12px] whitespace-nowrap">
                           {d.blocking_stage_code ? (
-                            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">
+                            <span className="px-2 py-0.5 rounded-[5px] bg-[#FAF4E8] border border-[#EDE0C2] text-[#B98535] font-medium text-[11px]">
                               Menghambat Tahap {d.blocking_stage_code}
                             </span>
                           ) : (
-                            "-"
+                            <span className="text-[#A3A3A3]">-</span>
                           )}
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-3.5">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium whitespace-nowrap ${
                               DOC_STATUS_CLS[d.status]
                             }`}
                           >
                             {d.status}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-xs">
+                        <td className="py-3 px-3.5 text-[12px]">
                           {d.file_path ? (
                             <a
                               href={d.file_path}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
+                              className="inline-flex items-center gap-1 text-[#191919] font-medium hover:underline"
                             >
                               Lihat <ExternalLink className="w-3 h-3" />
                             </a>
                           ) : (
-                            <span className="text-slate-400">Belum ada</span>
+                            <span className="text-[#A3A3A3]">Belum ada</span>
                           )}
                         </td>
                         {isSdm && (
-                          <td className="py-3 px-3 text-xs">
+                          <td className="py-3 px-3.5 text-[12px]">
                             <div className="flex items-center gap-1.5">
                               <select
                                 value={d.status}
                                 onChange={(e) =>
                                   handleStatusChange(d, e.target.value)
                                 }
-                                className="px-2 py-1 text-xs border border-slate-300 rounded bg-white"
+                                className="ui-input px-2 py-1 text-[12px] w-auto"
                               >
                                 <option value="DIMINTA">Diminta</option>
                                 <option value="DITERIMA">Diterima</option>
@@ -469,8 +464,8 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
                                 </option>
                                 <option value="DITOLAK">Ditolak</option>
                               </select>
-                              <label className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 cursor-pointer" title="Unggah Berkas">
-                                <Upload className="w-3.5 h-3.5 text-slate-700" />
+                              <label className="ui-btn-secondary p-1.5" title="Unggah Berkas">
+                                <Upload className="w-3.5 h-3.5 text-[#191919]" strokeWidth={1.75} />
                                 <input
                                   type="file"
                                   onChange={(e) => handleDocUpload(d.id, e)}
@@ -492,26 +487,23 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
 
       {activeTab === "employees" && isSdm && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <div className="ui-card p-5 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">
+                <h2 className="text-[15px] font-semibold text-[#191919]">
                   Impor Massal Data Pegawai (Excel / CSV)
                 </h2>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Unggah daftar pegawai aktif (NIP/NIY, Nama, Email, Unit Kerja,
-                  Level Jabatan, Status, Masa Kerja). Sistem otomatis
-                  menyelaraskan unit kerja dan menghitung ulang jumlah pegawai
-                  aktif per unit. Data ini <strong>terkunci khusus Bidang SDM</strong>.
+                <p className="text-[12px] text-[#737373] mt-1 leading-relaxed">
+                  Unggah daftar pegawai aktif (NIP/NIY, Nama, Email, Unit Kerja, Level Jabatan, Status, Masa Kerja). Sistem otomatis menyelaraskan unit kerja dan menghitung ulang jumlah pegawai aktif per unit. Data ini <strong className="font-medium text-[#191919]">terkunci khusus Bidang SDM</strong>.
                 </p>
               </div>
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+              <span className="text-[12px] font-medium px-2.5 py-1 rounded-[6px] bg-[#F7F7F5] text-[#191919] border border-[#E7E7E5] shrink-0 tabular-nums">
                 Terdata: {employees.length} pegawai
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer">
-                <Upload className="w-4 h-4" />
+              <label className="ui-btn-primary px-3.5 py-2 text-[12px]">
+                <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Impor Excel / CSV Pegawai
                 <input
                   type="file"
@@ -522,16 +514,16 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
               </label>
               <a
                 href="/api/employees/template?format=xlsx"
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg"
+                className="ui-btn-secondary px-3.5 py-2 text-[12px]"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Unduh Template Excel (.xlsx)
               </a>
               <a
                 href="/api/employees/template?format=csv"
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg"
+                className="ui-btn-secondary px-3.5 py-2 text-[12px]"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Unduh Template CSV (.csv)
               </a>
             </div>
@@ -539,9 +531,9 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
 
           <form
             onSubmit={handleAddEmployee}
-            className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+            className="ui-card p-5 space-y-3.5"
           >
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-[14px] font-semibold text-[#191919]">
               Tambah / Perbarui Data Pegawai (Khusus Internal Bidang SDM)
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -551,7 +543,7 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
                 placeholder="NIP / NIY"
                 value={empNip}
                 onChange={(e) => setEmpNip(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
               <input
                 type="text"
@@ -559,19 +551,19 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
                 placeholder="Nama Lengkap"
                 value={empNama}
                 onChange={(e) => setEmpNama(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
               <input
                 type="email"
                 placeholder="Email"
                 value={empEmail}
                 onChange={(e) => setEmpEmail(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
               <select
                 value={empUnitId}
                 onChange={(e) => setEmpUnitId(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                className="ui-input px-3 py-2 text-[13px]"
               >
                 {units.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -584,7 +576,7 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
                 placeholder="Level Jabatan"
                 value={empLevel}
                 onChange={(e) => setEmpLevel(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px]"
               />
               <input
                 type="number"
@@ -592,55 +584,55 @@ export default function DokumenClient({ user }: { user: ClientUser }) {
                 placeholder="Masa Kerja (Tahun)"
                 value={empTenure}
                 onChange={(e) => setEmpTenure(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input px-3 py-2 text-[13px] tabular-nums"
               />
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-end pt-2 border-t border-[#EEEEEC]">
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer"
+                className="ui-btn-primary px-4 py-2 text-[12px]"
               >
                 Simpan Data Pegawai
               </button>
             </div>
           </form>
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="ui-card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <table className="w-full text-[13px] text-left">
+                <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                   <tr>
-                    <th className="py-2.5 px-3">NIP</th>
-                    <th className="py-2.5 px-3">Nama</th>
-                    <th className="py-2.5 px-3">Email</th>
-                    <th className="py-2.5 px-3">Unit</th>
-                    <th className="py-2.5 px-3">Level Jabatan</th>
-                    <th className="py-2.5 px-3">Masa Kerja</th>
+                    <th className="py-2.5 px-3.5">NIP</th>
+                    <th className="py-2.5 px-3.5">Nama</th>
+                    <th className="py-2.5 px-3.5">Email</th>
+                    <th className="py-2.5 px-3.5">Unit</th>
+                    <th className="py-2.5 px-3.5">Level Jabatan</th>
+                    <th className="py-2.5 px-3.5">Masa Kerja</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#EEEEEC]">
                   {employees.length === 0 ? (
                     <tr>
                       <td
                         colSpan={6}
-                        className="py-4 px-3 text-center text-slate-500 text-xs"
+                        className="py-4 px-3.5 text-center text-[#737373] text-[12px]"
                       >
                         Belum ada data pegawai yang diinput ke kerangka sampel.
                       </td>
                     </tr>
                   ) : (
                     employees.map((e) => (
-                      <tr key={e.id}>
-                        <td className="py-2.5 px-3 font-mono text-xs">{e.nip}</td>
-                        <td className="py-2.5 px-3 font-medium">{e.nama}</td>
-                        <td className="py-2.5 px-3 text-xs text-slate-600">
+                      <tr key={e.id} className="hover:bg-[#F7F7F5] transition-colors">
+                        <td className="py-2.5 px-3.5 font-mono text-[12px] text-[#737373]">{e.nip}</td>
+                        <td className="py-2.5 px-3.5 font-medium text-[#191919]">{e.nama}</td>
+                        <td className="py-2.5 px-3.5 text-[12px] text-[#737373]">
                           {e.email || "-"}
                         </td>
-                        <td className="py-2.5 px-3 text-xs">
+                        <td className="py-2.5 px-3.5 text-[12px] text-[#191919]">
                           {e.unit_name || "-"}
                         </td>
-                        <td className="py-2.5 px-3 text-xs">{e.job_level}</td>
-                        <td className="py-2.5 px-3 text-xs">
+                        <td className="py-2.5 px-3.5 text-[12px] text-[#737373]">{e.job_level}</td>
+                        <td className="py-2.5 px-3.5 text-[12px] text-[#737373] tabular-nums">
                           {e.tenure_years} th
                         </td>
                       </tr>
