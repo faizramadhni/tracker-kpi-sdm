@@ -68,12 +68,17 @@ export async function GET() {
     `
   );
 
+  const empTotals = await queryOne<{ cnt: number }>(
+    "SELECT COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif'"
+  );
   const unitTotals = await queryOne<{ total_active: number | null }>(
     "SELECT SUM(active_employees) as total_active FROM units WHERE active_employees > 0"
   );
 
   const activeEmployees = Number(
-    unitTotals?.total_active || settings.active_employees_total || 518
+    (empTotals?.cnt && empTotals.cnt > 0 ? empTotals.cnt : unitTotals?.total_active) ||
+      settings.active_employees_total ||
+      518
   );
   const hasMonitoringData = Number(monitoring?.snapshot_count || 0) > 0;
   const currentResponded = hasMonitoringData ? Number(monitoring?.responded || 0) : 125;
