@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Lock, User, AlertCircle } from "lucide-react";
+import { Lock, User, AlertCircle } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -39,8 +39,12 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-[#F7F7F5] px-4 py-8">
       <div className="w-full max-w-md bg-[#FFFFFF] rounded-[12px] border border-[#E7E7E5] p-6 sm:p-8 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-[8px] bg-[#292929] text-white flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
+          <div className="w-10 h-10 rounded-[8px] bg-[#FFFFFF] border border-[#E7E7E5] p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+            <img
+              src="/logo-sdm.png"
+              alt="Logo Bidang SDM Yayasan Dar el-Iman"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wider text-[#737373]">

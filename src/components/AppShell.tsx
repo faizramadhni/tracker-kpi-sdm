@@ -18,7 +18,6 @@ import {
   Menu,
   X,
   LogOut,
-  ShieldCheck,
   KeyRound,
   PanelLeftClose,
   PanelLeftOpen,
@@ -146,8 +145,12 @@ export default function AppShell({
           className="flex items-center gap-2.5 min-w-0"
           title="KPI SDM-CUS-002"
         >
-          <div className="w-8 h-8 rounded-[7px] bg-[#292929] text-white flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-4 h-4" strokeWidth={1.85} />
+          <div className="w-8 h-8 rounded-[7px] bg-[#FFFFFF] border border-[#E7E7E5] p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+            <img
+              src="/logo-sdm.png"
+              alt="Logo Bidang SDM Yayasan Dar el-Iman"
+              className="w-full h-full object-contain"
+            />
           </div>
           {!collapsed && (
             <div className="leading-tight min-w-0">
