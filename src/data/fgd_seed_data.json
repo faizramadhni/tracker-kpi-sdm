@@ -8,7 +8,7 @@
     "catatan": [
       "Seed ini sengaja TIDAK memuat skor atau hasil survei apa pun; field evidence_note_sdm_only dibiarkan kosong dan hanya diisi manual oleh SDM bila perlu (tidak boleh tampil di PDF fasilitator maupun role PIMPINAN/VISITOR).",
       "Validasi V-12 hanya berlaku bila Gate E disetujui.",
-      "Seluruh angka evidence berasal dari ekspor survei 10 Des 2026; butir (Q) hanya dari 320 responden yang memiliki data butir."
+      "Pemetaan level jabatan A-H: A/B (Pengurus Yayasan), C (Kepala Bidang/Divisi), D (Kepala Unit), E (Wakil), F (Bendahara/Wali Kelas), G (Guru Biasa), H (Operator: OB, Pegawai Dapur, Satpam)."
     ]
   },
   "dimensions": [
@@ -77,15 +77,14 @@
       ],
       "fgd_policy": "TIDAK_FGD",
       "alternative": "Wawancara individual terpisah",
-      "reason": "Responden 2 dari 5 pegawai; di bawah ambang n>=5"
+      "reason": "Pengurus Yayasan; jumlah kecil dan tidak digabung dengan bawahan"
     },
     {
       "code": "LVL_C",
       "levels": [
         "C"
       ],
-      "fgd_policy": "GABUNG",
-      "merge_with": "LVL_D",
+      "fgd_policy": "SESI_SENDIRI",
       "session": "FGD-7"
     },
     {
@@ -93,9 +92,8 @@
       "levels": [
         "D"
       ],
-      "fgd_policy": "GABUNG",
-      "merge_with": "LVL_C",
-      "session": "FGD-7"
+      "fgd_policy": "SESI_SENDIRI",
+      "session": "FGD-6"
     },
     {
       "code": "LVL_E",
@@ -110,17 +108,8 @@
       "levels": [
         "F"
       ],
-      "fgd_policy": "DIPECAH_2_SESI",
-      "sessions": [
-        "FGD-2",
-        "FGD-3"
-      ],
-      "subgroup_rule": {
-        "field": "jabatan",
-        "wali_kelas_pattern": "wali kelas|guru",
-        "flags": "i",
-        "others": "OPERASIONAL"
-      }
+      "fgd_policy": "SESI_SENDIRI",
+      "session": "FGD-3"
     },
     {
       "code": "LVL_G",
@@ -134,37 +123,41 @@
       ]
     },
     {
-      "code": "LVL_I",
+      "code": "LVL_H",
       "levels": [
-        "I"
+        "H"
       ],
       "fgd_policy": "SESI_SENDIRI",
-      "session": "FGD-6"
+      "session": "FGD-2"
     }
   ],
   "session_plan": [
     {
       "code": "FGD-1",
-      "label": "Level E - Koordinator/Bendahara/Kepala TU",
+      "label": "Level E - Wakil Kepala Unit",
       "job_groups": [
         "LVL_E"
       ],
       "priority": 1,
       "focus": [
-        "BENEFIT"
+        "BENEFIT",
+        "LINGKUNGAN",
+        "PENGEMBANGAN"
       ],
       "modules": [
-        "BEN"
+        "BEN",
+        "PKR",
+        "LNG"
       ],
       "duration_min": 120
     },
     {
       "code": "FGD-2",
-      "label": "Level F - Petugas operasional",
+      "label": "Level H - Operator (OB, Pegawai Dapur, Satpam)",
       "job_groups": [
-        "LVL_F"
+        "LVL_H"
       ],
-      "subgroup": "OPERASIONAL",
+      "subgroup": "OPERATOR",
       "priority": 1,
       "focus": [
         "BENEFIT",
@@ -178,11 +171,10 @@
     },
     {
       "code": "FGD-3",
-      "label": "Level F - Wali kelas",
+      "label": "Level F - Bendahara & Wali Kelas",
       "job_groups": [
         "LVL_F"
       ],
-      "subgroup": "WALI_KELAS",
       "priority": 1,
       "focus": [
         "BENEFIT",
@@ -197,7 +189,7 @@
     },
     {
       "code": "FGD-4",
-      "label": "Level G - Guru/Staf (kelompok 1)",
+      "label": "Level G - Guru (kelompok 1)",
       "job_groups": [
         "LVL_G"
       ],
@@ -214,7 +206,7 @@
     },
     {
       "code": "FGD-5",
-      "label": "Level G - Guru/Staf (kelompok 2)",
+      "label": "Level G - Guru (kelompok 2)",
       "job_groups": [
         "LVL_G"
       ],
@@ -231,25 +223,27 @@
     },
     {
       "code": "FGD-6",
-      "label": "Level I - Wali kelas/Pelaksana",
+      "label": "Level D - Kepala Unit",
       "job_groups": [
-        "LVL_I"
+        "LVL_D"
       ],
       "priority": 2,
       "focus": [
-        "LINGKUNGAN"
+        "LINGKUNGAN",
+        "PENGEMBANGAN",
+        "KOMITMEN"
       ],
       "modules": [
+        "KBJ",
         "LNG"
       ],
       "duration_min": 120
     },
     {
       "code": "FGD-7",
-      "label": "Level C/D - Kepala dan Wakil Kepala Unit",
+      "label": "Level C - Kepala Bidang / Divisi",
       "job_groups": [
-        "LVL_C",
-        "LVL_D"
+        "LVL_C"
       ],
       "priority": 3,
       "focus": [
@@ -259,7 +253,8 @@
       ],
       "modules": [
         "KBJ",
-        "LNG"
+        "LNG",
+        "PKR"
       ],
       "duration_min": 120
     }
@@ -661,7 +656,7 @@
       "code": "BEN-06",
       "dimension": "BENEFIT",
       "module": "BEN",
-      "core_question": "Waktu kerja dan beban di unit Ustadz/Ustadzah, seperti jaga, lembur, atau tugas tambahan, apakah terasa sebanding?",
+      "core_question": "Waktu kerja dan beban di unit Bapak/Ibu (seperti jaga malam, dapur, kebersihan, lembur, atau tugas tambahan), apakah terasa sebanding dengan penghasilan?",
       "applies_to_sessions": [
         "FGD-2"
       ],
@@ -671,9 +666,9 @@
       "decision_question": [
         "K1"
       ],
-      "purpose": "Beban kerja dan lembur",
+      "purpose": "Beban kerja dan lembur operator (OB, dapur, satpam)",
       "phase": "PENDALAMAN",
-      "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
+      "probing_notes": "Gunakan bahasa sederhana; gali contoh jaga malam, dapur, lembur. Bedakan belum paham sistem vs paham tetapi merasa belum sesuai.",
       "evidence_note_sdm_only": null,
       "core_for_sessions": [
         {
@@ -711,10 +706,6 @@
         {
           "session": "FGD-2",
           "sort_order": 4
-        },
-        {
-          "session": "FGD-6",
-          "sort_order": 6
         }
       ],
       "sort_order": 7
@@ -750,6 +741,8 @@
       "core_question": "Ketika rekan atau bawahan bertanya tentang gaji atau tunjangan, apa yang paling sering ditanyakan dan bagaimana biasanya dijawab?",
       "applies_to_sessions": [
         "FGD-1",
+        "FGD-3",
+        "FGD-6",
         "FGD-7"
       ],
       "linked_survey_items": [
@@ -758,14 +751,18 @@
       "decision_question": [
         "K1"
       ],
-      "purpose": "Titik kebingungan umum; peran TU/koordinator sebagai penerima pertanyaan pertama",
+      "purpose": "Titik kebingungan umum; peran Bendahara/Wakil/Pimpinan sebagai penerima pertanyaan pertama",
       "phase": "PENDALAMAN",
       "probing_notes": "Bedakan: belum paham sistem vs paham tetapi merasa belum sesuai. Gali contoh, dampak, yang sudah dicoba. Jangan membantah kebijakan; jangan menyebut angka gaji.",
       "evidence_note_sdm_only": null,
       "core_for_sessions": [
         {
           "session": "FGD-1",
-          "sort_order": 5
+          "sort_order": 4
+        },
+        {
+          "session": "FGD-3",
+          "sort_order": 4
         }
       ],
       "sort_order": 9
@@ -825,16 +822,12 @@
       "evidence_note_sdm_only": null,
       "core_for_sessions": [
         {
-          "session": "FGD-1",
-          "sort_order": 6
-        },
-        {
           "session": "FGD-2",
           "sort_order": 5
         },
         {
           "session": "FGD-3",
-          "sort_order": 4
+          "sort_order": 5
         },
         {
           "session": "FGD-4",
@@ -898,7 +891,7 @@
       "core_for_sessions": [
         {
           "session": "FGD-1",
-          "sort_order": 7
+          "sort_order": 5
         },
         {
           "session": "FGD-4",
@@ -967,7 +960,7 @@
       "core_for_sessions": [
         {
           "session": "FGD-3",
-          "sort_order": 5
+          "sort_order": 6
         },
         {
           "session": "FGD-4",
@@ -1031,15 +1024,11 @@
       "core_for_sessions": [
         {
           "session": "FGD-3",
-          "sort_order": 6
+          "sort_order": 7
         },
         {
           "session": "FGD-4",
           "sort_order": 4
-        },
-        {
-          "session": "FGD-6",
-          "sort_order": 7
         },
         {
           "session": "FGD-5",
@@ -1125,8 +1114,10 @@
       "code": "PKR-09",
       "dimension": "PENGEMBANGAN",
       "module": "PKR",
-      "core_question": "Sebagai atasan, kendala apa yang Ustadz/Ustadzah hadapi dalam memberi umpan balik dan bimbingan kepada bawahan?",
+      "core_question": "Sebagai atasan/pimpinan, kendala apa yang Ustadz/Ustadzah hadapi dalam memberi umpan balik dan bimbingan kepada bawahan?",
       "applies_to_sessions": [
+        "FGD-1",
+        "FGD-6",
         "FGD-7"
       ],
       "linked_survey_items": [
@@ -1135,14 +1126,22 @@
       "decision_question": [
         "K4"
       ],
-      "purpose": "Kapasitas atasan memberi umpan balik",
+      "purpose": "Kapasitas pimpinan bidang/unit/wakil memberi umpan balik",
       "phase": "PENDALAMAN",
       "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
       "evidence_note_sdm_only": null,
       "core_for_sessions": [
         {
-          "session": "FGD-7",
+          "session": "FGD-1",
+          "sort_order": 6
+        },
+        {
+          "session": "FGD-6",
           "sort_order": 7
+        },
+        {
+          "session": "FGD-7",
+          "sort_order": 8
         }
       ],
       "sort_order": 21
@@ -1171,10 +1170,6 @@
       "core_for_sessions": [
         {
           "session": "FGD-6",
-          "sort_order": 1
-        },
-        {
-          "session": "FGD-7",
           "sort_order": 3
         }
       ],
@@ -1204,10 +1199,6 @@
       "core_for_sessions": [
         {
           "session": "FGD-6",
-          "sort_order": 2
-        },
-        {
-          "session": "FGD-7",
           "sort_order": 4
         }
       ],
@@ -1232,12 +1223,7 @@
       "phase": "PENDALAMAN",
       "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
       "evidence_note_sdm_only": null,
-      "core_for_sessions": [
-        {
-          "session": "FGD-6",
-          "sort_order": 3
-        }
-      ],
+      "core_for_sessions": [],
       "sort_order": 24
     },
     {
@@ -1267,23 +1253,27 @@
       "core_for_sessions": [
         {
           "session": "FGD-1",
-          "sort_order": 8
+          "sort_order": 7
         },
         {
           "session": "FGD-3",
-          "sort_order": 7
+          "sort_order": 8
         },
         {
           "session": "FGD-4",
           "sort_order": 8
         },
         {
-          "session": "FGD-7",
+          "session": "FGD-5",
+          "sort_order": 8
+        },
+        {
+          "session": "FGD-6",
           "sort_order": 5
         },
         {
-          "session": "FGD-5",
-          "sort_order": 8
+          "session": "FGD-7",
+          "sort_order": 6
         }
       ],
       "sort_order": 25
@@ -1311,8 +1301,12 @@
       "evidence_note_sdm_only": null,
       "core_for_sessions": [
         {
-          "session": "FGD-7",
+          "session": "FGD-6",
           "sort_order": 6
+        },
+        {
+          "session": "FGD-7",
+          "sort_order": 7
         }
       ],
       "sort_order": 26
@@ -1345,14 +1339,6 @@
         {
           "session": "FGD-2",
           "sort_order": 6
-        },
-        {
-          "session": "FGD-3",
-          "sort_order": 8
-        },
-        {
-          "session": "FGD-6",
-          "sort_order": 4
         }
       ],
       "sort_order": 27
@@ -1381,10 +1367,6 @@
         {
           "session": "FGD-2",
           "sort_order": 7
-        },
-        {
-          "session": "FGD-6",
-          "sort_order": 5
         }
       ],
       "sort_order": 28
@@ -1417,10 +1399,6 @@
         {
           "session": "FGD-2",
           "sort_order": 8
-        },
-        {
-          "session": "FGD-6",
-          "sort_order": 8
         }
       ],
       "sort_order": 29
@@ -1431,6 +1409,8 @@
       "module": "KBJ",
       "core_question": "Keluhan apa dari tim yang paling sering sampai kepada Ustadz/Ustadzah? Bagaimana biasanya Ustadz/Ustadzah menanggapinya?",
       "applies_to_sessions": [
+        "FGD-1",
+        "FGD-6",
         "FGD-7"
       ],
       "linked_survey_items": [
@@ -1441,11 +1421,19 @@
         "K5",
         "K6"
       ],
-      "purpose": "Gambaran keluhan dari sudut pimpinan unit",
+      "purpose": "Gambaran keluhan dari sudut pimpinan bidang/unit/wakil",
       "phase": "PENDALAMAN",
       "probing_notes": "Minta contoh situasi (bukan orang); tanyakan apa yang membantu dan menyulitkan; gali mengapa 3 lapis.",
       "evidence_note_sdm_only": null,
       "core_for_sessions": [
+        {
+          "session": "FGD-1",
+          "sort_order": 8
+        },
+        {
+          "session": "FGD-6",
+          "sort_order": 1
+        },
         {
           "session": "FGD-7",
           "sort_order": 1
@@ -1457,8 +1445,10 @@
       "code": "KBJ-02",
       "dimension": "LINGKUNGAN",
       "module": "KBJ",
-      "core_question": "Dalam menerapkan kebijakan SDM, bagian mana yang paling sulit dijelaskan atau dilaksanakan di unit?",
+      "core_question": "Dalam menerapkan kebijakan SDM, bagian mana yang paling sulit dijelaskan atau dilaksanakan di unit/bidang?",
       "applies_to_sessions": [
+        "FGD-1",
+        "FGD-6",
         "FGD-7"
       ],
       "linked_survey_items": [
@@ -1473,6 +1463,10 @@
       "evidence_note_sdm_only": null,
       "core_for_sessions": [
         {
+          "session": "FGD-6",
+          "sort_order": 2
+        },
+        {
           "session": "FGD-7",
           "sort_order": 2
         }
@@ -1485,6 +1479,8 @@
       "module": "KBJ",
       "core_question": "Dukungan apa dari Bidang SDM yang paling membantu, dan apa yang masih kurang?",
       "applies_to_sessions": [
+        "FGD-1",
+        "FGD-6",
         "FGD-7"
       ],
       "linked_survey_items": [
@@ -1499,8 +1495,12 @@
       "evidence_note_sdm_only": null,
       "core_for_sessions": [
         {
-          "session": "FGD-7",
+          "session": "FGD-6",
           "sort_order": 8
+        },
+        {
+          "session": "FGD-7",
+          "sort_order": 3
         }
       ],
       "sort_order": 32
@@ -1511,6 +1511,8 @@
       "module": "KBJ",
       "core_question": "Bagaimana Ustadz/Ustadzah menjaga komitmen dan motivasi tim ketika sumber daya terbatas?",
       "applies_to_sessions": [
+        "FGD-1",
+        "FGD-6",
         "FGD-7"
       ],
       "linked_survey_items": [
@@ -1523,15 +1525,21 @@
       "phase": "PENDALAMAN",
       "probing_notes": "Minta contoh perilaku yang terlihat; hindari menilai individu.",
       "evidence_note_sdm_only": null,
-      "core_for_sessions": [],
+      "core_for_sessions": [
+        {
+          "session": "FGD-7",
+          "sort_order": 4
+        }
+      ],
       "sort_order": 33
     },
     {
       "code": "KBJ-05",
       "dimension": "PENGEMBANGAN",
       "module": "KBJ",
-      "core_question": "Bagaimana Ustadz/Ustadzah menilai kesiapan calon pemimpin berikutnya di unit?",
+      "core_question": "Bagaimana Ustadz/Ustadzah menilai kesiapan calon pemimpin berikutnya di bidang/unit?",
       "applies_to_sessions": [
+        "FGD-6",
         "FGD-7"
       ],
       "linked_survey_items": [
@@ -1545,7 +1553,12 @@
       "phase": "PENDALAMAN",
       "probing_notes": "Gali apa yang diketahui vs yang dialami; minta contoh tanpa nama; tanyakan hambatan (waktu, biaya, informasi, izin).",
       "evidence_note_sdm_only": null,
-      "core_for_sessions": [],
+      "core_for_sessions": [
+        {
+          "session": "FGD-7",
+          "sort_order": 5
+        }
+      ],
       "sort_order": 34
     },
     {

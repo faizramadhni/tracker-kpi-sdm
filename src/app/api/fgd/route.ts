@@ -284,15 +284,15 @@ export async function POST(req: NextRequest) {
               (g) => g.name.trim().toLowerCase() === targetLower
             );
             if (!matched) {
-              // Padankan nama kelompok deskriptif ke kelompok Level DB (A-I) jika tersedia
+              // Padankan nama kelompok deskriptif ke kelompok Level DB (A-H) jika tersedia
               const aliasRules: Array<[RegExp, string]> = [
-                [/pimpinan yayasan|kabid|kepala bidang/, "level a & b"],
-                [/kepala unit|mudir|kabag|kepala bagian/, "level c"],
-                [/wakil/, "level d"],
-                [/koordinator|pengawas|bendahara|tata usaha/, "level e"],
-                [/keamanan|kebersihan|tendik|administrasi|operasional/, "level f"],
-                [/wali kelas|ustadz|guru|pendidik/, "level g"],
-                [/pendukung|kontrak khusus/, "level i"],
+                [/pengurus|yayasan/, "level a & b"],
+                [/kabid|kepala bidang|divisi/, "level c"],
+                [/kepala unit|mudir/, "level d"],
+                [/wakil/, "level e"],
+                [/bendahara|wali kelas|administrasi|tu/, "level f"],
+                [/guru|ustadz|pendidik/, "level g"],
+                [/operator|ob|dapur|satpam|keamanan|kebersihan|sarpras/, "level h"],
               ];
               for (const [re, targetGroupKey] of aliasRules) {
                 if (re.test(targetLower)) {

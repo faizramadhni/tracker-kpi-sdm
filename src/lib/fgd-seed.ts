@@ -17,23 +17,23 @@ const GROUP_META_BY_CODE: Record<
   LVL_AB: {
     name: "Level A & B (Tidak FGD)",
     legacyName: "Level A & B",
-    desc: "Pimpinan Yayasan & Kepala Bidang (Level A, B) — Wawancara individual terpisah (n < 5)",
-    mappedLevels: "A, B, Kepala Bidang SDM",
+    desc: "Pengurus Yayasan (Level A, B) — Wawancara individual terpisah",
+    mappedLevels: "A, B",
     target: 5,
     order: 1,
   },
   LVL_C: {
     name: "Level C",
     legacyName: "Level C",
-    desc: "Kepala Bagian / Kepala Unit / Mudir (Level C) — Gabung dengan Level D (FGD-7)",
-    mappedLevels: "C, Kepala Bagian Recruitment dan Pengembangan, Kepala Bagian Legal Personalia",
+    desc: "Kepala Bidang / Divisi (Level C) — Sesi FGD-7",
+    mappedLevels: "C, Kepala Bidang SDM, Kepala Bagian Recruitment dan Pengembangan, Kepala Bagian Legal Personalia",
     target: 10,
     order: 2,
   },
   LVL_D: {
     name: "Level D",
     legacyName: "Level D",
-    desc: "Wakil Kepala Unit / Struktural Menengah (Level D) — Gabung dengan Level C (FGD-7)",
+    desc: "Kepala Unit (Level D) — Sesi FGD-6",
     mappedLevels: "D",
     target: 10,
     order: 3,
@@ -41,7 +41,7 @@ const GROUP_META_BY_CODE: Record<
   LVL_E: {
     name: "Level E",
     legacyName: "Level E",
-    desc: "Koordinator / Pengawas / Bendahara / Kepala TU (Level E) — Sesi FGD-1",
+    desc: "Wakil Kepala Unit (Level E) — Sesi FGD-1",
     mappedLevels: "E",
     target: 10,
     order: 4,
@@ -49,7 +49,7 @@ const GROUP_META_BY_CODE: Record<
   LVL_F: {
     name: "Level F",
     legacyName: "Level F",
-    desc: "Petugas Operasional (FGD-2) & Wali Kelas (FGD-3)",
+    desc: "Bendahara & Wali Kelas (Level F) — Sesi FGD-3",
     mappedLevels: "F",
     target: 10,
     order: 5,
@@ -57,16 +57,16 @@ const GROUP_META_BY_CODE: Record<
   LVL_G: {
     name: "Level G",
     legacyName: "Level G",
-    desc: "Pendidik / Asatidz-Ustadzah & Staf Fungsional (FGD-4 & FGD-5)",
+    desc: "Guru Biasa / Pendidik (Level G) — Sesi FGD-4 & FGD-5",
     mappedLevels: "G, Staff Bidang SDM",
     target: 10,
     order: 6,
   },
-  LVL_I: {
-    name: "Level I",
-    legacyName: "Level I",
-    desc: "Wali Kelas / Tenaga Pendukung / Pelaksana (Level I) — Sesi FGD-6",
-    mappedLevels: "I",
+  LVL_H: {
+    name: "Level H",
+    legacyName: "Level H",
+    desc: "Operator: OB, Pegawai Dapur, Satpam (Level H) — Sesi FGD-2",
+    mappedLevels: "H",
     target: 10,
     order: 7,
   },
@@ -127,24 +127,56 @@ export async function upsertFgdSeed(pool: Pool): Promise<{
     if (existingByCode.length > 0) {
       await pool.execute(
         `UPDATE fgd_job_groups
-         SET fgd_policy = ?, alternative_policy = ?, policy_reason = ?,
+         SET name = COALESCE(?, name),
+             level_mapping_desc = COALESCE(?, level_mapping_desc),
+             mapped_job_levels = COALESCE(?, mapped_job_levels),
+             target_participants = COALESCE(?, target_participants),
+             sort_order = COALESCE(?, sort_order),
+             fgd_policy = ?, alternative_policy = ?, policy_reason = ?,
              merge_with = ?, session_codes = ?, subgroup_rule_json = ?
          WHERE id = ?`,
-        [g.fgd_policy, altPolicy, reason, mergeWith, sessionsList, subgroupRuleJson, existingByCode[0].id]
+        [
+          meta?.name ?? null,
+          meta?.desc ?? null,
+          meta?.mappedLevels ?? null,
+          meta?.target ?? null,
+          meta?.order ?? null,
+          g.fgd_policy,
+          altPolicy,
+          reason,
+          mergeWith,
+          sessionsList,
+          subgroupRuleJson,
+          existingByCode[0].id,
+        ]
       );
     } else if (meta) {
+      const legacyLookupNames =
+        g.code === "LVL_H"
+          ? [meta.legacyName, meta.name, "Level I"]
+          : [meta.legacyName, meta.name];
+      const placeholders = legacyLookupNames.map(() => "?").join(", ");
       const [existingLegacy] = await pool.query<RowDataPacket[]>(
-        "SELECT id FROM fgd_job_groups WHERE name = ? OR name = ?",
-        [meta.legacyName, meta.name]
+        `SELECT id FROM fgd_job_groups WHERE name IN (${placeholders}) ${
+          g.code === "LVL_H" ? "OR code = 'LVL_I'" : ""
+        }`,
+        legacyLookupNames
       );
       if (existingLegacy.length > 0) {
         await pool.execute(
           `UPDATE fgd_job_groups
-           SET code = ?, fgd_policy = ?, alternative_policy = ?, policy_reason = ?,
+           SET code = ?, name = ?, level_mapping_desc = ?, mapped_job_levels = ?,
+               target_participants = ?, sort_order = ?,
+               fgd_policy = ?, alternative_policy = ?, policy_reason = ?,
                merge_with = ?, session_codes = ?, subgroup_rule_json = ?
            WHERE id = ?`,
           [
             g.code,
+            meta.name,
+            meta.desc,
+            meta.mappedLevels,
+            meta.target,
+            meta.order,
             g.fgd_policy,
             altPolicy,
             reason,
@@ -278,11 +310,15 @@ export async function importFgdSeedIfNeeded(pool: Pool): Promise<void> {
   const [protoRows] = await pool.query<RowDataPacket[]>(
     "SELECT COUNT(*) as cnt FROM fgd_protocol_configs"
   );
+  const [lvlHRows] = await pool.query<RowDataPacket[]>(
+    "SELECT COUNT(*) as cnt FROM fgd_job_groups WHERE code = 'LVL_H'"
+  );
 
   const needsImport =
     Number(planRows[0]?.cnt ?? 0) === 0 ||
     Number(qRows[0]?.cnt ?? 0) === 0 ||
-    Number(protoRows[0]?.cnt ?? 0) === 0;
+    Number(protoRows[0]?.cnt ?? 0) === 0 ||
+    Number(lvlHRows[0]?.cnt ?? 0) === 0;
 
   if (needsImport) {
     await upsertFgdSeed(pool);

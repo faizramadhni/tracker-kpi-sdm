@@ -596,15 +596,15 @@ async function seedDatabase(pool: Pool): Promise<void> {
     );
   }
 
-  // 7. FGD Job Groups (berbasis level jabatan database A-I)
+  // 7. FGD Job Groups (berbasis level jabatan database A-H)
   const groupsToSeed: Array<[string, string, string, number, number]> = [
-    ["Level A & B", "Pimpinan Yayasan & Kepala Bidang (Level A, B)", "A, B, Kepala Bidang SDM", 5, 1],
-    ["Level C", "Kepala Bagian / Kepala Unit / Mudir (Level C)", "C, Kepala Bagian Recruitment dan Pengembangan, Kepala Bagian Legal Personalia", 8, 2],
-    ["Level D", "Wakil Kepala Unit / Struktural Menengah (Level D)", "D", 8, 3],
-    ["Level E", "Koordinator / Pengawas / Staf Senior (Level E)", "E", 8, 4],
-    ["Level F", "Tenaga Kependidikan, Administrasi, Operasional & Keamanan (Level F)", "F", 10, 5],
-    ["Level G", "Pendidik / Asatidz-Ustadzah & Staf Fungsional (Level G)", "G, Staff Bidang SDM", 12, 6],
-    ["Level I", "Tenaga Pendukung / Kontrak Khusus (Level I)", "I", 8, 7],
+    ["Level A & B", "Pengurus Yayasan (Level A, B)", "A, B", 5, 1],
+    ["Level C", "Kepala Bidang / Divisi (Level C)", "C, Kepala Bidang SDM, Kepala Bagian Recruitment dan Pengembangan, Kepala Bagian Legal Personalia", 10, 2],
+    ["Level D", "Kepala Unit (Level D)", "D", 10, 3],
+    ["Level E", "Wakil Kepala Unit (Level E)", "E", 10, 4],
+    ["Level F", "Bendahara & Wali Kelas (Level F)", "F", 10, 5],
+    ["Level G", "Guru Biasa / Pendidik (Level G)", "G, Staff Bidang SDM", 10, 6],
+    ["Level H", "Operator: OB, Pegawai Dapur, Satpam (Level H)", "H", 10, 7],
   ];
   for (const grp of groupsToSeed) {
     await pool.execute(

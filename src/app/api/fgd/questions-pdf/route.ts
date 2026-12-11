@@ -233,13 +233,13 @@ export async function GET(req: NextRequest) {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(9.5);
       doc.setTextColor(25, 25, 25);
-      doc.text("Catatan Bahasa (FGD-2 Operasional):", marginX, y);
+      doc.text("Catatan Bahasa (FGD-2 Level H - Operator: OB, Pegawai Dapur, Satpam):", marginX, y);
       y += 12;
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
       doc.setTextColor(80, 80, 80);
       const noteLines = doc.splitTextToSize(
-        "Gunakan kalimat pendek dan contoh konkret (jaga malam, lembur, jam istirahat). Ganti istilah 'sistem pengupahan' dengan 'cara gaji dan tunjangan dihitung'. Beri opsi jawab lisan.",
+        "Gunakan kalimat pendek dan contoh konkret (OB, pegawai dapur, satpam, jaga malam, lembur, jam istirahat). Ganti istilah 'sistem pengupahan' dengan 'cara gaji dan tunjangan dihitung'. Beri opsi jawab lisan.",
         maxWidth
       );
       doc.text(noteLines, marginX, y);
