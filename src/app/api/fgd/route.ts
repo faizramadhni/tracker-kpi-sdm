@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { execute, getDb, queryAll, queryOne, logAudit } from "@/lib/db";
 import { upsertFgdSeed } from "@/lib/fgd-seed";
-import { buildStratifiedGroupRecommendations } from "@/lib/fgd-selection";
+import {
+  buildStratifiedGroupRecommendations,
+  type UnitSelectionMeta,
+  type UnitSatisfactionTier,
+} from "@/lib/fgd-selection";
 
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
@@ -49,17 +53,78 @@ export async function GET(req: NextRequest) {
         nip: string;
         nama: string;
         job_level: string;
+        unit_id: number | null;
         unit_name: string | null;
         tenure_years: number | null;
       }>(
         `
-        SELECT e.nip, e.nama, e.job_level, COALESCE(u.name, '-') as unit_name, e.tenure_years
+        SELECT e.nip, e.nama, e.job_level, e.unit_id, COALESCE(u.name, '-') as unit_name, e.tenure_years
         FROM employees e
         LEFT JOIN units u ON e.unit_id = u.id
         WHERE e.is_active = 1 AND e.employment_status = 'Aktif'
         ORDER BY u.name ASC, e.nama ASC
       `
       );
+
+  // Hitung strata kepuasan agregat unit (RENDAH/SEDANG/TINGGI) & klasifikasi Unit Kecil (tanpa skor individu)
+  const unitMetaById: Record<number, UnitSelectionMeta> = {};
+  if (!isPimpinan) {
+    const thresholdRow = await queryOne<{ value: string }>(
+      "SELECT value FROM system_settings WHERE `key` = 'min_respondent_threshold'"
+    );
+    const minThreshold = Number(thresholdRow?.value || 5);
+
+    const allUnits = await queryAll<{
+      id: number;
+      active_employees: number;
+    }>("SELECT id, active_employees FROM units");
+
+    const activeSizes = allUnits
+      .map((u) => Number(u.active_employees || 0))
+      .filter((n) => n > 0)
+      .sort((a, b) => a - b);
+    const medianSize =
+      activeSizes.length > 0
+        ? activeSizes[Math.floor(activeSizes.length / 2)]
+        : 40;
+
+    const unitAggs = await queryAll<{
+      unit_id: number;
+      avg_csi: number | null;
+      respondent_count: number;
+    }>(
+      `SELECT unit_id, avg_csi, respondent_count
+       FROM survey_aggregate_results
+       WHERE round = 'P1'
+         AND unit_id IS NOT NULL
+         AND dimension = 'Ringkasan CSI Unit'
+         AND avg_csi IS NOT NULL`
+    );
+
+    const validAggs = unitAggs
+      .filter((a) => Number(a.respondent_count || 0) >= minThreshold && a.avg_csi !== null)
+      .sort((a, b) => Number(a.avg_csi) - Number(b.avg_csi));
+
+    const tierByUnitId = new Map<number, UnitSatisfactionTier>();
+    if (validAggs.length > 0) {
+      const third = Math.max(1, Math.ceil(validAggs.length / 3));
+      validAggs.forEach((a, idx) => {
+        let tier: UnitSatisfactionTier = "TINGGI";
+        if (idx < third) tier = "RENDAH";
+        else if (idx < third * 2) tier = "SEDANG";
+        tierByUnitId.set(Number(a.unit_id), tier);
+      });
+    }
+
+    for (const u of allUnits) {
+      const size = Number(u.active_employees || 0);
+      unitMetaById[u.id] = {
+        tier: tierByUnitId.get(u.id) || "UMUM",
+        isSmallUnit: size > 0 && size <= medianSize,
+        activeEmployees: size,
+      };
+    }
+  }
 
   const groups = rawGroups.map((g) => {
     const mapped = (g.mapped_job_levels || "")
@@ -84,6 +149,7 @@ export async function GET(req: NextRequest) {
           fgdPolicy: g.fgd_policy ?? null,
           sessionCodesRaw: g.session_codes ?? null,
           targetParticipants: Number(g.target_participants || 10),
+          unitMetaById,
           seed: selectionSeed,
         });
     return {

@@ -202,7 +202,27 @@ export default function FgdGroupCandidatesPanel({
                                 <p className="font-mono text-[10px] text-[#737373]">{p.nip}</p>
                               </td>
                               <td className="py-1.5 px-2 text-[#737373] align-top">
-                                {p.unit_name}
+                                <p className="text-[#191919]">{p.unit_name}</p>
+                                <div className="flex flex-wrap gap-1 mt-0.5">
+                                  {p.unit_tier && p.unit_tier !== "UMUM" && (
+                                    <span
+                                      className={`px-1 py-0.2 rounded text-[9px] font-medium ${
+                                        p.unit_tier === "RENDAH"
+                                          ? "bg-[#FDF2F2] text-[#B42318] border border-[#F9D7D7]"
+                                          : p.unit_tier === "SEDANG"
+                                          ? "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
+                                          : "bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9]"
+                                      }`}
+                                    >
+                                      Unit {p.unit_tier === "RENDAH" ? "Rendah" : p.unit_tier === "SEDANG" ? "Sedang" : "Tinggi"}
+                                    </span>
+                                  )}
+                                  {p.is_small_unit && (
+                                    <span className="px-1 py-0.2 rounded text-[9px] font-medium bg-[#EFF4F8] text-[#527DA8] border border-[#D2E0EC]">
+                                      Unit Kecil
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-1.5 px-2 text-[#737373] align-top">
                                 {p.reason}
