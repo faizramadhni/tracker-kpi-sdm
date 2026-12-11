@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   }>("SELECT * FROM fgd_job_groups ORDER BY sort_order ASC, id ASC");
 
   const jobLevels = await queryAll<{ job_level: string; cnt: number }>(
-    "SELECT job_level, COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif' GROUP BY job_level ORDER BY cnt DESC, job_level ASC"
+    "SELECT job_level, COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif' GROUP BY job_level ORDER BY job_level ASC"
   );
 
   const levelCountMap = new Map<string, number>();
