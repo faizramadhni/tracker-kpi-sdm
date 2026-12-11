@@ -40,35 +40,49 @@ export default function PelaporanClient() {
     setExporting(true);
     try {
       const doc = new jsPDF({ unit: "pt", format: "a4" });
+      const marginX = 50;
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const maxWidth = pageWidth - marginX * 2;
       let y = 50;
-      const maxWidth = 495;
 
+      doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
-      doc.text("Laporan KPI SDM-CUS-002 (Tingkat Kepuasan Kerja Pegawai)", 50, y);
-      y += 18;
+      const headerTitle = doc.splitTextToSize(
+        "Laporan KPI SDM-CUS-002 (Tingkat Kepuasan Kerja Pegawai)",
+        maxWidth
+      ) as string[];
+      doc.text(headerTitle, marginX, y);
+      y += headerTitle.length * 18;
+
+      doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      doc.text("Bidang SDM Yayasan Dar el-Iman • Periode Jul 2026 - Jun 2027", 50, y);
-      y += 24;
+      const headerSub = doc.splitTextToSize(
+        "Bidang SDM Yayasan Dar el-Iman • Periode Jul 2026 - Jun 2027",
+        maxWidth
+      ) as string[];
+      doc.text(headerSub, marginX, y);
+      y += headerSub.length * 14 + 12;
 
       for (const sec of sections) {
-        if (y > 750) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        const titleLines = doc.splitTextToSize(sec.title, maxWidth) as string[];
+        if (y + titleLines.length * 16 > 780) {
           doc.addPage();
           y = 50;
         }
-        doc.setFontSize(11);
-        doc.setFont("helvetica", "bold");
-        doc.text(sec.title, 50, y);
-        y += 16;
+        doc.text(titleLines, marginX, y);
+        y += titleLines.length * 15 + 3;
 
-        doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
         const lines = doc.splitTextToSize(sec.content, maxWidth) as string[];
         for (const line of lines) {
           if (y > 780) {
             doc.addPage();
             y = 50;
           }
-          doc.text(line, 50, y);
+          doc.text(line, marginX, y);
           y += 14;
         }
         y += 10;

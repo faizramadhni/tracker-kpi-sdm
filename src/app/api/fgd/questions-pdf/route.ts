@@ -197,32 +197,34 @@ export async function GET(req: NextRequest) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14);
     doc.setTextColor(25, 25, 25);
-    doc.text(
+    const titleLines = doc.splitTextToSize(
       cleanPdfText(`PANDUAN FASILITATOR ${plan.code}: ${plan.label}`),
-      marginX,
-      y
+      maxWidth
     );
-    y += 18;
+    doc.text(titleLines, marginX, y);
+    y += titleLines.length * 17 + 2;
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
     doc.setTextColor(115, 115, 115);
-    doc.text(
+    const metaLines = doc.splitTextToSize(
       cleanPdfText(
         `Modul: ${plan.modules} | Durasi: ${plan.duration_minutes} menit | Target: ${plan.target_main} utama + ${plan.target_reserve} cadangan`
       ),
-      marginX,
-      y
+      maxWidth
     );
-    y += 13;
+    doc.text(metaLines, marginX, y);
+    y += metaLines.length * 13 + 2;
+
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
     doc.setTextColor(185, 133, 53);
-    doc.text(
+    const warnLines = doc.splitTextToSize(
       "ATURAN KETAT: Jangan menyebut skor/hasil survei atau nama individu kepada peserta.",
-      marginX,
-      y
+      maxWidth
     );
-    y += 14;
+    doc.text(warnLines, marginX, y);
+    y += warnLines.length * 13 + 4;
     doc.setDrawColor(231, 231, 229);
     doc.line(marginX, y, pageWidth - marginX, y);
     y += 16;
@@ -234,6 +236,7 @@ export async function GET(req: NextRequest) {
       doc.text("Catatan Bahasa (FGD-2 Operasional):", marginX, y);
       y += 12;
       doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
       doc.setTextColor(80, 80, 80);
       const noteLines = doc.splitTextToSize(
         "Gunakan kalimat pendek dan contoh konkret (jaga malam, lembur, jam istirahat). Ganti istilah 'sistem pengupahan' dengan 'cara gaji dan tunjangan dihitung'. Beri opsi jawab lisan.",
@@ -273,17 +276,26 @@ export async function GET(req: NextRequest) {
 
       items.forEach((q, idx) => {
         const header = `${idx + 1}. [${q.code || q.id}] ${isCore ? "[INTI] " : "[CADANGAN] "}${cleanPdfText(q.core_question)}`;
-        const qLines = doc.splitTextToSize(header, maxWidth - 8);
+        // PENTING: Set font & size SEBELUM splitTextToSize agar lebar baris terukur akurat dan tidak terpotong
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9.5);
+        const qLines = doc.splitTextToSize(header, maxWidth);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8.5);
         const pLines = q.probing_notes
-          ? doc.splitTextToSize(`Probing: ${cleanPdfText(q.probing_notes)}`, maxWidth - 16)
+          ? doc.splitTextToSize(
+              `Probing: ${cleanPdfText(q.probing_notes)}`,
+              maxWidth - 12
+            )
           : [];
-        ensureSpace((qLines.length + pLines.length) * 12 + 16);
+        ensureSpace(qLines.length * 13 + pLines.length * 11 + 14);
 
         doc.setFont("helvetica", "bold");
         doc.setFontSize(9.5);
         doc.setTextColor(25, 25, 25);
         doc.text(qLines, marginX, y);
-        y += qLines.length * 12 + 2;
+        y += qLines.length * 13 + 2;
 
         if (pLines.length > 0) {
           doc.setFont("helvetica", "normal");
@@ -448,8 +460,9 @@ export async function GET(req: NextRequest) {
   const metaLine = selectedGroup
     ? `Usulan Peserta: ${selectedGroup.target_participants} orang  |  Total Pertanyaan: ${questions.length} butir (Khusus Level + Umum)`
     : `Total Pertanyaan: ${questions.length} butir`;
-  doc.text(metaLine, marginX, y);
-  y += 12;
+  const metaLines = doc.splitTextToSize(metaLine, maxWidth);
+  doc.text(metaLines, marginX, y);
+  y += metaLines.length * 12 + 4;
 
   doc.setDrawColor(203, 213, 225);
   doc.line(marginX, y, pageWidth - marginX, y);
