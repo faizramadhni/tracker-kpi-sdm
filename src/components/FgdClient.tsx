@@ -1313,7 +1313,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                         )}
                         {canEdit && unlocked && (
                           <span className="text-[11px] text-[#737373] bg-[#F7F7F5] px-2.5 py-1 rounded-[6px] border border-[#E7E7E5]">
-                            Unggah rekaman dinonaktifkan — simpan rekaman audio hanya di folder terbatas Bidang SDM &amp; hapus maks. H+14.
+                            Unggah rekaman dinonaktifkan — simpan rekaman audio hanya di folder terbatas Bidang SDM dengan kerahasiaan terjaga.
                           </span>
                         )}
                       </div>

@@ -260,7 +260,7 @@ export default function FgdProtocolTab({
         <div className="flex items-center gap-2">
           <CheckSquare className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
           <h3 className="text-[14px] font-semibold text-[#191919]">
-            Kalender Kerja &amp; Ceklis Persiapan (H-14 s.d. H+14)
+            Kalender Kerja &amp; Ceklis Persiapan (H-14 s.d. H+7)
           </h3>
         </div>
         <div className="overflow-x-auto">

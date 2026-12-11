@@ -372,7 +372,6 @@
     }
   ],
   "tata_tertib": [
-    "Partisipasi sukarela; peserta boleh menolak atau keluar kapan saja; penolakan diganti dari cadangan tanpa desakan",
     "Janji kerahasiaan (bukan anonimitas): isi dilaporkan sebagai tema tanpa nama",
     "Dilarang mencocokkan peserta dengan skor/jawaban survei",
     "Tidak ada pembalasan: isi FGD tidak dipakai untuk penilaian kinerja atau keputusan kepegawaian",
@@ -380,7 +379,7 @@
     "Atasan langsung dan bawahannya tidak berada dalam sesi yang sama",
     "Fasilitator independen dari pengelolaan payroll dan bukan atasan langsung peserta",
     "Ketua Yayasan, pengurus, kepala bidang tidak hadir dalam sesi",
-    "Audio direkam hanya dengan persetujuan tertulis semua peserta; dihapus maksimal 14 hari setelah sesi; satu penolakan berarti tidak direkam",
+    "Percakapan FGD direkam untuk keakuratan catatan dan kerahasiaannya dijaga sepenuhnya oleh Bidang SDM",
     "Nama orang tidak disebut; ceritakan situasi, bukan orang",
     "Kasus pribadi diarahkan ke jalur pengaduan resmi Bidang SDM; isu pelanggaran serius dihentikan dan dilaporkan ke Kepala Bidang SDM"
   ],
@@ -397,12 +396,12 @@
     },
     {
       "when": "H-7",
-      "item": "Konfirmasi peserta; ganti yang menolak dengan cadangan; cocokkan dengan jadwal Bidang SDM",
+      "item": "Konfirmasi peserta; ganti yang berhalangan dengan alasan syar'i dari cadangan; cocokkan dengan jadwal Bidang SDM",
       "evidence": "Daftar konfirmasi"
     },
     {
       "when": "H-3",
-      "item": "Cek ruang netral, kartu 3 warna, stiker 3/peserta, formulir persetujuan, konsumsi",
+      "item": "Cek ruang netral, kartu 3 warna, stiker 3/peserta, daftar hadir, perekam suara, konsumsi",
       "evidence": "Ceklis logistik"
     },
     {
@@ -412,8 +411,8 @@
     },
     {
       "when": "H",
-      "item": "Pembukaan sesuai skrip; persetujuan ditandatangani; keputusan perekaman dicatat",
-      "evidence": "Daftar hadir, persetujuan, notulen"
+      "item": "Pembukaan sesuai skrip; daftar hadir diisi; pemberitahuan perekaman audio disampaikan",
+      "evidence": "Daftar hadir, notulen, rekaman audio"
     },
     {
       "when": "H+1",
@@ -424,14 +423,9 @@
       "when": "H+7",
       "item": "Ringkasan tema kelompok; kartu fisik dipindai tanpa nama lalu dimusnahkan setelah ringkasan disetujui",
       "evidence": "Ringkasan tema; catatan pemusnahan"
-    },
-    {
-      "when": "H+14",
-      "item": "Rekaman audio (bila ada) dihapus",
-      "evidence": "Catatan penghapusan"
     }
   ],
-  "opening_script_template": "Assalamu'alaikum warahmatullahi wabarakatuh. Terima kasih Ustadz/Ustadzah telah hadir. Saya {{fasilitator}} sebagai fasilitator dan {{notulen}} sebagai notulen. Tujuan pertemuan ini adalah mendengar pengalaman Ustadz/Ustadzah tentang pekerjaan di Dar el-Iman agar yayasan dapat menyusun kebijakan yang lebih tepat. Ini bukan penilaian kinerja dan tidak ada jawaban benar atau salah. Kesepakatan: saling menghormati dan tidak memotong; tidak menyebut nama orang; isi dilaporkan hanya sebagai tema tanpa nama; semua boleh berbicara dan boleh tidak menjawab; kami tidak dapat menjanjikan perubahan tertentu, tetapi semua masukan akan dilaporkan kepada pimpinan dan hasilnya disampaikan kembali. Dengan izin, kami ingin merekam audio; jika ada yang keberatan, kami tidak merekam. Mohon mengisi formulir persetujuan. Silakan bertanya sebelum kita mulai.",
+  "opening_script_template": "Assalamu'alaikum warahmatullahi wabarakatuh. Terima kasih Ustadz/Ustadzah telah hadir. Saya {{fasilitator}} sebagai fasilitator dan {{notulen}} sebagai notulen. Tujuan pertemuan ini adalah mendengar pengalaman Ustadz/Ustadzah tentang pekerjaan di Dar el-Iman agar yayasan dapat menyusun kebijakan yang lebih tepat. Ini bukan penilaian kinerja dan tidak ada jawaban benar atau salah. Kesepakatan: saling menghormati dan tidak memotong; tidak menyebut nama orang; isi dilaporkan hanya sebagai tema tanpa nama; semua boleh berbicara dan boleh tidak menjawab; kami tidak dapat menjanjikan perubahan tertentu, tetapi semua masukan akan dilaporkan kepada pimpinan. Sebagai pemberitahuan, percakapan dalam FGD ini direkam untuk menjaga keakuratan catatan, dan kerahasiaannya dijaga sepenuhnya oleh Bidang SDM agar Ustadz/Ustadzah dapat menyampaikan masukan secara terbuka. Silakan bertanya sebelum kita mulai.",
   "forbidden_patterns": [
     {
       "pattern": "survei menunjukkan",

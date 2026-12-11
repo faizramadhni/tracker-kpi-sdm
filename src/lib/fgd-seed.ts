@@ -313,12 +313,20 @@ export async function importFgdSeedIfNeeded(pool: Pool): Promise<void> {
   const [lvlHRows] = await pool.query<RowDataPacket[]>(
     "SELECT COUNT(*) as cnt FROM fgd_job_groups WHERE code = 'LVL_H'"
   );
+  const [oldScriptRows] = await pool.query<RowDataPacket[]>(
+    "SELECT config_json FROM fgd_protocol_configs WHERE config_key = 'opening_script_template'"
+  );
+  const oldScript = String(oldScriptRows[0]?.config_json || "");
+  const hasOutdatedProtocol =
+    oldScript.includes("hasilnya disampaikan kembali") ||
+    oldScript.includes("jika ada yang keberatan");
 
   const needsImport =
     Number(planRows[0]?.cnt ?? 0) === 0 ||
     Number(qRows[0]?.cnt ?? 0) === 0 ||
     Number(protoRows[0]?.cnt ?? 0) === 0 ||
-    Number(lvlHRows[0]?.cnt ?? 0) === 0;
+    Number(lvlHRows[0]?.cnt ?? 0) === 0 ||
+    hasOutdatedProtocol;
 
   if (needsImport) {
     await upsertFgdSeed(pool);
