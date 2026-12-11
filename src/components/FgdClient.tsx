@@ -658,7 +658,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     Preview &amp; Unduh Panduan Pertanyaan FGD (PDF)
                   </p>
                   <p className="text-[12px] text-[#737373] mt-0.5">
-                    Pilih sesi rencana (FGD-1 s.d. FGD-7) atau kelompok level untuk membuka PDF panduan pertanyaan siap cetak (tanpa menyertakan skor survei).
+                    Pilih sesi rencana (FGD-1 s.d. FGD-7) atau semua level untuk membuka PDF panduan pertanyaan siap cetak (tanpa menyertakan skor survei).
                   </p>
                 </div>
                 {sessionPlans.length > 0 && (
@@ -672,32 +672,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                         className="ui-btn-secondary px-3 py-1.5 text-[12px] tabular-nums"
                       >
                         <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        {sp.code} ({coreCountBySession[sp.code] || 0} ★)
+                        {sp.code}: {sp.label} ({coreCountBySession[sp.code] || 0} ★)
                       </a>
                     ))}
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  {groups.map((g) => {
-                    const count = questions.filter(
-                      (q) =>
-                        q.target_group_id === g.id ||
-                        q.target_group_id === null ||
-                        q.target_group_id === undefined
-                    ).length;
-                    return (
-                      <a
-                        key={g.id}
-                        href={`/api/fgd/questions-pdf?groupId=${g.id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ui-btn-secondary px-3 py-1.5 text-[12px] tabular-nums"
-                      >
-                        <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        {g.name} ({count})
-                      </a>
-                    );
-                  })}
                   <a
                     href="/api/fgd/questions-pdf?groupId=all"
                     target="_blank"
