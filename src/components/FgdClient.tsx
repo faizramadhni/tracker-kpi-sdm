@@ -7,6 +7,11 @@ import FgdSessionPlanTab, {
   FgdSessionPlan,
   ParticipantSelectionRule,
 } from "./FgdSessionPlanTab";
+import FgdGroupCandidatesPanel from "./FgdGroupCandidatesPanel";
+import type {
+  EmployeeCandidate,
+  GroupRecommendationResult,
+} from "@/lib/fgd-selection";
 import {
   MessageSquare,
   Lock,
@@ -150,13 +155,6 @@ function parseCsvRows(text: string): string[][] {
   return rows;
 }
 
-interface FgdCandidate {
-  nip: string;
-  nama: string;
-  job_level: string;
-  unit_name: string | null;
-}
-
 interface FgdGroup {
   id: number;
   code?: string | null;
@@ -165,7 +163,8 @@ interface FgdGroup {
   mapped_job_levels?: string | null;
   mapped_levels?: string[];
   matched_employee_count?: number;
-  candidates?: FgdCandidate[];
+  candidates?: EmployeeCandidate[];
+  recommendations?: GroupRecommendationResult | null;
   target_participants: number;
   fgd_policy?: string | null;
   alternative_policy?: string | null;
@@ -381,9 +380,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
     return list;
   }, [questions, qSessionFilter, qModuleFilter, qDimFilter, qSearch]);
 
-  async function loadData() {
+  const [selectionSeed, setSelectionSeed] = useState("sdm-cus-002-fgd");
+
+  async function loadData(seedOverride?: string) {
     setLoading(true);
-    const res = await fetch("/api/fgd");
+    const activeSeed = seedOverride ?? selectionSeed;
+    const res = await fetch(`/api/fgd?seed=${encodeURIComponent(activeSeed)}`);
     if (res.ok) {
       const d = await res.json();
       setUnlocked(Boolean(d.fgdExecutionUnlocked));
@@ -634,6 +636,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
               groups={groups}
               selectionRule={protocolConfigs.participant_selection}
               coreCountBySession={coreCountBySession}
+              canEdit={canEdit}
+              onReshuffle={() => {
+                const nextSeed = `sdm-${Date.now()}`;
+                setSelectionSeed(nextSeed);
+                loadData(nextSeed);
+              }}
               onSelectSessionQuestions={(sessionCode) => {
                 setQSessionFilter(sessionCode);
                 setTab("questions");
@@ -1091,23 +1099,21 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                           <p className="text-[11px] font-medium text-[#737373]">
                             Padanan Level Database:
                           </p>
-                          {user.role !== "PIMPINAN" &&
-                            user.role !== "VISITOR" &&
-                            (g.candidates?.length || 0) > 0 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExpandedGroupId(
-                                    expandedGroupId === g.id ? null : g.id
-                                  )
-                                }
-                                className="text-[11px] font-medium text-[#191919] hover:underline cursor-pointer"
-                              >
-                                {expandedGroupId === g.id
-                                  ? "Tutup Daftar Pegawai"
-                                  : `Lihat Daftar Pegawai (${g.candidates?.length})`}
-                              </button>
-                            )}
+                          {canEdit && (g.candidates?.length || 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedGroupId(
+                                  expandedGroupId === g.id ? null : g.id
+                                )
+                              }
+                              className="text-[11px] font-medium text-[#191919] hover:underline cursor-pointer"
+                            >
+                              {expandedGroupId === g.id
+                                ? "Tutup Saran & Daftar Pegawai"
+                                : `Lihat Saran & Pegawai (${g.candidates?.length})`}
+                            </button>
+                          )}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {jobLevels.map((jl) => {
@@ -1135,34 +1141,19 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                           })}
                         </div>
                         {expandedGroupId === g.id &&
+                          canEdit &&
                           g.candidates &&
                           g.candidates.length > 0 && (
-                            <div className="max-h-56 overflow-y-auto rounded-[8px] border border-[#E7E7E5] bg-[#F7F7F5] p-2.5">
-                              <table className="w-full text-[11px] text-left">
-                                <thead className="text-[#737373] border-b border-[#E7E7E5]">
-                                  <tr>
-                                    <th className="py-1 px-1.5">NIP</th>
-                                    <th className="py-1 px-1.5">Nama</th>
-                                    <th className="py-1 px-1.5">Unit Kerja</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#EEEEEC]">
-                                  {g.candidates.map((c) => (
-                                    <tr key={c.nip}>
-                                      <td className="py-1 px-1.5 font-mono text-[#737373]">
-                                        {c.nip}
-                                      </td>
-                                      <td className="py-1 px-1.5 font-medium text-[#191919]">
-                                        {c.nama}
-                                      </td>
-                                      <td className="py-1 px-1.5 text-[#737373]">
-                                        {c.unit_name}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
+                            <FgdGroupCandidatesPanel
+                              groupName={g.name}
+                              candidates={g.candidates}
+                              recommendations={g.recommendations}
+                              onReshuffle={() => {
+                                const nextSeed = `sdm-${Date.now()}`;
+                                setSelectionSeed(nextSeed);
+                                loadData(nextSeed);
+                              }}
+                            />
                           )}
                       </div>
                     )}

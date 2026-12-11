@@ -1,6 +1,12 @@
 "use client";
 
+import { Fragment, useState } from "react";
 import { CalendarClock, Download, Filter, Info, Users } from "lucide-react";
+import FgdGroupCandidatesPanel from "./FgdGroupCandidatesPanel";
+import type {
+  EmployeeCandidate,
+  GroupRecommendationResult,
+} from "@/lib/fgd-selection";
 
 export interface FgdSessionPlan {
   id: number;
@@ -25,6 +31,8 @@ export interface FgdGroupPolicy {
   policy_reason?: string | null;
   merge_with?: string | null;
   session_codes?: string | null;
+  candidates?: EmployeeCandidate[];
+  recommendations?: GroupRecommendationResult | null;
 }
 
 export interface ParticipantSelectionRule {
@@ -41,14 +49,19 @@ export default function FgdSessionPlanTab({
   groups,
   selectionRule,
   coreCountBySession,
+  canEdit = false,
+  onReshuffle,
   onSelectSessionQuestions,
 }: {
   plans: FgdSessionPlan[];
   groups: FgdGroupPolicy[];
   selectionRule?: ParticipantSelectionRule;
   coreCountBySession: Record<string, number>;
+  canEdit?: boolean;
+  onReshuffle?: () => void;
   onSelectSessionQuestions: (sessionCode: string) => void;
 }) {
+  const [expandedSession, setExpandedSession] = useState<string | null>(null);
   return (
     <div className="space-y-4">
       {/* Ringkasan Rencana 7 Sesi FGD */}
@@ -93,70 +106,102 @@ export default function FgdSessionPlanTab({
               ) : (
                 plans.map((p) => {
                   const coreCount = coreCountBySession[p.code] || 0;
+                  const isOpen = expandedSession === p.code;
+                  const matchedGroup = groups.find(
+                    (g) =>
+                      (g.code && p.job_group_codes.split(",").includes(g.code)) ||
+                      (g.session_codes || "").split(",").includes(p.code)
+                  );
                   return (
-                    <tr key={p.code} className="hover:bg-[#F7F7F5] transition-colors">
-                      <td className="py-3 px-3 font-semibold text-[#191919] whitespace-nowrap">
-                        {p.code}
-                      </td>
-                      <td className="py-3 px-3 min-w-[200px]">
-                        <p className="font-medium text-[#191919]">{p.label}</p>
-                        <p className="text-[11px] text-[#737373] mt-0.5">
-                          Level: {p.job_group_codes}
-                          {p.subgroup ? ` • Subkelompok: ${p.subgroup}` : ""}
-                        </p>
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span
-                          className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium ${
-                            p.priority === 1
-                              ? "bg-[#292929] text-white"
-                              : "bg-[#F0F0EE] text-[#191919] border border-[#E7E7E5]"
-                          }`}
-                        >
-                          Prioritas {p.priority}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-[#191919]">
-                        {p.focus_dimensions.split(",").join(", ")}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="flex flex-wrap gap-1">
-                          {p.modules.split(",").map((m) => (
-                            <span
-                              key={m}
-                              className="px-1.5 py-0.5 rounded bg-[#F7F7F5] border border-[#E7E7E5] text-[11px] font-mono text-[#191919]"
+                    <Fragment key={p.code}>
+                      <tr className="hover:bg-[#F7F7F5] transition-colors">
+                        <td className="py-3 px-3 font-semibold text-[#191919] whitespace-nowrap">
+                          {p.code}
+                        </td>
+                        <td className="py-3 px-3 min-w-[200px]">
+                          <p className="font-medium text-[#191919]">{p.label}</p>
+                          <p className="text-[11px] text-[#737373] mt-0.5">
+                            Level: {p.job_group_codes}
+                            {p.subgroup ? ` • Subkelompok: ${p.subgroup}` : ""}
+                          </p>
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium ${
+                              p.priority === 1
+                                ? "bg-[#292929] text-white"
+                                : "bg-[#F0F0EE] text-[#191919] border border-[#E7E7E5]"
+                            }`}
+                          >
+                            Prioritas {p.priority}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-[#191919]">
+                          {p.focus_dimensions.split(",").join(", ")}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <div className="flex flex-wrap gap-1">
+                            {p.modules.split(",").map((m) => (
+                              <span
+                                key={m}
+                                className="px-1.5 py-0.5 rounded bg-[#F7F7F5] border border-[#E7E7E5] text-[11px] font-mono text-[#191919]"
+                              >
+                                {m}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-[#737373] whitespace-nowrap tabular-nums">
+                          {p.target_main} utama + {p.target_reserve} cadangan
+                          <div className="text-[11px]">{p.duration_minutes} menit</div>
+                        </td>
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            {canEdit && matchedGroup && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedSession(isOpen ? null : p.code)
+                                }
+                                className="ui-btn-secondary px-2.5 py-1 text-[11px]"
+                              >
+                                <Users className="w-3 h-3" strokeWidth={1.75} />
+                                {isOpen ? "Tutup Saran" : "Saran Peserta"}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onSelectSessionQuestions(p.code)}
+                              className="ui-btn-secondary px-2.5 py-1 text-[11px]"
                             >
-                              {m}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 text-[#737373] whitespace-nowrap tabular-nums">
-                        {p.target_main} utama + {p.target_reserve} cadangan
-                        <div className="text-[11px]">{p.duration_minutes} menit</div>
-                      </td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onSelectSessionQuestions(p.code)}
-                            className="ui-btn-secondary px-2.5 py-1 text-[11px]"
-                          >
-                            <Filter className="w-3 h-3" strokeWidth={1.75} />
-                            Pertanyaan ({coreCount} ★)
-                          </button>
-                          <a
-                            href={`/api/fgd/questions-pdf?sessionCode=${encodeURIComponent(p.code)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="ui-btn-primary px-2.5 py-1 text-[11px]"
-                          >
-                            <Download className="w-3 h-3" strokeWidth={1.75} />
-                            PDF
-                          </a>
-                        </div>
-                      </td>
-                    </tr>
+                              <Filter className="w-3 h-3" strokeWidth={1.75} />
+                              Pertanyaan ({coreCount} ★)
+                            </button>
+                            <a
+                              href={`/api/fgd/questions-pdf?sessionCode=${encodeURIComponent(p.code)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ui-btn-primary px-2.5 py-1 text-[11px]"
+                            >
+                              <Download className="w-3 h-3" strokeWidth={1.75} />
+                              PDF
+                            </a>
+                          </div>
+                        </td>
+                      </tr>
+                      {isOpen && canEdit && matchedGroup && (
+                        <tr>
+                          <td colSpan={7} className="bg-[#F7F7F5] px-4 pb-4 pt-1">
+                            <FgdGroupCandidatesPanel
+                              groupName={`${p.code}: ${p.label}`}
+                              candidates={matchedGroup.candidates || []}
+                              recommendations={matchedGroup.recommendations}
+                              onReshuffle={onReshuffle}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })
               )}

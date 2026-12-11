@@ -2,12 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { execute, getDb, queryAll, queryOne, logAudit } from "@/lib/db";
 import { upsertFgdSeed } from "@/lib/fgd-seed";
+import { buildStratifiedGroupRecommendations } from "@/lib/fgd-selection";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
   if (errorResponse || !user) return errorResponse;
 
   const isPimpinan = user.role === "PIMPINAN" || user.role === "VISITOR";
+  const { searchParams } = new URL(req.url);
+  const selectionSeed = searchParams.get("seed")?.trim() || "sdm-cus-002-fgd";
 
   const gatesRows = await queryAll<{ code: string; status: string }>(
     "SELECT code, status FROM decision_gates WHERE code IN ('C', 'D')"
@@ -17,11 +20,17 @@ export async function GET() {
 
   const rawGroups = await queryAll<{
     id: number;
+    code: string | null;
     name: string;
     level_mapping_desc: string;
     mapped_job_levels: string | null;
     target_participants: number;
     sort_order: number;
+    fgd_policy: string | null;
+    alternative_policy: string | null;
+    policy_reason: string | null;
+    merge_with: string | null;
+    session_codes: string | null;
   }>("SELECT * FROM fgd_job_groups ORDER BY sort_order ASC, id ASC");
 
   const jobLevels = await queryAll<{ job_level: string; cnt: number }>(
@@ -33,7 +42,7 @@ export async function GET() {
     levelCountMap.set(String(jl.job_level).trim().toLowerCase(), Number(jl.cnt));
   }
 
-  // ATURAN KERAHASIAAN: Daftar kandidat pegawai per level hanya untuk Bidang SDM (diblokir untuk PIMPINAN)
+  // ATURAN KERAHASIAAN: Daftar kandidat & saran peserta per level hanya untuk Bidang SDM (diblokir untuk PIMPINAN/VISITOR)
   const allEmployees = isPimpinan
     ? []
     : await queryAll<{
@@ -41,9 +50,10 @@ export async function GET() {
         nama: string;
         job_level: string;
         unit_name: string | null;
+        tenure_years: number | null;
       }>(
         `
-        SELECT e.nip, e.nama, e.job_level, COALESCE(u.name, '-') as unit_name
+        SELECT e.nip, e.nama, e.job_level, COALESCE(u.name, '-') as unit_name, e.tenure_years
         FROM employees e
         LEFT JOIN units u ON e.unit_id = u.id
         WHERE e.is_active = 1 AND e.employment_status = 'Aktif'
@@ -66,11 +76,22 @@ export async function GET() {
       : allEmployees.filter((emp) =>
           mappedLower.has(String(emp.job_level).trim().toLowerCase())
         );
+    const recommendations = isPimpinan
+      ? null
+      : buildStratifiedGroupRecommendations({
+          candidates,
+          groupCode: g.code ?? null,
+          fgdPolicy: g.fgd_policy ?? null,
+          sessionCodesRaw: g.session_codes ?? null,
+          targetParticipants: Number(g.target_participants || 10),
+          seed: selectionSeed,
+        });
     return {
       ...g,
       mapped_levels: mapped,
       matched_employee_count: matchedEmployeeCount,
       candidates,
+      recommendations,
     };
   });
 
