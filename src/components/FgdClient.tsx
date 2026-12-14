@@ -10,6 +10,11 @@ import FgdSessionPlanTab, {
 import FgdGroupCandidatesPanel, {
   type LockedParticipant,
 } from "./FgdGroupCandidatesPanel";
+import FgdTranscriptAnalysisPanel, {
+  type AppliedThemeCandidate,
+  type FgdTranscriptItem,
+  type RankedThemeItem,
+} from "./FgdTranscriptAnalysisPanel";
 import type {
   EmployeeCandidate,
   GroupRecommendationResult,
@@ -257,6 +262,11 @@ interface FgdTheme {
   proposed_solution?: string | null;
   action_category?: string | null;
   is_strong_theme?: number;
+  csi_dimension?: string | null;
+  source_type?: string | null;
+  team_urgency_score?: number | null;
+  consensus_level?: string | null;
+  relevance_score?: number | null;
 }
 
 export default function FgdClient({ user }: { user: ClientUser }) {
@@ -278,6 +288,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [sessions, setSessions] = useState<FgdSession[]>([]);
   const [notes, setNotes] = useState<FgdNote[]>([]);
   const [themes, setThemes] = useState<FgdTheme[]>([]);
+  const [rankedThemes, setRankedThemes] = useState<RankedThemeItem[]>([]);
+  const [transcripts, setTranscripts] = useState<FgdTranscriptItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const [expandedGroupId, setExpandedGroupId] = useState<number | null>(null);
@@ -339,6 +351,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tImpact, setTImpact] = useState("");
   const [tRootCause, setTRootCause] = useState("");
   const [tSolution, setTSolution] = useState("");
+  const [tCsiDim, setTCsiDim] = useState(DIMENSIONS[0]);
+  const [tSourceType, setTSourceType] = useState<"MANUAL" | "TRANSKRIP" | "TRIANGULASI">("MANUAL");
+  const [tUrgency, setTUrgency] = useState("3");
+  const [tConsensus, setTConsensus] = useState("SEBAGIAN");
 
   const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
@@ -424,6 +440,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       setSessions(d.sessions || []);
       setNotes(d.notes || []);
       setThemes(d.themes || []);
+      setRankedThemes(d.rankedThemes || []);
+      setTranscripts(d.transcripts || []);
       if (d.groups?.length && !sGroupId) setSGroupId(String(d.groups[0].id));
       if (d.sessions?.length && !noteSessionId) {
         setNoteSessionId(String(d.sessions[0].id));
@@ -1911,8 +1929,44 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           {/* TAB 4: Analisis Tema Kualitatif */}
           {tab === "themes" && (
             <div className="space-y-4">
+              <FgdTranscriptAnalysisPanel
+                sessions={sessions}
+                transcripts={transcripts}
+                rankedThemes={rankedThemes}
+                canEdit={canEdit}
+                unlocked={unlocked}
+                onRefresh={() => loadData()}
+                onNotify={(text) => setMsg(text)}
+                onApplyCandidate={(cand: AppliedThemeCandidate) => {
+                  setTSessionId(cand.session_id);
+                  setTCat(
+                    THEME_CATEGORIES.includes(cand.theme_category)
+                      ? cand.theme_category
+                      : THEME_CATEGORIES[0]
+                  );
+                  setTCsiDim(
+                    DIMENSIONS.includes(cand.csi_dimension)
+                      ? cand.csi_dimension
+                      : DIMENSIONS[0]
+                  );
+                  setTFreq(cand.frequency || "1");
+                  setTActionCat(cand.action_category || "A");
+                  setTQuote(cand.anonymized_quote || "");
+                  setTSolution(cand.proposed_solution || "");
+                  setTUrgency(cand.team_urgency_score || "3");
+                  setTConsensus(cand.consensus_level || "SEBAGIAN");
+                  setTSourceType(cand.source_type);
+                  setMsg(
+                    `Kandidat tema "${cand.theme_category}" dimuat ke form pengkodean. Lengkapi jumlah stiker dukungan lalu klik Simpan Kode Tema.`
+                  );
+                  const el = document.getElementById("fgd-theme-coding-form");
+                  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              />
+
               {canEdit && unlocked && sessions.length > 0 && (
                 <form
+                  id="fgd-theme-coding-form"
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const ok = await postFgd(
@@ -1920,6 +1974,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                         type: "theme",
                         session_id: Number(tSessionId),
                         theme_category: tCat,
+                        csi_dimension: tCsiDim,
+                        source_type: tSourceType,
+                        team_urgency_score: Number(tUrgency || 3),
+                        consensus_level: tConsensus,
                         frequency: Number(tFreq),
                         sticker_count: Number(tStickers || 0),
                         action_category: tActionCat,
@@ -1935,10 +1993,24 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       setTImpact("");
                       setTRootCause("");
                       setTSolution("");
+                      setTSourceType("MANUAL");
                     }
                   }}
                   className="ui-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3.5"
                 >
+                  <div className="sm:col-span-4 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EEEEEC]">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-[#191919]">
+                        Form Pengkodean Tema Final &amp; Kutipan Anonim
+                      </h3>
+                      <p className="text-[11px] text-[#737373]">
+                        Isi manual atau muat otomatis dari kandidat hasil ekstraksi transkrip di atas.
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[#F7F7F5] border border-[#E7E7E5] text-[#191919]">
+                      Sumber: {tSourceType === "TRIANGULASI" ? "Transkrip + Tim" : "Input Manual"}
+                    </span>
+                  </div>
                   <select
                     value={tSessionId}
                     onChange={(e) => setTSessionId(e.target.value)}
@@ -1961,14 +2033,17 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="Jumlah Stiker Dukungan"
-                    value={tStickers}
-                    onChange={(e) => setTStickers(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
-                  />
+                  <select
+                    value={tCsiDim}
+                    onChange={(e) => setTCsiDim(e.target.value)}
+                    className="ui-input px-3 py-2 text-[13px]"
+                  >
+                    {DIMENSIONS.map((d) => (
+                      <option key={d} value={d}>
+                        CSI: {d}
+                      </option>
+                    ))}
+                  </select>
                   <select
                     value={tActionCat}
                     onChange={(e) => setTActionCat(e.target.value)}
@@ -1981,19 +2056,47 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   </select>
                   <input
                     type="number"
+                    min={0}
+                    placeholder="Jumlah Stiker Dukungan"
+                    value={tStickers}
+                    onChange={(e) => setTStickers(e.target.value)}
+                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
+                  />
+                  <input
+                    type="number"
                     min={1}
                     placeholder="Frekuensi Sebutan"
                     value={tFreq}
                     onChange={(e) => setTFreq(e.target.value)}
                     className="ui-input px-3 py-2 text-[13px] tabular-nums"
                   />
+                  <select
+                    value={tConsensus}
+                    onChange={(e) => setTConsensus(e.target.value)}
+                    className="ui-input px-3 py-2 text-[13px]"
+                  >
+                    <option value="MAYORITAS">Konsensus: Mayoritas</option>
+                    <option value="SEBAGIAN">Konsensus: Sebagian</option>
+                    <option value="TUNGGAL">Konsensus: Tunggal</option>
+                  </select>
+                  <select
+                    value={tUrgency}
+                    onChange={(e) => setTUrgency(e.target.value)}
+                    className="ui-input px-3 py-2 text-[13px]"
+                  >
+                    <option value="5">Urgensi Tim: 5 (Sangat Mendesak)</option>
+                    <option value="4">Urgensi Tim: 4 (Mendesak)</option>
+                    <option value="3">Urgensi Tim: 3 (Sedang)</option>
+                    <option value="2">Urgensi Tim: 2 (Rendah)</option>
+                    <option value="1">Urgensi Tim: 1 (Awal)</option>
+                  </select>
                   <input
                     type="text"
                     required
                     placeholder="Kutipan anonim (tanpa nama/identitas)"
                     value={tQuote}
                     onChange={(e) => setTQuote(e.target.value)}
-                    className="sm:col-span-3 ui-input px-3 py-2 text-[13px]"
+                    className="sm:col-span-4 ui-input px-3 py-2 text-[13px]"
                   />
                   <input
                     type="text"
@@ -2084,10 +2187,25 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                     Gol. {t.action_category}
                                   </span>
                                 )}
+                                {t.csi_dimension && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#EFF4F8] text-[#527DA8] border border-[#D2E0EC] text-[10px] font-medium">
+                                    {t.csi_dimension}
+                                  </span>
+                                )}
+                                {t.source_type === "TRIANGULASI" && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#EAF3EE] text-[#2F6F4E] border border-[#C6E0D1] text-[10px] font-medium">
+                                    Transkrip+Tim
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="py-2.5 px-3.5 text-[12px] text-[#737373] tabular-nums whitespace-nowrap align-top">
-                              {t.sticker_count ?? 0} stiker • {t.frequency}x
+                              <div>{t.sticker_count ?? 0} stiker • {t.frequency}x</div>
+                              {typeof t.relevance_score === "number" && t.relevance_score > 0 && (
+                                <div className="text-[11px] font-medium text-[#191919] mt-0.5">
+                                  Skor: {t.relevance_score}
+                                </div>
+                              )}
                             </td>
                             <td className="py-2.5 px-3.5 text-[12px] text-[#737373] align-top space-y-1">
                               <p className="italic text-[#191919]">

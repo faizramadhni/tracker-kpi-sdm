@@ -7,6 +7,7 @@ import {
   type UnitSelectionMeta,
   type UnitSatisfactionTier,
 } from "@/lib/fgd-selection";
+import { calculateThemeRelevanceScore } from "@/lib/fgd-transcript-analyzer";
 
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
@@ -223,15 +224,122 @@ export async function GET(req: NextRequest) {
     `
   );
 
-  const themes = await queryAll(
+  const themes = await queryAll<{
+    id: number;
+    session_id: number;
+    theme_category: string;
+    frequency: number;
+    sticker_count: number;
+    anonymized_quote: string;
+    impact_note: string | null;
+    root_cause_note: string | null;
+    proposed_solution: string | null;
+    action_category: string | null;
+    is_strong_theme: number;
+    csi_dimension: string | null;
+    source_type: string | null;
+    team_urgency_score: number | null;
+    consensus_level: string | null;
+    relevance_score: number | null;
+    group_name: string;
+  }>(
     `
       SELECT t.*, g.name as group_name
       FROM fgd_qualitative_themes t
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
-      ORDER BY t.id DESC
+      ORDER BY COALESCE(t.relevance_score, 0) DESC, t.id DESC
     `
   );
+
+  // Agregat peringkat tema paling relevan lintas sesi (aman untuk semua peran termasuk Pimpinan)
+  const themeAggMap = new Map<
+    string,
+    {
+      theme_category: string;
+      sessionIds: Set<number>;
+      total_frequency: number;
+      total_stickers: number;
+      max_relevance_score: number;
+      avg_urgency: number;
+      urgencyCount: number;
+      is_strong_theme: boolean;
+      csi_dimensions: Set<string>;
+      action_categories: Set<string>;
+      sample_quote: string;
+    }
+  >();
+
+  for (const t of themes) {
+    const key = t.theme_category;
+    let entry = themeAggMap.get(key);
+    if (!entry) {
+      entry = {
+        theme_category: key,
+        sessionIds: new Set(),
+        total_frequency: 0,
+        total_stickers: 0,
+        max_relevance_score: 0,
+        avg_urgency: 0,
+        urgencyCount: 0,
+        is_strong_theme: false,
+        csi_dimensions: new Set(),
+        action_categories: new Set(),
+        sample_quote: t.anonymized_quote,
+      };
+      themeAggMap.set(key, entry);
+    }
+    entry.sessionIds.add(t.session_id);
+    entry.total_frequency += Number(t.frequency || 0);
+    entry.total_stickers += Number(t.sticker_count || 0);
+    entry.max_relevance_score = Math.max(
+      entry.max_relevance_score,
+      Number(t.relevance_score || 0)
+    );
+    entry.avg_urgency += Number(t.team_urgency_score || 3);
+    entry.urgencyCount += 1;
+    if (t.is_strong_theme === 1) entry.is_strong_theme = true;
+    if (t.csi_dimension) entry.csi_dimensions.add(t.csi_dimension);
+    if (t.action_category) entry.action_categories.add(t.action_category);
+  }
+
+  const rankedThemes = Array.from(themeAggMap.values())
+    .map((e) => {
+      const sessionCount = e.sessionIds.size;
+      const avgUrgency = Number((e.avg_urgency / Math.max(1, e.urgencyCount)).toFixed(1));
+      const compositeScore =
+        e.max_relevance_score + (sessionCount > 1 ? (sessionCount - 1) * 15 : 0);
+      return {
+        theme_category: e.theme_category,
+        session_count: sessionCount,
+        total_frequency: e.total_frequency,
+        total_stickers: e.total_stickers,
+        avg_urgency: avgUrgency,
+        composite_score: compositeScore,
+        is_strong_theme: e.is_strong_theme || sessionCount >= 2,
+        csi_dimensions: Array.from(e.csi_dimensions),
+        action_categories: Array.from(e.action_categories),
+        sample_quote: e.sample_quote,
+      };
+    })
+    .sort((a, b) => b.composite_score - a.composite_score);
+
+  // ATURAN KERAHASIAAN: Transkrip & catatan observasi tim mentah hanya untuk Bidang SDM
+  const transcripts = !isPimpinan
+    ? await queryAll(
+        `
+          SELECT tr.id, tr.session_id, tr.source_filename, tr.pii_masked_count,
+                 tr.word_count, tr.segment_count, tr.analysis_json,
+                 tr.team_observation_notes, tr.team_consensus_level,
+                 tr.team_urgency_score, tr.uploaded_by, tr.updated_at,
+                 s.plan_code, g.name as group_name
+          FROM fgd_transcripts tr
+          JOIN fgd_sessions s ON tr.session_id = s.id
+          JOIN fgd_job_groups g ON s.group_id = g.id
+          ORDER BY tr.updated_at DESC, tr.id DESC
+        `
+      )
+    : [];
 
   const lockedCountRows = await queryAll<{ plan_code: string; cnt: number }>(
     "SELECT plan_code, COUNT(*) as cnt FROM fgd_session_participants GROUP BY plan_code"
@@ -270,6 +378,8 @@ export async function GET(req: NextRequest) {
     sessions,
     notes,
     themes,
+    rankedThemes,
+    transcripts,
   });
 }
 
@@ -617,10 +727,23 @@ export async function POST(req: NextRequest) {
     if (body.type === "theme") {
       const sessionId = Number(body.session_id);
       const themeCategory = String(body.theme_category || "").trim();
+      const frequency = Math.max(1, Number(body.frequency || 1));
       const stickerCount = Math.max(0, Number(body.sticker_count || 0));
       const actionCat = body.action_category
         ? String(body.action_category).trim().toUpperCase()
         : null;
+      const csiDimension = body.csi_dimension
+        ? String(body.csi_dimension).trim()
+        : null;
+      const sourceTypeRaw = String(body.source_type || "MANUAL").trim().toUpperCase();
+      const sourceType = ["MANUAL", "TRANSKRIP", "TRIANGULASI"].includes(sourceTypeRaw)
+        ? sourceTypeRaw
+        : "MANUAL";
+      const teamUrgencyScore = Math.min(5, Math.max(1, Number(body.team_urgency_score || 3)));
+      const consensusRaw = String(body.consensus_level || "SEBAGIAN").trim().toUpperCase();
+      const consensusLevel = ["MAYORITAS", "SEBAGIAN", "TUNGGAL"].includes(consensusRaw)
+        ? consensusRaw
+        : "SEBAGIAN";
 
       const sessionRow = await queryOne<{ participant_count: number }>(
         "SELECT participant_count FROM fgd_sessions WHERE id = ?",
@@ -637,15 +760,24 @@ export async function POST(req: NextRequest) {
         participantCount > 0 && stickerCount > participantCount / 2;
       const isStrongTheme = appearsInMultipleSessions || majorityStickers ? 1 : 0;
 
+      const relevanceScore = calculateThemeRelevanceScore({
+        frequency,
+        stickerCount,
+        urgencyScore: teamUrgencyScore,
+        consensusLevel,
+        crossSessionCount: otherSessions.length,
+      });
+
       const res = await execute(
         `INSERT INTO fgd_qualitative_themes
          (session_id, theme_category, frequency, sticker_count, anonymized_quote,
-          impact_note, root_cause_note, proposed_solution, action_category, is_strong_theme)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          impact_note, root_cause_note, proposed_solution, action_category, is_strong_theme,
+          csi_dimension, source_type, team_urgency_score, consensus_level, relevance_score)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           sessionId,
           themeCategory,
-          Math.max(1, Number(body.frequency || 1)),
+          frequency,
           stickerCount,
           String(body.anonymized_quote || "").trim(),
           body.impact_note ? String(body.impact_note).trim() : null,
@@ -653,6 +785,11 @@ export async function POST(req: NextRequest) {
           body.proposed_solution ? String(body.proposed_solution).trim() : null,
           actionCat && ["A", "B", "C", "D"].includes(actionCat) ? actionCat : null,
           isStrongTheme,
+          csiDimension,
+          sourceType,
+          teamUrgencyScore,
+          consensusLevel,
+          relevanceScore,
         ]
       );
 
@@ -670,9 +807,9 @@ export async function POST(req: NextRequest) {
         action: "CREATE",
         entityType: "FGD_THEME",
         entityId: Number(res.insertId),
-        summary: `Menambahkan kode tema kualitatif (${themeCategory}, ${stickerCount} stiker) pada sesi FGD #${sessionId}`,
+        summary: `Menambahkan kode tema kualitatif (${themeCategory}, ${stickerCount} stiker, skor relevansi ${relevanceScore}) pada sesi FGD #${sessionId}`,
       });
-      return NextResponse.json({ ok: true, is_strong_theme: isStrongTheme });
+      return NextResponse.json({ ok: true, is_strong_theme: isStrongTheme, relevance_score: relevanceScore });
     }
 
     return NextResponse.json({ error: "Tipe aksi tidak dikenali." }, { status: 400 });

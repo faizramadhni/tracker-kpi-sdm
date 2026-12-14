@@ -363,7 +363,29 @@ const SCHEMA_STATEMENTS: string[] = [
     proposed_solution TEXT NULL,
     action_category VARCHAR(10) NULL,
     is_strong_theme TINYINT NOT NULL DEFAULT 0,
+    csi_dimension VARCHAR(100) NULL,
+    source_type VARCHAR(30) NOT NULL DEFAULT 'MANUAL',
+    team_urgency_score INT NOT NULL DEFAULT 3,
+    consensus_level VARCHAR(30) NOT NULL DEFAULT 'SEBAGIAN',
+    relevance_score INT NOT NULL DEFAULT 0,
     CONSTRAINT fk_fgd_themes_session FOREIGN KEY (session_id) REFERENCES fgd_sessions(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_transcripts (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    source_filename VARCHAR(255) NULL,
+    anonymized_text MEDIUMTEXT NOT NULL,
+    pii_masked_count INT NOT NULL DEFAULT 0,
+    word_count INT NOT NULL DEFAULT 0,
+    segment_count INT NOT NULL DEFAULT 0,
+    analysis_json MEDIUMTEXT NOT NULL,
+    team_observation_notes TEXT NULL,
+    team_consensus_level VARCHAR(30) NOT NULL DEFAULT 'SEBAGIAN',
+    team_urgency_score INT NOT NULL DEFAULT 3,
+    uploaded_by VARCHAR(255) NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_fgd_transcript_session FOREIGN KEY (session_id) REFERENCES fgd_sessions(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
   `CREATE TABLE IF NOT EXISTS issue_fgd_links (
@@ -473,6 +495,11 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureColumn(pool, "fgd_qualitative_themes", "proposed_solution", "TEXT NULL");
   await ensureColumn(pool, "fgd_qualitative_themes", "action_category", "VARCHAR(10) NULL");
   await ensureColumn(pool, "fgd_qualitative_themes", "is_strong_theme", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_qualitative_themes", "csi_dimension", "VARCHAR(100) NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "source_type", "VARCHAR(30) NOT NULL DEFAULT 'MANUAL'");
+  await ensureColumn(pool, "fgd_qualitative_themes", "team_urgency_score", "INT NOT NULL DEFAULT 3");
+  await ensureColumn(pool, "fgd_qualitative_themes", "consensus_level", "VARCHAR(30) NOT NULL DEFAULT 'SEBAGIAN'");
+  await ensureColumn(pool, "fgd_qualitative_themes", "relevance_score", "INT NOT NULL DEFAULT 0");
 
   // Impor idempoten seed FGD (UPSERT_BY_CODE) tanpa menyentuh data employees/survei
   await importFgdSeedIfNeeded(pool);
