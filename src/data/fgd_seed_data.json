@@ -267,6 +267,7 @@
     "seed_stored": true,
     "no_overlap_between_sessions": true,
     "exclude": [
+      "pegawai dengan masa kerja <= 6 bulan",
       "atasan-bawahan langsung dalam sesi yang sama",
       "pegawai yang menjadi fasilitator/notulen sesi tersebut",
       "Level A dan B"

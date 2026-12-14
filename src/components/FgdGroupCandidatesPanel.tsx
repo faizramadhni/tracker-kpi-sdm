@@ -292,6 +292,10 @@ export default function FgdGroupCandidatesPanel({
                             >
                               {rec.slot_type === "UTAMA" ? "Utama" : "Cadangan"} ({rec.session_code})
                             </span>
+                          ) : Number(c.tenure_years ?? 0) <= 0.5 ? (
+                            <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F7F7F5] text-[#737373] border border-[#E7E7E5]">
+                              Masa kerja ≤ 6 bln
+                            </span>
                           ) : (
                             <span className="text-[#737373]">-</span>
                           )}

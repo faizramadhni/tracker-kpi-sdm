@@ -317,9 +317,14 @@ export async function importFgdSeedIfNeeded(pool: Pool): Promise<void> {
     "SELECT config_json FROM fgd_protocol_configs WHERE config_key = 'opening_script_template'"
   );
   const oldScript = String(oldScriptRows[0]?.config_json || "");
+  const [selRows] = await pool.query<RowDataPacket[]>(
+    "SELECT config_json FROM fgd_protocol_configs WHERE config_key = 'participant_selection'"
+  );
+  const selJson = String(selRows[0]?.config_json || "");
   const hasOutdatedProtocol =
     oldScript.includes("hasilnya disampaikan kembali") ||
-    oldScript.includes("jika ada yang keberatan");
+    oldScript.includes("jika ada yang keberatan") ||
+    !selJson.includes("6 bulan");
 
   const needsImport =
     Number(planRows[0]?.cnt ?? 0) === 0 ||

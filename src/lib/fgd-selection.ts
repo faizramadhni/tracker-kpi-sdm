@@ -77,11 +77,14 @@ function interleaveSmallAndLarge(
   return out;
 }
 
+export const MIN_FGD_TENURE_YEARS = 0.5; // > 6 bulan
+
 /**
  * Memilih saran peserta FGD secara acak berstrata berdasarkan:
- * 1) Strata kepuasan agregat unit (Rendah / Sedang / Tinggi — BUKAN skor individu)
- * 2) Keterwakilan unit kecil & besar secara berimbang
- * 3) Bebas tumpang tindih antar sesi pada level yang dipecah
+ * 1) Syarat kelayakan: masa kerja > 6 bulan (tenure_years > 0.5)
+ * 2) Strata kepuasan agregat unit (Rendah / Sedang / Tinggi — BUKAN skor individu)
+ * 3) Keterwakilan unit kecil & besar secara berimbang
+ * 4) Bebas tumpang tindih antar sesi pada level yang dipecah
  */
 export function buildStratifiedGroupRecommendations(params: {
   candidates: EmployeeCandidate[];
@@ -102,8 +105,14 @@ export function buildStratifiedGroupRecommendations(params: {
     seed = "sdm-cus-002-fgd",
   } = params;
 
+  const eligibleCandidates = candidates.filter(
+    (c) => Number(c.tenure_years ?? 0) > MIN_FGD_TENURE_YEARS
+  );
+
   const uniqueUnits = Array.from(
-    new Set(candidates.map((c) => (c.unit_name || "Unit Lain").trim() || "Unit Lain"))
+    new Set(
+      eligibleCandidates.map((c) => (c.unit_name || "Unit Lain").trim() || "Unit Lain")
+    )
   ).sort((a, b) => a.localeCompare(b));
 
   if (fgdPolicy === "TIDAK_FGD" || groupCode === "LVL_AB") {
@@ -138,7 +147,7 @@ export function buildStratifiedGroupRecommendations(params: {
   let totalSmallUnitPicks = 0;
 
   for (const sessionCode of effectiveSessions) {
-    const available = candidates.filter((c) => !usedNips.has(c.nip));
+    const available = eligibleCandidates.filter((c) => !usedNips.has(c.nip));
     const unitBuckets = new Map<string, EmployeeCandidate[]>();
     const unitInfo = new Map<string, UnitSelectionMeta>();
 
@@ -249,12 +258,12 @@ export function buildStratifiedGroupRecommendations(params: {
     picked.forEach((item, idx) => {
       const isMain = idx < mainQuota;
       const slotNumber = isMain ? idx + 1 : idx - mainQuota + 1;
-      const unitCountOnLevel = candidates.filter(
+      const unitCountOnLevel = eligibleCandidates.filter(
         (c) => ((c.unit_name || "Unit Lain").trim() || "Unit Lain") === item.unit
       ).length;
       const tenureInfo =
         item.emp.tenure_years && item.emp.tenure_years > 0
-          ? `, masa kerja ${Number(item.emp.tenure_years).toFixed(1)} thn`
+          ? `, masa kerja ${Number(item.emp.tenure_years).toFixed(1)} thn (> 6 bln)`
           : "";
       const smallTag = item.meta.isSmallUnit ? " [Unit Kecil]" : "";
       const tierTag = `Strata unit: ${TIER_LABEL[item.meta.tier]}`;
@@ -312,9 +321,11 @@ export function buildStratifiedGroupRecommendations(params: {
   const summaryReason =
     candidates.length === 0
       ? "Belum ada pegawai aktif yang dipadankan ke kelompok level ini."
-      : `Acak berstrata lintas spektrum unit (Rendah: ${totalTierCounts.RENDAH}, Sedang: ${totalTierCounts.SEDANG}, Tinggi: ${totalTierCounts.TINGGI}${
+      : eligibleCandidates.length === 0
+      ? `Tidak ada pegawai dengan masa kerja > 6 bulan dari ${candidates.length} pegawai aktif pada level ini.`
+      : `Syarat masa kerja > 6 bulan (${eligibleCandidates.length} memenuhi syarat dari ${candidates.length} pegawai aktif pada ${uniqueUnits.length} unit kerja). Acak berstrata lintas spektrum unit (Rendah: ${totalTierCounts.RENDAH}, Sedang: ${totalTierCounts.SEDANG}, Tinggi: ${totalTierCounts.TINGGI}${
           totalTierCounts.UMUM > 0 ? `, Umum: ${totalTierCounts.UMUM}` : ""
-        }; Unit Kecil: ${totalSmallUnitPicks}) dari ${candidates.length} pegawai aktif pada ${uniqueUnits.length} unit kerja (tanpa skor survei individu). Terpilih ${totalMainPicked} utama + ${totalReservePicked} cadangan mewakili ${allRepresentedUnits.size} unit${
+        }; Unit Kecil: ${totalSmallUnitPicks}) tanpa skor survei individu. Terpilih ${totalMainPicked} utama + ${totalReservePicked} cadangan mewakili ${allRepresentedUnits.size} unit${
           effectiveSessions.length > 1
             ? ` (${effectiveSessions.join(" & ")} tanpa tumpang tindih)`
             : ""
