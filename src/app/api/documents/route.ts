@@ -109,7 +109,7 @@ export async function PATCH(req: NextRequest) {
     const newStatus = String(body.status ?? existing.status);
     if (
       newStatus === "DIVERIFIKASI" &&
-      !["ADMIN", "KOORDINATOR"].includes(user.role)
+      !["SUPER_ADMIN", "ADMIN", "KOORDINATOR"].includes(user.role)
     ) {
       return NextResponse.json(
         { error: "Hanya Admin atau Koordinator yang dapat memverifikasi dokumen." },

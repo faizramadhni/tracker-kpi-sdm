@@ -280,7 +280,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.type === "group") {
-      if (user.role !== "ADMIN") {
+      if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN") {
         return NextResponse.json(
           { error: "Hanya Admin yang dapat mengubah kelompok level jabatan." },
           { status: 403 }
