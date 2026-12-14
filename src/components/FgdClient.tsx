@@ -749,10 +749,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 <div className="ui-card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
                     <p className="text-[13px] font-semibold text-[#191919]">
-                      Sinkronisasi Data Seed FGD (UPSERT_BY_CODE)
+                      Sinkronisasi Panduan &amp; Bank Soal Standar FGD
                     </p>
                     <p className="text-[12px] text-[#737373]">
-                      Memperbarui protokol, 7 rencana sesi, dan 40 pertanyaan dari fgd_seed_data.json tanpa menyentuh skor survei maupun daftar pegawai.
+                      Memperbarui protokol, 7 rencana sesi, dan 40 pertanyaan standar tanpa mengubah jadwal, peserta ACC, notulen, maupun data pegawai.
                     </p>
                   </div>
                   <button
@@ -760,13 +760,13 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     onClick={() =>
                       postFgd(
                         { type: "sync_seed" },
-                        "Seed FGD berhasil disinkronkan (UPSERT_BY_CODE)."
+                        "Panduan, rencana sesi, dan bank soal standar FGD berhasil diperbarui."
                       )
                     }
                     className="ui-btn-secondary px-3 py-1.5 text-[12px] shrink-0"
                   >
                     <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    Sinkronkan Seed FGD
+                    Perbarui Panduan Standar
                   </button>
                 </div>
               )}

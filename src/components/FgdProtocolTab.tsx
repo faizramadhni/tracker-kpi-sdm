@@ -86,12 +86,11 @@ export default function FgdProtocolTab({
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
             <h2 className="text-[15px] font-semibold text-[#191919]">
-              {configs.meta?.dokumen || "Instruksi Kerja Pelaksanaan FGD (SDM-CUS-002)"}
+              Instruksi Kerja Pelaksanaan FGD (SDM-CUS-002)
             </h2>
           </div>
           <p className="text-[12px] text-[#737373] mt-1">
             {configs.meta?.sumber || "Instruksi Kerja Pelaksanaan FGD + Lampiran D"}
-            {configs.meta?.status ? ` • Status: ${configs.meta.status}` : ""}
           </p>
         </div>
         <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] text-[11px] font-medium bg-[#F7F7F5] border border-[#E7E7E5] text-[#191919] shrink-0">
