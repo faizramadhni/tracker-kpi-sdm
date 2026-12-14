@@ -1,11 +1,14 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { CalendarClock, Download, Filter, Info, Users } from "lucide-react";
-import FgdGroupCandidatesPanel from "./FgdGroupCandidatesPanel";
+import { CalendarClock, CalendarPlus, Download, Filter, Info, Lock, Users } from "lucide-react";
+import FgdGroupCandidatesPanel, {
+  type LockedParticipant,
+} from "./FgdGroupCandidatesPanel";
 import type {
   EmployeeCandidate,
   GroupRecommendationResult,
+  RecommendedParticipant,
 } from "@/lib/fgd-selection";
 
 export interface FgdSessionPlan {
@@ -49,16 +52,31 @@ export default function FgdSessionPlanTab({
   groups,
   selectionRule,
   coreCountBySession,
+  lockedCountByPlan = {},
+  lockedParticipantsByPlan = {},
   canEdit = false,
   onReshuffle,
+  onLockParticipants,
+  onUnlockParticipants,
+  onUpdateParticipantStatus,
+  onScheduleSession,
   onSelectSessionQuestions,
 }: {
   plans: FgdSessionPlan[];
   groups: FgdGroupPolicy[];
   selectionRule?: ParticipantSelectionRule;
   coreCountBySession: Record<string, number>;
+  lockedCountByPlan?: Record<string, number>;
+  lockedParticipantsByPlan?: Record<string, LockedParticipant[]>;
   canEdit?: boolean;
   onReshuffle?: () => void;
+  onLockParticipants?: (
+    planCode: string,
+    participants: RecommendedParticipant[]
+  ) => Promise<void>;
+  onUnlockParticipants?: (planCode: string) => Promise<void>;
+  onUpdateParticipantStatus?: (id: number, status: string) => Promise<void>;
+  onScheduleSession?: (plan: FgdSessionPlan, matchedGroupId?: number) => void;
   onSelectSessionQuestions: (sessionCode: string) => void;
 }) {
   const [expandedSession, setExpandedSession] = useState<string | null>(null);
@@ -106,6 +124,7 @@ export default function FgdSessionPlanTab({
               ) : (
                 plans.map((p) => {
                   const coreCount = coreCountBySession[p.code] || 0;
+                  const lockedCount = lockedCountByPlan[p.code] || 0;
                   const isOpen = expandedSession === p.code;
                   const matchedGroup = groups.find(
                     (g) =>
@@ -119,7 +138,15 @@ export default function FgdSessionPlanTab({
                           {p.code}
                         </td>
                         <td className="py-3 px-3 min-w-[200px]">
-                          <p className="font-medium text-[#191919]">{p.label}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-medium text-[#191919]">{p.label}</p>
+                            {lockedCount > 0 && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9] text-[10px] font-medium">
+                                <Lock className="w-2.5 h-2.5" strokeWidth={2} />
+                                Terkunci ({lockedCount})
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-[#737373] mt-0.5">
                             Level: {p.job_group_codes}
                             {p.subgroup ? ` • Subkelompok: ${p.subgroup}` : ""}
@@ -166,7 +193,23 @@ export default function FgdSessionPlanTab({
                                 className="ui-btn-secondary px-2.5 py-1 text-[11px]"
                               >
                                 <Users className="w-3 h-3" strokeWidth={1.75} />
-                                {isOpen ? "Tutup Saran" : "Saran Peserta"}
+                                {isOpen
+                                  ? "Tutup Saran"
+                                  : lockedCount > 0
+                                  ? `Peserta (${lockedCount})`
+                                  : "Saran Peserta"}
+                              </button>
+                            )}
+                            {canEdit && onScheduleSession && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onScheduleSession(p, matchedGroup?.id)
+                                }
+                                className="ui-btn-secondary px-2.5 py-1 text-[11px]"
+                              >
+                                <CalendarPlus className="w-3 h-3" strokeWidth={1.75} />
+                                Jadwalkan
                               </button>
                             )}
                             <button
@@ -194,9 +237,14 @@ export default function FgdSessionPlanTab({
                           <td colSpan={7} className="bg-[#F7F7F5] px-4 pb-4 pt-1">
                             <FgdGroupCandidatesPanel
                               groupName={`${p.code}: ${p.label}`}
+                              sessionCode={p.code}
                               candidates={matchedGroup.candidates || []}
                               recommendations={matchedGroup.recommendations}
+                              lockedParticipants={lockedParticipantsByPlan[p.code] || []}
                               onReshuffle={onReshuffle}
+                              onLockParticipants={onLockParticipants}
+                              onUnlockParticipants={onUnlockParticipants}
+                              onUpdateParticipantStatus={onUpdateParticipantStatus}
                             />
                           </td>
                         </tr>

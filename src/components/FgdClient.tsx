@@ -7,10 +7,13 @@ import FgdSessionPlanTab, {
   FgdSessionPlan,
   ParticipantSelectionRule,
 } from "./FgdSessionPlanTab";
-import FgdGroupCandidatesPanel from "./FgdGroupCandidatesPanel";
+import FgdGroupCandidatesPanel, {
+  type LockedParticipant,
+} from "./FgdGroupCandidatesPanel";
 import type {
   EmployeeCandidate,
   GroupRecommendationResult,
+  RecommendedParticipant,
 } from "@/lib/fgd-selection";
 import {
   MessageSquare,
@@ -23,6 +26,8 @@ import {
   Sparkles,
   RefreshCw,
   AlertTriangle,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
 const DIMENSIONS = [
@@ -264,6 +269,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [protocolConfigs, setProtocolConfigs] = useState<
     FgdProtocolConfigs & { participant_selection?: ParticipantSelectionRule }
   >({});
+  const [lockedCountByPlan, setLockedCountByPlan] = useState<Record<string, number>>({});
+  const [lockedParticipantsByPlan, setLockedParticipantsByPlan] = useState<
+    Record<string, LockedParticipant[]>
+  >({});
   const [jobLevels, setJobLevels] = useState<JobLevelCount[]>([]);
   const [questions, setQuestions] = useState<FgdQuestion[]>([]);
   const [sessions, setSessions] = useState<FgdSession[]>([]);
@@ -272,6 +281,22 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const [expandedGroupId, setExpandedGroupId] = useState<number | null>(null);
+  const [expandedSessionAccId, setExpandedSessionAccId] = useState<number | null>(null);
+
+  // Edit jadwal sesi state
+  const [editingSessionId, setEditingSessionId] = useState<number | null>(null);
+  const [editPlanCode, setEditPlanCode] = useState("");
+  const [editGroupId, setEditGroupId] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editTime, setEditTime] = useState("");
+  const [editLoc, setEditLoc] = useState("");
+  const [editDur, setEditDur] = useState("120");
+  const [editFac, setEditFac] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [editCount, setEditCount] = useState("10");
+  const [editLog, setEditLog] = useState("");
+  const [editInternal, setEditInternal] = useState("");
+  const [editStatus, setEditStatus] = useState("Terjadwal");
 
   // Filter Bank Pertanyaan
   const [qSessionFilter, setQSessionFilter] = useState("ALL");
@@ -392,6 +417,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       setGroups(d.groups || []);
       setSessionPlans(d.sessionPlans || []);
       setProtocolConfigs(d.protocolConfigs || {});
+      setLockedCountByPlan(d.lockedCountByPlan || {});
+      setLockedParticipantsByPlan(d.lockedParticipantsByPlan || {});
       setJobLevels(d.jobLevels || []);
       setQuestions(d.questions || []);
       setSessions(d.sessions || []);
@@ -425,6 +452,124 @@ export default function FgdClient({ user }: { user: ClientUser }) {
     setMsg(successMsg);
     loadData();
     return true;
+  }
+
+  function findGroupIdForPlan(planCode: string): string {
+    const plan = sessionPlans.find((p) => p.code === planCode);
+    if (!plan) return sGroupId;
+    const matched = groups.find(
+      (g) =>
+        (g.code && plan.job_group_codes.split(",").includes(g.code)) ||
+        (g.session_codes || "").split(",").includes(plan.code)
+    );
+    return matched ? String(matched.id) : sGroupId;
+  }
+
+  async function handleLockParticipants(
+    planCode: string,
+    participants: RecommendedParticipant[]
+  ) {
+    await postFgd(
+      { type: "lock_participants", plan_code: planCode, participants },
+      `Daftar ${participants.length} calon peserta untuk ${planCode} berhasil di-ACC dan dikunci.`
+    );
+  }
+
+  async function handleUnlockParticipants(planCode: string) {
+    await postFgd(
+      { type: "unlock_participants", plan_code: planCode },
+      `Kunci daftar peserta untuk ${planCode} berhasil dibuka.`
+    );
+  }
+
+  async function handleUpdateParticipantStatus(id: number, attendance_status: string) {
+    setMsg("");
+    const res = await fetch("/api/fgd", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "participant_status",
+        id,
+        attendance_status,
+      }),
+    });
+    if (res.ok) {
+      setMsg("Status kehadiran peserta diperbarui.");
+      loadData();
+    } else {
+      const d = await res.json();
+      setMsg(d.error || "Gagal memperbarui status kehadiran.");
+    }
+  }
+
+  function startEditSession(s: FgdSession) {
+    setEditingSessionId(s.id);
+    setEditPlanCode(s.plan_code || "");
+    setEditGroupId(String(s.group_id));
+    setEditDate(s.session_date);
+    setEditTime(s.session_time);
+    setEditLoc(s.location);
+    setEditDur(String(s.duration_minutes || 120));
+    setEditFac(s.facilitator);
+    setEditNote(s.notetaker);
+    setEditCount(String(s.participant_count));
+    setEditLog(s.logistics_needs || "");
+    setEditInternal(s.participant_notes_internal || "");
+    setEditStatus(s.status || "Terjadwal");
+  }
+
+  async function handleSaveEditSession(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingSessionId) return;
+    setMsg("");
+    const res = await fetch("/api/fgd", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "session_update",
+        id: editingSessionId,
+        plan_code: editPlanCode || null,
+        group_id: Number(editGroupId),
+        session_date: editDate,
+        session_time: editTime,
+        location: editLoc,
+        duration_minutes: Number(editDur || 120),
+        facilitator: editFac,
+        notetaker: editNote,
+        participant_count: Number(editCount || 10),
+        logistics_needs: editLog || null,
+        participant_notes_internal: editInternal || null,
+        status: editStatus,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Gagal memperbarui jadwal sesi.");
+      return;
+    }
+    setEditingSessionId(null);
+    setMsg("Jadwal sesi FGD berhasil diperbarui.");
+    loadData();
+  }
+
+  async function handleDeleteSession(id: number) {
+    if (
+      !window.confirm(
+        `Hapus jadwal Sesi #${id}? Notulen dan tema yang tertaut pada sesi ini juga akan terhapus.`
+      )
+    ) {
+      return;
+    }
+    setMsg("");
+    const res = await fetch(`/api/fgd?id=${id}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Gagal menghapus jadwal sesi.");
+      return;
+    }
+    if (editingSessionId === id) setEditingSessionId(null);
+    setMsg(`Jadwal Sesi #${id} berhasil dihapus.`);
+    loadData();
   }
 
   function handleDownloadQuestionTemplate() {
@@ -636,11 +781,23 @@ export default function FgdClient({ user }: { user: ClientUser }) {
               groups={groups}
               selectionRule={protocolConfigs.participant_selection}
               coreCountBySession={coreCountBySession}
+              lockedCountByPlan={lockedCountByPlan}
+              lockedParticipantsByPlan={lockedParticipantsByPlan}
               canEdit={canEdit}
               onReshuffle={() => {
                 const nextSeed = `sdm-${Date.now()}`;
                 setSelectionSeed(nextSeed);
                 loadData(nextSeed);
+              }}
+              onLockParticipants={handleLockParticipants}
+              onUnlockParticipants={handleUnlockParticipants}
+              onUpdateParticipantStatus={handleUpdateParticipantStatus}
+              onScheduleSession={(plan, matchedGroupId) => {
+                setSPlanCode(plan.code);
+                if (matchedGroupId) setSGroupId(String(matchedGroupId));
+                setSDur(String(plan.duration_minutes || 120));
+                setSCount(String(plan.target_main || 10));
+                setTab("sessions");
               }}
               onSelectSessionQuestions={(sessionCode) => {
                 setQSessionFilter(sessionCode);
@@ -1172,13 +1329,28 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 >
                   <select
                     value={sPlanCode}
-                    onChange={(e) => setSPlanCode(e.target.value)}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      setSPlanCode(code);
+                      if (code) {
+                        const matchedId = findGroupIdForPlan(code);
+                        if (matchedId) setSGroupId(matchedId);
+                        const plan = sessionPlans.find((p) => p.code === code);
+                        if (plan) {
+                          setSDur(String(plan.duration_minutes || 120));
+                          setSCount(String(plan.target_main || 10));
+                        }
+                      }
+                    }}
                     className="ui-input px-3 py-2 text-[13px]"
                   >
-                    <option value="">Pilih Kode Rencana (Opsional)</option>
+                    <option value="">Pilih Rencana Sesi (FGD-1 s.d. FGD-7)</option>
                     {sessionPlans.map((sp) => (
                       <option key={sp.code} value={sp.code}>
                         {sp.code} — {sp.label}
+                        {lockedCountByPlan[sp.code]
+                          ? ` [ACC: ${lockedCountByPlan[sp.code]}]`
+                          : ""}
                       </option>
                     ))}
                   </select>
@@ -1247,10 +1419,23 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     onChange={(e) => setSInternal(e.target.value)}
                     className="sm:col-span-3 ui-input px-3 py-2 text-[13px]"
                   />
-                  <div className="sm:col-span-3 flex justify-end pt-2 border-t border-[#EEEEEC]">
+                  <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EEEEEC]">
+                    {sPlanCode && (
+                      <span
+                        className={`text-[12px] font-medium ${
+                          lockedCountByPlan[sPlanCode]
+                            ? "text-[#39835D]"
+                            : "text-[#B98535]"
+                        }`}
+                      >
+                        {lockedCountByPlan[sPlanCode]
+                          ? `✓ ${lockedCountByPlan[sPlanCode]} calon peserta ${sPlanCode} sudah di-ACC & dikunci di Rencana Sesi.`
+                          : `Info: Calon peserta ${sPlanCode} belum di-ACC/dikunci di tab Rencana Sesi.`}
+                      </span>
+                    )}
                     <button
                       type="submit"
-                      className="ui-btn-primary px-4 py-2 text-[12px]"
+                      className="ui-btn-primary px-4 py-2 text-[12px] ml-auto"
                     >
                       Jadwalkan Sesi FGD
                     </button>
@@ -1264,61 +1449,286 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     Belum ada sesi FGD yang dijadwalkan.
                   </div>
                 ) : (
-                  sessions.map((s) => (
-                    <div
-                      key={s.id}
-                      className="ui-card p-5 space-y-2.5"
-                    >
-                      <div className="flex flex-wrap justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {s.plan_code && (
-                              <span className="px-2 py-0.5 rounded bg-[#292929] text-white text-[11px] font-mono">
-                                {s.plan_code}
-                              </span>
-                            )}
-                            <h3 className="text-[14px] font-semibold text-[#191919]">
-                              Sesi #{s.id}: {s.group_name}
-                            </h3>
-                          </div>
-                          <p className="text-[12px] text-[#737373] mt-0.5 tabular-nums">
-                            {s.session_date} ({s.session_time}, {s.duration_minutes}{" "}
-                            menit) • {s.location}
-                          </p>
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EBEBE9] text-[#191919] self-start tabular-nums">
-                          {s.status} • {s.participant_count} Peserta
-                        </span>
-                      </div>
-                      <p className="text-[12px] text-[#737373]">
-                        Fasilitator: {s.facilitator} • Notulis: {s.notetaker} •
-                        Kebutuhan: {s.logistics_needs || "-"}
-                      </p>
-                      {canEdit && s.participant_notes_internal && (
-                        <p className="text-[12px] text-[#B98535] bg-[#FAF4E8] p-2.5 rounded-[7px] border border-[#EDE0C2]">
-                          Catatan Peserta Internal SDM:{" "}
-                          {s.participant_notes_internal}
-                        </p>
-                      )}
-                      <div className="flex flex-wrap items-center gap-3 pt-1">
-                        {s.recording_or_doc_path && (
-                          <a
-                            href={s.recording_or_doc_path}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#191919] hover:underline"
+                  sessions.map((s) => {
+                    const isEditing = editingSessionId === s.id;
+                    const accList = s.plan_code
+                      ? lockedParticipantsByPlan[s.plan_code] || []
+                      : [];
+                    const isAccOpen = expandedSessionAccId === s.id;
+                    return (
+                      <div key={s.id} className="ui-card p-5 space-y-2.5">
+                        {isEditing ? (
+                          <form
+                            onSubmit={handleSaveEditSession}
+                            className="grid grid-cols-1 sm:grid-cols-3 gap-3"
                           >
-                            Rekaman / Dokumen <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
-                        {canEdit && unlocked && (
-                          <span className="text-[11px] text-[#737373] bg-[#F7F7F5] px-2.5 py-1 rounded-[6px] border border-[#E7E7E5]">
-                            Unggah rekaman dinonaktifkan — simpan rekaman audio hanya di folder terbatas Bidang SDM dengan kerahasiaan terjaga.
-                          </span>
+                            <select
+                              value={editPlanCode}
+                              onChange={(e) => {
+                                const code = e.target.value;
+                                setEditPlanCode(code);
+                                if (code) {
+                                  const matchedId = findGroupIdForPlan(code);
+                                  if (matchedId) setEditGroupId(matchedId);
+                                }
+                              }}
+                              className="ui-input px-3 py-2 text-[12px]"
+                            >
+                              <option value="">Tanpa Kode Rencana</option>
+                              {sessionPlans.map((sp) => (
+                                <option key={sp.code} value={sp.code}>
+                                  {sp.code} — {sp.label}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              value={editGroupId}
+                              onChange={(e) => setEditGroupId(e.target.value)}
+                              className="ui-input px-3 py-2 text-[12px]"
+                            >
+                              {groups.map((g) => (
+                                <option key={g.id} value={g.id}>
+                                  {g.name}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              value={editStatus}
+                              onChange={(e) => setEditStatus(e.target.value)}
+                              className="ui-input px-3 py-2 text-[12px]"
+                            >
+                              <option value="Terjadwal">Terjadwal</option>
+                              <option value="Berlangsung">Berlangsung</option>
+                              <option value="Selesai">Selesai</option>
+                              <option value="Dibatalkan">Dibatalkan</option>
+                            </select>
+                            <input
+                              type="date"
+                              value={editDate}
+                              onChange={(e) => setEditDate(e.target.value)}
+                              className="ui-input px-3 py-2 text-[12px] tabular-nums"
+                            />
+                            <input
+                              type="time"
+                              value={editTime}
+                              onChange={(e) => setEditTime(e.target.value)}
+                              className="ui-input px-3 py-2 text-[12px] tabular-nums"
+                            />
+                            <input
+                              type="number"
+                              value={editDur}
+                              onChange={(e) => setEditDur(e.target.value)}
+                              placeholder="Durasi (menit)"
+                              className="ui-input px-3 py-2 text-[12px] tabular-nums"
+                            />
+                            <input
+                              type="text"
+                              value={editLoc}
+                              onChange={(e) => setEditLoc(e.target.value)}
+                              placeholder="Lokasi"
+                              className="ui-input px-3 py-2 text-[12px]"
+                            />
+                            <input
+                              type="text"
+                              value={editFac}
+                              onChange={(e) => setEditFac(e.target.value)}
+                              placeholder="Fasilitator"
+                              className="ui-input px-3 py-2 text-[12px]"
+                            />
+                            <input
+                              type="text"
+                              value={editNote}
+                              onChange={(e) => setEditNote(e.target.value)}
+                              placeholder="Notulis"
+                              className="ui-input px-3 py-2 text-[12px]"
+                            />
+                            <input
+                              type="number"
+                              value={editCount}
+                              onChange={(e) => setEditCount(e.target.value)}
+                              placeholder="Jumlah Peserta"
+                              className="ui-input px-3 py-2 text-[12px] tabular-nums"
+                            />
+                            <input
+                              type="text"
+                              value={editLog}
+                              onChange={(e) => setEditLog(e.target.value)}
+                              placeholder="Kebutuhan logistik"
+                              className="sm:col-span-2 ui-input px-3 py-2 text-[12px]"
+                            />
+                            <input
+                              type="text"
+                              value={editInternal}
+                              onChange={(e) => setEditInternal(e.target.value)}
+                              placeholder="Catatan Peserta Internal SDM"
+                              className="sm:col-span-3 ui-input px-3 py-2 text-[12px]"
+                            />
+                            <div className="sm:col-span-3 flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
+                              <button
+                                type="button"
+                                onClick={() => setEditingSessionId(null)}
+                                className="ui-btn-secondary px-3 py-1.5 text-[12px]"
+                              >
+                                Batal
+                              </button>
+                              <button
+                                type="submit"
+                                className="ui-btn-primary px-3 py-1.5 text-[12px]"
+                              >
+                                Simpan Perubahan
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap justify-between gap-2">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {s.plan_code && (
+                                    <span className="px-2 py-0.5 rounded bg-[#292929] text-white text-[11px] font-mono">
+                                      {s.plan_code}
+                                    </span>
+                                  )}
+                                  <h3 className="text-[14px] font-semibold text-[#191919]">
+                                    Sesi #{s.id}: {s.group_name}
+                                  </h3>
+                                  {canEdit && s.plan_code && accList.length > 0 && (
+                                    <span className="px-2 py-0.5 rounded bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9] text-[10px] font-medium">
+                                      ✓ {accList.length} Peserta Di-ACC
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[12px] text-[#737373] mt-0.5 tabular-nums">
+                                  {s.session_date} ({s.session_time}, {s.duration_minutes}{" "}
+                                  menit) • {s.location}
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 self-start">
+                                <span className="px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EBEBE9] text-[#191919] tabular-nums">
+                                  {s.status} • {s.participant_count} Peserta
+                                </span>
+                                {canEdit && unlocked && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditSession(s)}
+                                      className="ui-btn-secondary px-2 py-1 text-[11px]"
+                                      title="Edit Jadwal"
+                                    >
+                                      <Pencil className="w-3 h-3" strokeWidth={1.75} />
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteSession(s.id)}
+                                      className="ui-btn-secondary px-2 py-1 text-[11px] text-[#B42318] hover:border-[#B42318]"
+                                      title="Hapus Jadwal"
+                                    >
+                                      <Trash2 className="w-3 h-3" strokeWidth={1.75} />
+                                      Hapus
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-[12px] text-[#737373]">
+                              Fasilitator: {s.facilitator} • Notulis: {s.notetaker} •
+                              Kebutuhan: {s.logistics_needs || "-"}
+                            </p>
+                            {canEdit && s.participant_notes_internal && (
+                              <p className="text-[12px] text-[#B98535] bg-[#FAF4E8] p-2.5 rounded-[7px] border border-[#EDE0C2]">
+                                Catatan Peserta Internal SDM:{" "}
+                                {s.participant_notes_internal}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-3 pt-1">
+                              {canEdit && s.plan_code && accList.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedSessionAccId(
+                                      isAccOpen ? null : s.id
+                                    )
+                                  }
+                                  className="ui-btn-secondary px-2.5 py-1 text-[11px]"
+                                >
+                                  {isAccOpen
+                                    ? "Tutup Peserta ACC"
+                                    : `Lihat Peserta ACC (${accList.length})`}
+                                </button>
+                              )}
+                              {s.recording_or_doc_path && (
+                                <a
+                                  href={s.recording_or_doc_path}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[#191919] hover:underline"
+                                >
+                                  Rekaman / Dokumen <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                              {canEdit && unlocked && (
+                                <span className="text-[11px] text-[#737373] bg-[#F7F7F5] px-2.5 py-1 rounded-[6px] border border-[#E7E7E5]">
+                                  Unggah rekaman dinonaktifkan — simpan rekaman audio hanya di folder terbatas Bidang SDM dengan kerahasiaan terjaga.
+                                </span>
+                              )}
+                            </div>
+                            {isAccOpen && canEdit && accList.length > 0 && (
+                              <div className="mt-2 max-h-60 overflow-y-auto border border-[#E7E7E5] rounded-[7px]">
+                                <table className="w-full text-[11px] text-left">
+                                  <thead className="bg-[#F7F7F5] text-[#737373] sticky top-0 border-b border-[#E7E7E5]">
+                                    <tr>
+                                      <th className="py-1.5 px-2">Slot</th>
+                                      <th className="py-1.5 px-2">NIP &amp; Nama</th>
+                                      <th className="py-1.5 px-2">Unit</th>
+                                      <th className="py-1.5 px-2">Kehadiran</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-[#EEEEEC]">
+                                    {accList.map((p) => (
+                                      <tr key={p.id}>
+                                        <td className="py-1.5 px-2 whitespace-nowrap">
+                                          <span
+                                            className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                                              p.slot_type === "UTAMA"
+                                                ? "bg-[#292929] text-white"
+                                                : "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
+                                            }`}
+                                          >
+                                            {p.slot_type === "UTAMA"
+                                              ? `Utama #${p.slot_number}`
+                                              : `Cadangan #${p.slot_number}`}
+                                          </span>
+                                        </td>
+                                        <td className="py-1.5 px-2">
+                                          <span className="font-medium text-[#191919]">{p.nama}</span>{" "}
+                                          <span className="font-mono text-[#737373]">({p.nip})</span>
+                                        </td>
+                                        <td className="py-1.5 px-2 text-[#737373]">{p.unit_name}</td>
+                                        <td className="py-1.5 px-2">
+                                          <select
+                                            value={p.attendance_status}
+                                            onChange={(e) =>
+                                              handleUpdateParticipantStatus(p.id, e.target.value)
+                                            }
+                                            className="ui-input px-2 py-0.5 text-[11px] w-auto min-w-[105px]"
+                                          >
+                                            <option value="TERPILIH">Terpilih</option>
+                                            <option value="HADIR">Hadir</option>
+                                            <option value="BERHALANGAN">Berhalangan</option>
+                                          </select>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 

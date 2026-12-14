@@ -322,6 +322,24 @@ const SCHEMA_STATEMENTS: string[] = [
     CONSTRAINT fk_fgd_s_group FOREIGN KEY (group_id) REFERENCES fgd_job_groups(id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+  `CREATE TABLE IF NOT EXISTS fgd_session_participants (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    plan_code VARCHAR(30) NOT NULL,
+    nip VARCHAR(100) NOT NULL,
+    nama VARCHAR(255) NOT NULL,
+    job_level VARCHAR(255) NOT NULL,
+    unit_name VARCHAR(255) NOT NULL,
+    unit_tier VARCHAR(20) NOT NULL DEFAULT 'UMUM',
+    is_small_unit TINYINT NOT NULL DEFAULT 0,
+    slot_type VARCHAR(20) NOT NULL,
+    slot_number INT NOT NULL,
+    reason TEXT,
+    attendance_status VARCHAR(30) NOT NULL DEFAULT 'TERPILIH',
+    locked_by VARCHAR(255) NOT NULL,
+    locked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_fgd_plan_nip (plan_code, nip)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
   `CREATE TABLE IF NOT EXISTS fgd_notes (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     session_id INT NOT NULL,

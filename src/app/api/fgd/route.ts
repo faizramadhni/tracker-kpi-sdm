@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { execute, getDb, queryAll, queryOne, logAudit } from "@/lib/db";
+import { execute, getDb, queryAll, queryOne, withTransaction, logAudit } from "@/lib/db";
 import { upsertFgdSeed } from "@/lib/fgd-seed";
 import {
   buildStratifiedGroupRecommendations,
@@ -233,12 +233,38 @@ export async function GET(req: NextRequest) {
     `
   );
 
+  const lockedCountRows = await queryAll<{ plan_code: string; cnt: number }>(
+    "SELECT plan_code, COUNT(*) as cnt FROM fgd_session_participants GROUP BY plan_code"
+  );
+  const lockedCountByPlan: Record<string, number> = {};
+  for (const r of lockedCountRows) {
+    lockedCountByPlan[r.plan_code] = Number(r.cnt);
+  }
+
+  // ATURAN KERAHASIAAN: Daftar peserta terkunci hanya untuk Bidang SDM (diblokir untuk PIMPINAN/VISITOR)
+  const lockedParticipantsByPlan: Record<string, Array<Record<string, unknown>>> = {};
+  if (!isPimpinan) {
+    const lockedRows = await queryAll<Record<string, unknown>>(
+      `SELECT id, plan_code, nip, nama, job_level, unit_name, unit_tier, is_small_unit,
+              slot_type, slot_number, reason, attendance_status, locked_by, locked_at
+       FROM fgd_session_participants
+       ORDER BY plan_code ASC, (slot_type = 'CADANGAN') ASC, slot_number ASC`
+    );
+    for (const row of lockedRows) {
+      const code = String(row.plan_code);
+      if (!lockedParticipantsByPlan[code]) lockedParticipantsByPlan[code] = [];
+      lockedParticipantsByPlan[code].push(row);
+    }
+  }
+
   return NextResponse.json({
     fgdExecutionUnlocked: Boolean(gates["C"] && gates["D"]),
     gates,
     groups,
     sessionPlans,
     protocolConfigs,
+    lockedCountByPlan,
+    lockedParticipantsByPlan,
     jobLevels,
     questions,
     sessions,
@@ -277,6 +303,74 @@ export async function POST(req: NextRequest) {
         newValue: stats,
       });
       return NextResponse.json({ ok: true, ...stats });
+    }
+
+    if (body.type === "lock_participants") {
+      const planCode = String(body.plan_code || "").trim();
+      const participants = Array.isArray(body.participants) ? body.participants : [];
+      if (!planCode || participants.length === 0) {
+        return NextResponse.json(
+          { error: "Kode sesi dan daftar peserta wajib diisi." },
+          { status: 400 }
+        );
+      }
+      await withTransaction(async (conn) => {
+        await conn.execute(
+          "DELETE FROM fgd_session_participants WHERE plan_code = ?",
+          [planCode]
+        );
+        for (const p of participants) {
+          await conn.execute(
+            `INSERT INTO fgd_session_participants
+             (plan_code, nip, nama, job_level, unit_name, unit_tier, is_small_unit,
+              slot_type, slot_number, reason, attendance_status, locked_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'TERPILIH', ?)`,
+            [
+              planCode,
+              String(p.nip),
+              String(p.nama),
+              String(p.job_level || "-"),
+              String(p.unit_name || "-"),
+              String(p.unit_tier || "UMUM"),
+              p.is_small_unit ? 1 : 0,
+              String(p.slot_type || "UTAMA"),
+              Number(p.slot_number || 1),
+              p.reason ? String(p.reason) : null,
+              user.name,
+            ]
+          );
+        }
+      });
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "APPROVE",
+        entityType: "FGD_PARTICIPANTS",
+        entityId: planCode,
+        summary: `Mengunci/ACC ${participants.length} calon peserta FGD untuk sesi ${planCode}`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.type === "unlock_participants") {
+      const planCode = String(body.plan_code || "").trim();
+      if (!planCode) {
+        return NextResponse.json({ error: "Kode sesi wajib diisi." }, { status: 400 });
+      }
+      await execute("DELETE FROM fgd_session_participants WHERE plan_code = ?", [
+        planCode,
+      ]);
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "DELETE",
+        entityType: "FGD_PARTICIPANTS",
+        entityId: planCode,
+        summary: `Membuka kunci daftar calon peserta FGD sesi ${planCode}`,
+      });
+      return NextResponse.json({ ok: true });
     }
 
     if (body.type === "group") {
@@ -601,6 +695,70 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
+    if (body.type === "session_update") {
+      const id = Number(body.id);
+      if (!id) {
+        return NextResponse.json({ error: "ID sesi tidak valid." }, { status: 400 });
+      }
+      await execute(
+        `UPDATE fgd_sessions
+         SET group_id = ?, plan_code = ?, session_date = ?, session_time = ?,
+             location = ?, duration_minutes = ?, facilitator = ?, notetaker = ?,
+             participant_count = ?, participant_notes_internal = ?,
+             logistics_needs = ?, status = ?
+         WHERE id = ?`,
+        [
+          Number(body.group_id),
+          body.plan_code ? String(body.plan_code).trim() : null,
+          String(body.session_date),
+          String(body.session_time),
+          String(body.location),
+          Number(body.duration_minutes || 120),
+          String(body.facilitator),
+          String(body.notetaker),
+          Number(body.participant_count || 0),
+          body.participant_notes_internal
+            ? String(body.participant_notes_internal)
+            : null,
+          body.logistics_needs ? String(body.logistics_needs) : null,
+          String(body.status || "Terjadwal"),
+          id,
+        ]
+      );
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_SESSION",
+        entityId: id,
+        summary: `Memperbarui jadwal sesi FGD #${id}${body.plan_code ? ` (${body.plan_code})` : ""}`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.type === "participant_status") {
+      const id = Number(body.id);
+      const status = String(body.attendance_status || "TERPILIH");
+      if (!id || !["TERPILIH", "HADIR", "BERHALANGAN"].includes(status)) {
+        return NextResponse.json({ error: "Status peserta tidak valid." }, { status: 400 });
+      }
+      await execute(
+        "UPDATE fgd_session_participants SET attendance_status = ? WHERE id = ?",
+        [status, id]
+      );
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_PARTICIPANTS",
+        entityId: id,
+        summary: `Memperbarui status kehadiran peserta terkunci #${id} menjadi ${status}`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     if (body.type === "session_upload") {
       await execute(
         "UPDATE fgd_sessions SET recording_or_doc_path = ?, status = ? WHERE id = ?",
@@ -661,5 +819,36 @@ export async function PATCH(req: NextRequest) {
   } catch (err) {
     console.error("FGD PATCH error:", err);
     return NextResponse.json({ error: "Gagal memperbarui FGD." }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const { user, errorResponse } = await requireApiUser([
+    "ADMIN",
+    "KOORDINATOR",
+    "STAF_SDM",
+  ]);
+  if (errorResponse || !user) return errorResponse;
+
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = Number(searchParams.get("id") || 0);
+    if (!id) {
+      return NextResponse.json({ error: "ID sesi FGD wajib diisi." }, { status: 400 });
+    }
+    await execute("DELETE FROM fgd_sessions WHERE id = ?", [id]);
+    await logAudit({
+      userId: user.userId,
+      userName: user.name,
+      userRole: user.role,
+      action: "DELETE",
+      entityType: "FGD_SESSION",
+      entityId: id,
+      summary: `Menghapus jadwal sesi FGD #${id}`,
+    });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("FGD DELETE error:", err);
+    return NextResponse.json({ error: "Gagal menghapus sesi FGD." }, { status: 500 });
   }
 }
