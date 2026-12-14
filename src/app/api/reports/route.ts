@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { queryAll, logAudit } from "@/lib/db";
+import { queryAll, queryOne, logAudit } from "@/lib/db";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
@@ -99,11 +99,82 @@ export async function GET() {
     `
   );
 
+  const empTotals = await queryOne<{ cnt: number }>(
+    "SELECT COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif'"
+  );
+  const unitTotals = await queryOne<{ total_active: number | null }>(
+    "SELECT SUM(active_employees) as total_active FROM units WHERE active_employees > 0"
+  );
+  const activeEmployees = Number(
+    (empTotals?.cnt && empTotals.cnt > 0 ? empTotals.cnt : unitTotals?.total_active) ||
+      settings.active_employees_total ||
+      518
+  );
+
+  const monitoring = await queryOne<{
+    responded: number | null;
+    snapshot_count: number;
+  }>(
+    `
+      SELECT SUM(s.responded_count) as responded, COUNT(s.id) as snapshot_count
+      FROM survey_monitoring_snapshots s
+      INNER JOIN (
+        SELECT unit_id, MAX(id) as max_id
+        FROM survey_monitoring_snapshots
+        GROUP BY unit_id
+      ) latest ON s.id = latest.max_id
+      INNER JOIN units u ON u.id = s.unit_id
+      WHERE u.active_employees > 0
+    `
+  );
+  const hasMonitoringData = Number(monitoring?.snapshot_count || 0) > 0;
+  const currentResponded = hasMonitoringData ? Number(monitoring?.responded || 0) : 0;
+  const responseRate =
+    activeEmployees > 0
+      ? Number(((currentResponded / activeEmployees) * 100).toFixed(1))
+      : 0;
+
+  const p1Agg = await queryOne<{
+    tot_n: number | null;
+    weighted_csi: number | null;
+    weighted_sat: number | null;
+  }>(
+    `
+      SELECT
+        SUM(respondent_count) as tot_n,
+        SUM(avg_csi * respondent_count) as weighted_csi,
+        SUM(satisfied_pct * respondent_count) as weighted_sat
+      FROM survey_aggregate_results
+      WHERE round = 'P1' AND unit_id IS NOT NULL AND avg_csi IS NOT NULL
+    `
+  );
+  const p1TotN = Number(p1Agg?.tot_n || 0);
+  const avgCsiText =
+    p1TotN > 0 && p1Agg?.weighted_csi != null
+      ? `${(Number(p1Agg.weighted_csi) / p1TotN).toFixed(1)}%`
+      : "belum tersedia";
+  const satPctText =
+    p1TotN > 0 && p1Agg?.weighted_sat != null
+      ? `${(Number(p1Agg.weighted_sat) / p1TotN).toFixed(1)}%`
+      : "belum tersedia";
+
+  const fgdPlanRow = await queryOne<{ cnt: number }>(
+    "SELECT COUNT(*) as cnt FROM fgd_session_plans"
+  );
+  const fgdPlanCount = Number(fgdPlanRow?.cnt || 7);
+
   const defStatus = settings.kpi_satisfied_definition
     ? settings.kpi_satisfied_definition === "PROPORTION"
-      ? `Proporsi pegawai dengan CSI >= ${settings.kpi_csi_threshold || "-"}`
-      : "Rata-rata CSI keseluruhan"
+      ? `Proporsi pegawai dengan CSI >= ${settings.kpi_csi_threshold || "80"}`
+      : settings.kpi_satisfied_definition === "AVERAGE"
+      ? "Rata-rata CSI keseluruhan"
+      : settings.kpi_satisfied_definition
     : "Definisi belum dikunci (menunggu persetujuan Kepala Bidang SDM dan Ketua Yayasan)";
+
+  const isDataFinal = Boolean(gateMap["A"] && gateMap["D"]);
+  const evidenceStatusLabel = isDataFinal
+    ? "Data resmi Survei Putaran 1"
+    : "Baseline sementara (SEMENTARA - BELUM VALID)";
 
   const sections = [
     {
@@ -113,19 +184,17 @@ export async function GET() {
     {
       title: "2. Objective dan Scope",
       content:
-        "Tujuan program adalah mengukur, memantau, dan menindaklanjuti tingkat kepuasan kerja pegawai Yayasan Dar el-Iman secara terstruktur melalui survei SIMAK (6 dimensi), FGD per level jabatan, serta program quick wins/intervensi. Ruang lingkup mencakup 518 pegawai aktif pada seluruh unit kerja Yayasan.",
+        `Tujuan program adalah mengukur, memantau, dan menindaklanjuti tingkat kepuasan kerja pegawai Yayasan Dar el-Iman secara terstruktur melalui survei SIMAK (6 dimensi), FGD per level jabatan, serta program quick wins/intervensi. Ruang lingkup mencakup ${activeEmployees} pegawai aktif pada seluruh unit kerja Yayasan.`,
     },
     {
       title: "3. Methodology",
       content:
-        "Pengukuran kuantitatif dilakukan menggunakan instrumen survei pada SIMAK yang mencakup 6 dimensi: Organisasi, Pekerjaan, Pengembangan Diri & Karir, Lingkungan Kerja, Benefit & Kompensasi, serta Komitmen & Nilai Perusahaan. Pendalaman kualitatif dilakukan melalui FGD terstruktur per 5 kelompok level jabatan (hasil ditandai sebagai temuan kualitatif tanpa kesimpulan kausal otomatis). Kerahasiaan dijaga dengan ambang pelaporan minimum n >= " +
-        threshold +
-        ".",
+        `Pengukuran kuantitatif dilakukan menggunakan instrumen survei pada SIMAK yang mencakup 6 dimensi: Organisasi, Pekerjaan, Pengembangan Diri & Karir, Lingkungan Kerja, Benefit & Kompensasi, serta Komitmen & Nilai Perusahaan. Pendalaman kualitatif dilakukan melalui FGD terstruktur pada ${fgdPlanCount} sesi kelompok level jabatan (hasil ditandai sebagai temuan kualitatif tanpa kesimpulan kausal otomatis). Kerahasiaan dijaga dengan ambang pelaporan minimum n >= ${threshold}.`,
     },
     {
       title: "4. Data dan Evidence",
       content:
-        `Baseline sementara (SEMENTARA - BELUM VALID): 125 responden dari 518 pegawai aktif (response rate 24,1%), rata-rata CSI 79,0%, proporsi CSI >= 80 sebesar 66,4%. Total dokumen/data terinventarisasi dan jejak audit tersimpan dalam register sistem.`,
+        `${evidenceStatusLabel}: ${currentResponded} responden dari ${activeEmployees} pegawai aktif (response rate ${responseRate}%), rata-rata CSI ${avgCsiText}, proporsi CSI >= ${settings.kpi_csi_threshold || "80"} sebesar ${satPctText}. Total dokumen/data terinventarisasi dan jejak audit tersimpan dalam register sistem.`,
     },
     {
       title: "5. Findings",

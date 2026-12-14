@@ -83,6 +83,19 @@ export default function DashboardClient() {
   }
 
   const { summary, gates, settings, upcomingDates, mainTasks, provisionalBaseline } = data;
+  const gateAOk = gates.some((g) => g.code === "A" && g.status === "TERPENUHI");
+  const gateDOk = gates.some((g) => g.code === "D" && g.status === "TERPENUHI");
+  const isBaselineFinal = gateAOk && gateDOk;
+  const csiThreshold = settings?.kpi_csi_threshold || "80";
+  const targetPct = settings?.kpi_target_pct || "80";
+  const surveyCloseDate = settings?.survey_close_date || "9 Des 2026";
+  const satisfiedDefLabel = settings.kpi_satisfied_definition
+    ? settings.kpi_satisfied_definition === "PROPORTION"
+      ? `Proporsi CSI ≥ ${csiThreshold}`
+      : settings.kpi_satisfied_definition === "AVERAGE"
+      ? "Rata-rata CSI"
+      : settings.kpi_satisfied_definition
+    : "BELUM DIKUNCI";
   const nearestDate = upcomingDates[0];
 
   return (
@@ -121,13 +134,7 @@ export default function DashboardClient() {
             }`}
           >
             <span>Definisi &quot;Puas&quot;:</span>
-            <span className="font-semibold">
-              {settings.kpi_satisfied_definition
-                ? settings.kpi_satisfied_definition === "PROPORTION"
-                  ? `Proporsi CSI ≥ ${settings.kpi_csi_threshold || "-"}`
-                  : "Rata-rata CSI"
-                : "BELUM DIKUNCI"}
-            </span>
+            <span className="font-semibold">{satisfiedDefLabel}</span>
           </div>
         </div>
       </div>
@@ -250,16 +257,29 @@ export default function DashboardClient() {
         </Link>
       </div>
 
-      {/* Baseline Sementara (Hanya-Baca) */}
+      {/* Ringkasan Survei Putaran 1 (Hanya-Baca) */}
       <div className="ui-card p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-[#EEEEEC]">
           <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-[#B98535] shrink-0" strokeWidth={1.75} />
+            <Info
+              className={`w-4 h-4 shrink-0 ${
+                isBaselineFinal ? "text-[#39835D]" : "text-[#B98535]"
+              }`}
+              strokeWidth={1.75}
+            />
             <h2 className="text-[16px] font-semibold text-[#191919]">
-              Baseline Sementara Survei Putaran 1 (Hanya-Baca)
+              {isBaselineFinal
+                ? "Ringkasan Resmi Survei Putaran 1 (Hanya-Baca)"
+                : "Baseline Sementara Survei Putaran 1 (Hanya-Baca)"}
             </h2>
           </div>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] self-start">
+          <span
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium border self-start ${
+              isBaselineFinal
+                ? "bg-[#EEF6F1] text-[#39835D] border-[#D0E6D9]"
+                : "bg-[#FAF4E8] text-[#B98535] border-[#EDE0C2]"
+            }`}
+          >
             {provisionalBaseline.label}
           </span>
         </div>
@@ -280,7 +300,9 @@ export default function DashboardClient() {
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-[12px] font-medium text-[#737373]">
-                Partisipasi Sementara
+                {isBaselineFinal
+                  ? "Partisipasi Survei Putaran 1"
+                  : "Partisipasi Sementara"}
               </p>
               <span className="text-[11px] font-medium text-[#292929] underline underline-offset-2">
                 {activeBaselineInfo === "participation"
@@ -309,7 +331,7 @@ export default function DashboardClient() {
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-[12px] font-medium text-[#737373]">
-                Pegawai dengan CSI ≥ 80
+                Pegawai dengan CSI ≥ {csiThreshold}
               </p>
               <span className="text-[11px] font-medium text-[#292929] underline underline-offset-2">
                 {activeBaselineInfo === "csi"
@@ -321,7 +343,7 @@ export default function DashboardClient() {
               {provisionalBaseline.csiGe80Pct.toFixed(1)}%
             </p>
             <p className="text-[12px] text-[#737373] mt-1">
-              Standar puas ditetapkan CSI ≥ 80
+              Standar puas ditetapkan CSI ≥ {csiThreshold}
             </p>
           </button>
         </div>
@@ -329,7 +351,10 @@ export default function DashboardClient() {
         {activeBaselineInfo === "participation" && (
           <div className="mt-4 rounded-[8px] border border-[#E7E7E5] bg-[#F7F7F5] p-4 text-[12px] text-[#737373] space-y-1.5 leading-relaxed">
             <p className="font-semibold text-[#191919]">
-              Penjelasan Partisipasi Sementara ({provisionalBaseline.respondents} /{" "}
+              {isBaselineFinal
+                ? "Penjelasan Partisipasi Survei"
+                : "Penjelasan Partisipasi Sementara"}{" "}
+              ({provisionalBaseline.respondents} /{" "}
               {provisionalBaseline.activeEmployees} ={" "}
               {provisionalBaseline.responseRatePct}%)
             </p>
@@ -343,9 +368,9 @@ export default function DashboardClient() {
             <p>
               <strong className="text-[#191919] font-medium">Makna &amp; Tindak Lanjut:</strong> Tingkat partisipasi{" "}
               <strong className="text-[#191919]">{provisionalBaseline.responseRatePct}%</strong>{" "}
-              {provisionalBaseline.responseRatePct >= 80
-                ? "sudah melampaui target minimal 80%, sehingga hasil survei sangat representatif."
-                : "masih di bawah target minimal 80%, sehingga perlu pengingat ke unit yang partisipasinya rendah."}{" "}
+              {provisionalBaseline.responseRatePct >= Number(targetPct)
+                ? `sudah melampaui target minimal ${targetPct}%, sehingga hasil survei sangat representatif.`
+                : `masih di bawah target minimal ${targetPct}%, sehingga perlu pengingat ke unit yang partisipasinya rendah.`}{" "}
               Sisa{" "}
               <strong className="text-[#191919]">
                 {provisionalBaseline.activeEmployees - provisionalBaseline.respondents}{" "}
@@ -366,7 +391,7 @@ export default function DashboardClient() {
         {activeBaselineInfo === "csi" && (
           <div className="mt-4 rounded-[8px] border border-[#E7E7E5] bg-[#F7F7F5] p-4 text-[12px] text-[#737373] space-y-1.5 leading-relaxed">
             <p className="font-semibold text-[#191919]">
-              Penjelasan Hasil CSI ≥ 80 ({provisionalBaseline.csiGe80Pct.toFixed(1)}%)
+              Penjelasan Hasil CSI ≥ {csiThreshold} ({provisionalBaseline.csiGe80Pct.toFixed(1)}%)
             </p>
             <p>
               <strong className="text-[#191919] font-medium">Rumus &amp; Arti Angka:</strong> Skor setiap responden (skala 1–5) dikonversi ke indeks 0–100% (
@@ -395,8 +420,10 @@ export default function DashboardClient() {
           </div>
         )}
 
-        <p className="text-[11px] text-[#A3A3A3] mt-4">
-          Catatan: Angka di atas bersifat indikatif sebelum penutupan survei (9 Des 2026) dan sebelum penguncian definisi &quot;puas&quot; oleh Kepala Bidang SDM dan Ketua Yayasan.
+        <p className="text-[11px] text-[#737373] mt-4">
+          {isBaselineFinal
+            ? `Catatan: Angka di atas merupakan data resmi Survei Putaran 1 setelah penutupan survei (${surveyCloseDate}) dan penguncian definisi "puas" (${satisfiedDefLabel}).`
+            : `Catatan: Angka di atas bersifat indikatif sebelum penutupan survei (${surveyCloseDate}) dan sebelum penguncian definisi "puas" oleh Kepala Bidang SDM dan Ketua Yayasan.`}
         </p>
       </div>
 
