@@ -1327,98 +1327,148 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   }}
                   className="ui-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5"
                 >
-                  <select
-                    value={sPlanCode}
-                    onChange={(e) => {
-                      const code = e.target.value;
-                      setSPlanCode(code);
-                      if (code) {
-                        const matchedId = findGroupIdForPlan(code);
-                        if (matchedId) setSGroupId(matchedId);
-                        const plan = sessionPlans.find((p) => p.code === code);
-                        if (plan) {
-                          setSDur(String(plan.duration_minutes || 120));
-                          setSCount(String(plan.target_main || 10));
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Rencana Sesi
+                    </label>
+                    <select
+                      value={sPlanCode}
+                      onChange={(e) => {
+                        const code = e.target.value;
+                        setSPlanCode(code);
+                        if (code) {
+                          const matchedId = findGroupIdForPlan(code);
+                          if (matchedId) setSGroupId(matchedId);
+                          const plan = sessionPlans.find((p) => p.code === code);
+                          if (plan) {
+                            setSDur(String(plan.duration_minutes || 120));
+                            setSCount(String(plan.target_main || 10));
+                          }
                         }
-                      }
-                    }}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    <option value="">Pilih Rencana Sesi (FGD-1 s.d. FGD-7)</option>
-                    {sessionPlans.map((sp) => (
-                      <option key={sp.code} value={sp.code}>
-                        {sp.code} — {sp.label}
-                        {lockedCountByPlan[sp.code]
-                          ? ` [ACC: ${lockedCountByPlan[sp.code]}]`
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={sGroupId}
-                    onChange={(e) => setSGroupId(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    {groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="date"
-                    value={sDate}
-                    onChange={(e) => setSDate(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
-                  />
-                  <input
-                    type="time"
-                    value={sTime}
-                    onChange={(e) => setSTime(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Lokasi"
-                    value={sLoc}
-                    onChange={(e) => setSLoc(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Fasilitator"
-                    value={sFac}
-                    onChange={(e) => setSFac(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Notulis"
-                    value={sNote}
-                    onChange={(e) => setSNote(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Jumlah Peserta (Target 10)"
-                    value={sCount}
-                    onChange={(e) => setSCount(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Kebutuhan (konsumsi, ruang, alat)"
-                    value={sLog}
-                    onChange={(e) => setSLog(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Catatan Peserta Internal SDM (tersembunyi dari Pimpinan)"
-                    value={sInternal}
-                    onChange={(e) => setSInternal(e.target.value)}
-                    className="sm:col-span-3 ui-input px-3 py-2 text-[13px]"
-                  />
+                      }}
+                      className="ui-input w-full px-3 py-2 text-[13px]"
+                    >
+                      <option value="">Pilih Rencana Sesi (FGD-1 s.d. FGD-7)</option>
+                      {sessionPlans.map((sp) => (
+                        <option key={sp.code} value={sp.code}>
+                          {sp.code} — {sp.label}
+                          {lockedCountByPlan[sp.code]
+                            ? ` [ACC: ${lockedCountByPlan[sp.code]}]`
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kelompok Level Jabatan
+                    </label>
+                    <select
+                      value={sGroupId}
+                      onChange={(e) => setSGroupId(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px]"
+                    >
+                      {groups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Tanggal Pelaksanaan
+                    </label>
+                    <input
+                      type="date"
+                      value={sDate}
+                      onChange={(e) => setSDate(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Jam Mulai
+                    </label>
+                    <input
+                      type="time"
+                      value={sTime}
+                      onChange={(e) => setSTime(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Lokasi / Ruangan
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Lokasi"
+                      value={sLoc}
+                      onChange={(e) => setSLoc(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Fasilitator (Bukan Atasan/Payroll)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Fasilitator"
+                      value={sFac}
+                      onChange={(e) => setSFac(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Notulis
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Notulis"
+                      value={sNote}
+                      onChange={(e) => setSNote(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Target Jumlah Peserta
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="Jumlah Peserta (Target 10)"
+                      value={sCount}
+                      onChange={(e) => setSCount(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kebutuhan Logistik
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Kebutuhan (konsumsi, ruang, alat)"
+                      value={sLog}
+                      onChange={(e) => setSLog(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Catatan Peserta Internal SDM (tersembunyi dari Pimpinan)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Misal: penggantian peserta uzur syar'i, catatan ruang terpisah ikhwan/akhwat..."
+                      value={sInternal}
+                      onChange={(e) => setSInternal(e.target.value)}
+                      className="ui-input w-full px-3 py-2 text-[13px]"
+                    />
+                  </div>
                   <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EEEEEC]">
                     {sPlanCode && (
                       <span
@@ -1462,107 +1512,167 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                             onSubmit={handleSaveEditSession}
                             className="grid grid-cols-1 sm:grid-cols-3 gap-3"
                           >
-                            <select
-                              value={editPlanCode}
-                              onChange={(e) => {
-                                const code = e.target.value;
-                                setEditPlanCode(code);
-                                if (code) {
-                                  const matchedId = findGroupIdForPlan(code);
-                                  if (matchedId) setEditGroupId(matchedId);
-                                }
-                              }}
-                              className="ui-input px-3 py-2 text-[12px]"
-                            >
-                              <option value="">Tanpa Kode Rencana</option>
-                              {sessionPlans.map((sp) => (
-                                <option key={sp.code} value={sp.code}>
-                                  {sp.code} — {sp.label}
-                                </option>
-                              ))}
-                            </select>
-                            <select
-                              value={editGroupId}
-                              onChange={(e) => setEditGroupId(e.target.value)}
-                              className="ui-input px-3 py-2 text-[12px]"
-                            >
-                              {groups.map((g) => (
-                                <option key={g.id} value={g.id}>
-                                  {g.name}
-                                </option>
-                              ))}
-                            </select>
-                            <select
-                              value={editStatus}
-                              onChange={(e) => setEditStatus(e.target.value)}
-                              className="ui-input px-3 py-2 text-[12px]"
-                            >
-                              <option value="Terjadwal">Terjadwal</option>
-                              <option value="Berlangsung">Berlangsung</option>
-                              <option value="Selesai">Selesai</option>
-                              <option value="Dibatalkan">Dibatalkan</option>
-                            </select>
-                            <input
-                              type="date"
-                              value={editDate}
-                              onChange={(e) => setEditDate(e.target.value)}
-                              className="ui-input px-3 py-2 text-[12px] tabular-nums"
-                            />
-                            <input
-                              type="time"
-                              value={editTime}
-                              onChange={(e) => setEditTime(e.target.value)}
-                              className="ui-input px-3 py-2 text-[12px] tabular-nums"
-                            />
-                            <input
-                              type="number"
-                              value={editDur}
-                              onChange={(e) => setEditDur(e.target.value)}
-                              placeholder="Durasi (menit)"
-                              className="ui-input px-3 py-2 text-[12px] tabular-nums"
-                            />
-                            <input
-                              type="text"
-                              value={editLoc}
-                              onChange={(e) => setEditLoc(e.target.value)}
-                              placeholder="Lokasi"
-                              className="ui-input px-3 py-2 text-[12px]"
-                            />
-                            <input
-                              type="text"
-                              value={editFac}
-                              onChange={(e) => setEditFac(e.target.value)}
-                              placeholder="Fasilitator"
-                              className="ui-input px-3 py-2 text-[12px]"
-                            />
-                            <input
-                              type="text"
-                              value={editNote}
-                              onChange={(e) => setEditNote(e.target.value)}
-                              placeholder="Notulis"
-                              className="ui-input px-3 py-2 text-[12px]"
-                            />
-                            <input
-                              type="number"
-                              value={editCount}
-                              onChange={(e) => setEditCount(e.target.value)}
-                              placeholder="Jumlah Peserta"
-                              className="ui-input px-3 py-2 text-[12px] tabular-nums"
-                            />
-                            <input
-                              type="text"
-                              value={editLog}
-                              onChange={(e) => setEditLog(e.target.value)}
-                              placeholder="Kebutuhan logistik"
-                              className="sm:col-span-2 ui-input px-3 py-2 text-[12px]"
-                            />
-                            <input
-                              type="text"
-                              value={editInternal}
-                              onChange={(e) => setEditInternal(e.target.value)}
-                              placeholder="Catatan Peserta Internal SDM"
-                              className="sm:col-span-3 ui-input px-3 py-2 text-[12px]"
-                            />
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Rencana Sesi
+                              </label>
+                              <select
+                                value={editPlanCode}
+                                onChange={(e) => {
+                                  const code = e.target.value;
+                                  setEditPlanCode(code);
+                                  if (code) {
+                                    const matchedId = findGroupIdForPlan(code);
+                                    if (matchedId) setEditGroupId(matchedId);
+                                  }
+                                }}
+                                className="ui-input w-full px-3 py-2 text-[12px]"
+                              >
+                                <option value="">Tanpa Kode Rencana</option>
+                                {sessionPlans.map((sp) => (
+                                  <option key={sp.code} value={sp.code}>
+                                    {sp.code} — {sp.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Kelompok Level Jabatan
+                              </label>
+                              <select
+                                value={editGroupId}
+                                onChange={(e) => setEditGroupId(e.target.value)}
+                                className="ui-input w-full px-3 py-2 text-[12px]"
+                              >
+                                {groups.map((g) => (
+                                  <option key={g.id} value={g.id}>
+                                    {g.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Status Sesi
+                              </label>
+                              <select
+                                value={editStatus}
+                                onChange={(e) => setEditStatus(e.target.value)}
+                                className="ui-input w-full px-3 py-2 text-[12px]"
+                              >
+                                <option value="Terjadwal">Terjadwal</option>
+                                <option value="Berlangsung">Berlangsung</option>
+                                <option value="Selesai">Selesai</option>
+                                <option value="Dibatalkan">Dibatalkan</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Tanggal Pelaksanaan
+                              </label>
+                              <input
+                                type="date"
+                                value={editDate}
+                                onChange={(e) => setEditDate(e.target.value)}
+                                className="ui-input w-full px-3 py-2 text-[12px] tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Jam Mulai
+                              </label>
+                              <input
+                                type="time"
+                                value={editTime}
+                                onChange={(e) => setEditTime(e.target.value)}
+                                className="ui-input w-full px-3 py-2 text-[12px] tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Durasi (menit)
+                              </label>
+                              <input
+                                type="number"
+                                value={editDur}
+                                onChange={(e) => setEditDur(e.target.value)}
+                                placeholder="Durasi (menit)"
+                                className="ui-input w-full px-3 py-2 text-[12px] tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Lokasi / Ruangan
+                              </label>
+                              <input
+                                type="text"
+                                value={editLoc}
+                                onChange={(e) => setEditLoc(e.target.value)}
+                                placeholder="Lokasi"
+                                className="ui-input w-full px-3 py-2 text-[12px]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Fasilitator
+                              </label>
+                              <input
+                                type="text"
+                                value={editFac}
+                                onChange={(e) => setEditFac(e.target.value)}
+                                placeholder="Fasilitator"
+                                className="ui-input w-full px-3 py-2 text-[12px]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Notulis
+                              </label>
+                              <input
+                                type="text"
+                                value={editNote}
+                                onChange={(e) => setEditNote(e.target.value)}
+                                placeholder="Notulis"
+                                className="ui-input w-full px-3 py-2 text-[12px]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Target Jumlah Peserta
+                              </label>
+                              <input
+                                type="number"
+                                value={editCount}
+                                onChange={(e) => setEditCount(e.target.value)}
+                                placeholder="Jumlah Peserta"
+                                className="ui-input w-full px-3 py-2 text-[12px] tabular-nums"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Kebutuhan Logistik
+                              </label>
+                              <input
+                                type="text"
+                                value={editLog}
+                                onChange={(e) => setEditLog(e.target.value)}
+                                placeholder="Kebutuhan logistik"
+                                className="ui-input w-full px-3 py-2 text-[12px]"
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                Catatan Peserta Internal SDM (tersembunyi dari Pimpinan)
+                              </label>
+                              <input
+                                type="text"
+                                value={editInternal}
+                                onChange={(e) => setEditInternal(e.target.value)}
+                                placeholder="Catatan Peserta Internal SDM"
+                                className="ui-input w-full px-3 py-2 text-[12px]"
+                              />
+                            </div>
                             <div className="sm:col-span-3 flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
                               <button
                                 type="button"
