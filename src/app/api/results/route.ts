@@ -251,3 +251,90 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  const { user, errorResponse } = await requireApiUser([
+    "ADMIN",
+    "KOORDINATOR",
+    "STAF_SDM",
+  ]);
+  if (errorResponse || !user) return errorResponse;
+
+  try {
+    const body = await req.json();
+    const id = Number(body.id);
+    if (!id) {
+      return NextResponse.json(
+        { error: "ID masalah prioritas tidak valid." },
+        { status: 400 }
+      );
+    }
+    const problemStatement = String(body.problem_statement || "").trim();
+    if (!problemStatement) {
+      return NextResponse.json(
+        { error: "Pernyataan masalah wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    await execute(
+      `UPDATE priority_issues
+       SET problem_statement = ?, evidence = ?, root_cause = ?, is_hypothesis = ?,
+           impact_score = ?, urgency_score = ?, cost_score = ?, risk_score = ?,
+           feasibility_score = ?, priority_level = ?, priority_label = ?,
+           intervention_plan = ?, pic = ?, schedule = ?, start_date = ?, end_date = ?,
+           dependencies = ?, estimated_cost = ?, output_target = ?,
+           outcome_indicator = ?, eval_method = ?, renstra_ref = ?,
+           golongan = ?, action_track = ?, status = ?
+       WHERE id = ?`,
+      [
+        problemStatement,
+        body.evidence || null,
+        body.root_cause || null,
+        body.is_hypothesis ? 1 : 0,
+        Number(body.impact_score || 3),
+        Number(body.urgency_score || 3),
+        Number(body.cost_score || 3),
+        Number(body.risk_score || 3),
+        Number(body.feasibility_score || 3),
+        String(body.priority_level || "SEDANG"),
+        body.priority_label || null,
+        body.intervention_plan || null,
+        body.pic || null,
+        body.schedule || null,
+        body.start_date || null,
+        body.end_date || null,
+        body.dependencies || null,
+        body.estimated_cost !== undefined && body.estimated_cost !== null && body.estimated_cost !== ""
+          ? Number(body.estimated_cost)
+          : null,
+        body.output_target || null,
+        body.outcome_indicator || null,
+        body.eval_method || null,
+        body.renstra_ref || null,
+        body.golongan || null,
+        body.action_track || null,
+        String(body.status || "TERBUKA"),
+        id,
+      ]
+    );
+
+    await logAudit({
+      userId: user.userId,
+      userName: user.name,
+      userRole: user.role,
+      action: "UPDATE",
+      entityType: "PRIORITY_ISSUE",
+      entityId: id,
+      summary: `Memperbarui Masalah Prioritas #${id}: ${problemStatement}`,
+    });
+
+    return NextResponse.json({ ok: true, id });
+  } catch (err) {
+    console.error("Results PATCH error:", err);
+    return NextResponse.json(
+      { error: "Gagal memperbarui masalah prioritas." },
+      { status: 500 }
+    );
+  }
+}
