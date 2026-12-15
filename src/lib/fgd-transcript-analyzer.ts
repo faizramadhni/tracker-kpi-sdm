@@ -526,13 +526,13 @@ export function analyzeFgdTranscript(
       const quoteSegments = [...matchedSegments]
         .sort((a, b) => Number(b.hasProblem) - Number(a.hasProblem) || b.hits - a.hits)
         .slice(0, 3)
-        .map((s) => (s.text.length > 240 ? `${s.text.slice(0, 237)}...` : s.text));
+        .map((s) => (s.text.length > 500 ? `${s.text.slice(0, 497)}...` : s.text));
 
       const solutionSegments = matchedSegments
         .filter((s) => s.hasSolution)
         .sort((a, b) => b.hits - a.hits)
         .slice(0, 2)
-        .map((s) => (s.text.length > 220 ? `${s.text.slice(0, 217)}...` : s.text));
+        .map((s) => (s.text.length > 500 ? `${s.text.slice(0, 497)}...` : s.text));
 
       const preliminaryScore = calculateThemeRelevanceScore({
         frequency: mentionCount,

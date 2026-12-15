@@ -271,7 +271,7 @@ export default function FgdTranscriptAnalysisPanel({
                       </span>
                     ))}
                   </div>
-                  <p className="text-[11px] text-[#737373] italic line-clamp-2">
+                  <p className="text-[11px] text-[#737373] italic leading-relaxed">
                     &quot;{rt.sample_quote}&quot;
                   </p>
                 </div>
