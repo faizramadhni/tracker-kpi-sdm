@@ -394,66 +394,104 @@ function buildExecutiveData(
 
 function generatePdfBuffer(data: ExecutiveReportData): Buffer {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
+  doc.setLineHeightFactor(1.35);
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 42;
+  const margin = 48;
   const maxWidth = pageWidth - margin * 2;
-  let y = 44;
+  let y = 50;
+
+  const lh = (fontSize: number) => fontSize * 1.35;
 
   const ensureSpace = (needed: number) => {
-    if (y + needed > pageHeight - 48) {
+    if (y + needed > pageHeight - 50) {
       doc.addPage();
-      y = 44;
+      y = 50;
     }
   };
 
   const addSection = (title: string, subtitle?: string) => {
-    ensureSpace(44);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    const titleLines = doc.splitTextToSize(sanitizePdfText(title), maxWidth);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    const subLines = subtitle
+      ? doc.splitTextToSize(sanitizePdfText(subtitle), maxWidth)
+      : [];
+    const needed =
+      titleLines.length * lh(11) + 8 + (subLines.length > 0 ? subLines.length * lh(8.5) + 6 : 0) + 12;
+
+    ensureSpace(needed);
     y += 8;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(11.5);
+    doc.setFontSize(11);
     doc.setTextColor(25, 25, 25);
-    doc.text(sanitizePdfText(title), margin, y);
-    y += 5;
+    doc.text(titleLines, margin, y);
+    y += titleLines.length * lh(11) + 1;
     doc.setDrawColor(40, 40, 40);
     doc.setLineWidth(0.8);
     doc.line(margin, y, pageWidth - margin, y);
     doc.setLineWidth(0.5);
     y += 12;
-    if (subtitle) {
+    if (subLines.length > 0) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.5);
       doc.setTextColor(100, 100, 100);
-      const subLines = doc.splitTextToSize(sanitizePdfText(subtitle), maxWidth);
       doc.text(subLines, margin, y);
-      y += subLines.length * 11 + 4;
+      y += subLines.length * lh(8.5) + 4;
     }
   };
 
-  // Cover / Header Eksekutif
-  doc.setFillColor(25, 25, 25);
-  doc.rect(margin, y - 10, maxWidth, 62, "F");
-  doc.setTextColor(255, 255, 255);
+  // Cover / Header Eksekutif (tinggi dinamis sesuai wrapping)
+  const padX = 14;
+  const headerInnerW = maxWidth - padX * 2;
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(13.5);
-  doc.text("LAPORAN HASIL KEPUASAN PEGAWAI & REKOMENDASI KEBIJAKAN", margin + 14, y + 10);
+  doc.setFontSize(12.5);
+  const hTitleLines = doc.splitTextToSize(
+    "LAPORAN HASIL KEPUASAN PEGAWAI & REKOMENDASI KEBIJAKAN",
+    headerInnerW
+  );
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.text(
+  doc.setFontSize(9);
+  const hSubLines = doc.splitTextToSize(
     sanitizePdfText(
-      `Dasar Perencanaan Pengembangan Organisasi (OD) & Kesejahteraan Pegawai Tahun Depan`
+      "Dasar Perencanaan Pengembangan Organisasi (OD) & Kesejahteraan Pegawai Tahun Depan"
     ),
-    margin + 14,
-    y + 26
+    headerInnerW
   );
   doc.setFontSize(8.5);
-  doc.setTextColor(210, 210, 210);
-  doc.text(
+  const hMetaLines = doc.splitTextToSize(
     sanitizePdfText(`Yayasan Dar el-Iman | Disusun oleh Bidang SDM / HC | ${data.generatedDate}`),
-    margin + 14,
-    y + 41
+    headerInnerW
   );
-  y += 68;
+  const headerBoxH =
+    14 +
+    hTitleLines.length * lh(12.5) +
+    2 +
+    hSubLines.length * lh(9) +
+    2 +
+    hMetaLines.length * lh(8.5) +
+    10;
+
+  doc.setFillColor(25, 25, 25);
+  doc.roundedRect(margin, y - 8, maxWidth, headerBoxH, 4, 4, "F");
+  let hy = y + 8;
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12.5);
+  doc.text(hTitleLines, margin + padX, hy);
+  hy += hTitleLines.length * lh(12.5) + 2;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.text(hSubLines, margin + padX, hy);
+  hy += hSubLines.length * lh(9) + 2;
+
+  doc.setFontSize(8.5);
+  doc.setTextColor(210, 210, 210);
+  doc.text(hMetaLines, margin + padX, hy);
+  y += headerBoxH + 8;
 
   // Bagian 1: Ringkasan Eksekutif
   addSection(
@@ -473,37 +511,43 @@ function generatePdfBuffer(data: ExecutiveReportData): Buffer {
       .join(", ") || "Belum ada isu tercatat";
 
   const execBullets = [
-    `• Partisipasi Survei Pegawai: ${data.respondedCount} dari ${data.activeEmployees} pegawai aktif (${data.participationPct.toFixed(1)}%).`,
-    `• Tingkat Kepuasan Saat Ini: ${satDisplay}.`,
-    `• Cakupan Aspirasi Langsung (FGD): ${data.sessionsCount} kelompok jabatan telah berdiskusi dan menyampaikan masukan terstruktur.`,
-    `• Fokus Isu Terbesar Lintas Level: ${topFocusNames}.`,
+    `- Partisipasi Survei Pegawai: ${data.respondedCount} dari ${data.activeEmployees} pegawai aktif (${data.participationPct.toFixed(1)}%).`,
+    `- Tingkat Kepuasan Saat Ini: ${satDisplay}.`,
+    `- Cakupan Aspirasi Langsung (FGD): ${data.sessionsCount} kelompok jabatan telah berdiskusi dan menyampaikan masukan terstruktur.`,
+    `- Fokus Isu Terbesar Lintas Level: ${topFocusNames}.`,
   ];
 
-  doc.setFillColor(248, 248, 246);
-  doc.setDrawColor(225, 225, 222);
-  doc.roundedRect(margin, y - 6, maxWidth, 72, 4, 4, "FD");
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
+  const wrappedBullets = execBullets.map((b) =>
+    doc.splitTextToSize(sanitizePdfText(b), maxWidth - 20)
+  );
+  const totalBulletLines = wrappedBullets.reduce((acc, lines) => acc + lines.length, 0);
+  const bulletBoxH = totalBulletLines * lh(9) + wrappedBullets.length * 3 + 14;
+
+  ensureSpace(bulletBoxH + 8);
+  doc.setFillColor(248, 248, 246);
+  doc.setDrawColor(225, 225, 222);
+  doc.roundedRect(margin, y - 6, maxWidth, bulletBoxH, 4, 4, "FD");
   doc.setTextColor(30, 30, 30);
   let by = y + 8;
-  for (const b of execBullets) {
-    const lines = doc.splitTextToSize(sanitizePdfText(b), maxWidth - 16);
+  for (const lines of wrappedBullets) {
     doc.text(lines, margin + 10, by);
-    by += lines.length * 12 + 2;
+    by += lines.length * lh(9) + 3;
   }
-  y += 78;
+  y += bulletBoxH + 6;
 
   const narrativeSummary =
     data.overallSatisfiedPct !== null && data.overallSatisfiedPct < data.csiTargetPct
       ? `Kesimpulan Umum: Tingkat kepuasan pegawai (${data.overallSatisfiedPct.toFixed(1)}%) masih berada di bawah target Yayasan (${data.csiTargetPct}%). Hasil pendalaman FGD menunjukkan bahwa kesenjangan ini terutama dipicu oleh isu ${topFocusNames}. Pembenahan terarah melalui revisi kebijakan, penyederhanaan SOP, serta dukungan anggaran kesejahteraan tahun depan menjadi kunci untuk meningkatkan kepuasan dan produktivitas pegawai.`
       : `Kesimpulan Umum: Mayoritas aspirasi pegawai dari ${data.sessionsCount} sesi FGD berfokus pada penguatan aspek ${topFocusNames}. Rekomendasi kebijakan di bawah ini disusun agar Yayasan dapat menjaga stabilitas kinerja dan meningkatkan kesejahteraan pegawai di tahun mendatang.`;
-  const narLines = doc.splitTextToSize(sanitizePdfText(narrativeSummary), maxWidth);
-  ensureSpace(narLines.length * 12 + 8);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
+  const narLines = doc.splitTextToSize(sanitizePdfText(narrativeSummary), maxWidth);
+  ensureSpace(narLines.length * lh(9) + 8);
   doc.setTextColor(45, 45, 45);
   doc.text(narLines, margin, y);
-  y += narLines.length * 12 + 8;
+  y += narLines.length * lh(9) + 8;
 
   // Bagian 2: Peta Masalah (Survei + FGD)
   addSection(
@@ -511,20 +555,28 @@ function generatePdfBuffer(data: ExecutiveReportData): Buffer {
     "Menyandingkan capaian angka survei pada setiap dimensi dengan penjelasan penyebab nyata di lapangan."
   );
   for (const dc of data.dimensionCorrelation) {
-    const head = sanitizePdfText(`${dc.dimension} — ${dc.status_label}`);
-    const bodyLines = doc.splitTextToSize(sanitizePdfText(dc.fgd_explanation), maxWidth - 14);
-    const h = 18 + bodyLines.length * 11 + 6;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.2);
+    const headLines = doc.splitTextToSize(
+      sanitizePdfText(`${dc.dimension} - ${dc.status_label}`),
+      maxWidth
+    );
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    const bodyLines = doc.splitTextToSize(sanitizePdfText(dc.fgd_explanation), maxWidth);
+    const h = headLines.length * lh(9.2) + bodyLines.length * lh(8.5) + 12;
+
     ensureSpace(h);
-    doc.setDrawColor(225, 225, 222);
+    doc.setDrawColor(228, 228, 225);
     doc.line(margin, y - 4, pageWidth - margin, y - 4);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9.2);
     doc.setTextColor(25, 25, 25);
-    doc.text(head, margin, y + 8);
+    doc.text(headLines, margin, y + 7);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
     doc.setTextColor(65, 65, 65);
-    doc.text(bodyLines, margin, y + 20);
+    doc.text(bodyLines, margin, y + 7 + headLines.length * lh(9.2) + 2);
     y += h + 2;
   }
 
@@ -535,23 +587,32 @@ function generatePdfBuffer(data: ExecutiveReportData): Buffer {
       "Setiap kelompok jabatan memiliki tantangan kerja yang berbeda sehingga kebijakan tidak dapat disamaratakan."
     );
     for (const ln of data.levelNeeds) {
-      const text = sanitizePdfText(
-        `Isu Utama: ${ln.dominant_issues}\nCatatan Lapangan Tim SDM: ${ln.observation_summary}`
+      const innerW = maxWidth - 18;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.2);
+      const labelLines = doc.splitTextToSize(sanitizePdfText(ln.label), innerW);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      const bodyLines = doc.splitTextToSize(
+        sanitizePdfText(
+          `Isu Utama: ${ln.dominant_issues}\nCatatan Lapangan Tim SDM: ${ln.observation_summary}`
+        ),
+        innerW
       );
-      const lines = doc.splitTextToSize(text, maxWidth - 16);
-      const h = 20 + lines.length * 11 + 8;
-      ensureSpace(h);
+      const h = 10 + labelLines.length * lh(9.2) + 2 + bodyLines.length * lh(8.5) + 8;
+
+      ensureSpace(h + 4);
       doc.setFillColor(249, 249, 247);
       doc.setDrawColor(225, 225, 222);
       doc.roundedRect(margin, y - 6, maxWidth, h, 3, 3, "FD");
       doc.setFont("helvetica", "bold");
       doc.setFontSize(9.2);
       doc.setTextColor(25, 25, 25);
-      doc.text(sanitizePdfText(ln.label), margin + 8, y + 7);
+      doc.text(labelLines, margin + 9, y + 7);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.5);
       doc.setTextColor(60, 60, 60);
-      doc.text(lines, margin + 8, y + 19);
+      doc.text(bodyLines, margin + 9, y + 7 + labelLines.length * lh(9.2) + 2);
       y += h + 6;
     }
   }
@@ -562,69 +623,95 @@ function generatePdfBuffer(data: ExecutiveReportData): Buffer {
     "Kutipan perwakilan peserta (tanpa identitas) beserta dampak dan akar masalah yang perlu dipahami pimpinan."
   );
   for (const t of data.topics) {
-    const title = sanitizePdfText(
-      `#${t.rank} ${t.theme_category} (${t.urgency_label}) — Muncul di: ${t.groups_list.join(", ")}`
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.2);
+    const titleLines = doc.splitTextToSize(
+      sanitizePdfText(
+        `#${t.rank} ${t.theme_category} (${t.urgency_label}) - Muncul di: ${t.groups_list.join(", ")}`
+      ),
+      maxWidth
     );
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(8.5);
     const quoteLines = doc.splitTextToSize(
       sanitizePdfText(`Suara Pegawai: "${t.sample_quote}"`),
-      maxWidth - 14
+      maxWidth
     );
     const extraParts: string[] = [];
     if (t.root_causes.length > 0) extraParts.push(`Akar Masalah: ${t.root_causes.join("; ")}`);
     if (t.impacts.length > 0) extraParts.push(`Dampak: ${t.impacts.join("; ")}`);
+    doc.setFont("helvetica", "normal");
     const extraLines =
       extraParts.length > 0
-        ? doc.splitTextToSize(sanitizePdfText(extraParts.join(" | ")), maxWidth - 14)
+        ? doc.splitTextToSize(sanitizePdfText(extraParts.join(" | ")), maxWidth)
         : [];
-    const h = 18 + quoteLines.length * 11 + extraLines.length * 11 + 8;
+    const h =
+      10 +
+      titleLines.length * lh(9.2) +
+      2 +
+      quoteLines.length * lh(8.5) +
+      (extraLines.length > 0 ? extraLines.length * lh(8.5) + 4 : 0) +
+      6;
+
     ensureSpace(h);
     doc.setDrawColor(230, 230, 228);
     doc.line(margin, y - 4, pageWidth - margin, y - 4);
+    let ty = y + 7;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9.2);
     doc.setTextColor(25, 25, 25);
-    doc.text(title, margin, y + 8);
+    doc.text(titleLines, margin, ty);
+    ty += titleLines.length * lh(9.2) + 2;
+
     doc.setFont("helvetica", "italic");
     doc.setFontSize(8.5);
     doc.setTextColor(50, 50, 50);
-    doc.text(quoteLines, margin, y + 20);
+    doc.text(quoteLines, margin, ty);
+    ty += quoteLines.length * lh(8.5) + 2;
+
     if (extraLines.length > 0) {
       doc.setFont("helvetica", "normal");
       doc.setTextColor(75, 75, 75);
-      doc.text(extraLines, margin, y + 20 + quoteLines.length * 11 + 2);
+      doc.text(extraLines, margin, ty);
     }
-    y += h + 4;
+    y += h + 2;
   }
 
   // Bagian 5: Klasifikasi Keputusan Kebijakan (Golongan A-D)
   addSection(
-    "5. KLASIFIKASI KEPUTUSAN KEBIJAKAN YAYASAN (GOLONGAN A–D)",
+    "5. KLASIFIKASI KEPUTUSAN KEBIJAKAN YAYASAN (GOLONGAN A-D)",
     "Pengelompokan rekomendasi agar Pengurus Yayasan mengetahui keputusan mana yang berupa aturan, SOP, atau anggaran."
   );
   for (const pg of data.policyGroups) {
-    ensureSpace(34);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    const pgTitleLines = doc.splitTextToSize(sanitizePdfText(pg.title), maxWidth);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.3);
+    const pgSubLines = doc.splitTextToSize(sanitizePdfText(pg.subtitle), maxWidth);
+
+    ensureSpace(pgTitleLines.length * lh(9.5) + pgSubLines.length * lh(8.3) + 18);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9.5);
     doc.setTextColor(25, 25, 25);
-    doc.text(sanitizePdfText(pg.title), margin, y);
-    y += 12;
+    doc.text(pgTitleLines, margin, y);
+    y += pgTitleLines.length * lh(9.5) + 2;
+
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.3);
     doc.setTextColor(100, 100, 100);
-    doc.text(sanitizePdfText(pg.subtitle), margin, y);
-    y += 12;
+    doc.text(pgSubLines, margin, y);
+    y += pgSubLines.length * lh(8.3) + 4;
 
     for (const item of pg.items) {
-      const txt = sanitizePdfText(
-        `• ${item.topic} [${item.groups}]: ${item.recommendation}`
-      );
-      const lines = doc.splitTextToSize(txt, maxWidth - 10);
-      ensureSpace(lines.length * 11 + 4);
+      const txt = sanitizePdfText(`- ${item.topic} [${item.groups}]: ${item.recommendation}`);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.7);
+      const lines = doc.splitTextToSize(txt, maxWidth - 10);
+      ensureSpace(lines.length * lh(8.7) + 4);
       doc.setTextColor(40, 40, 40);
-      doc.text(lines, margin + 6, y);
-      y += lines.length * 11 + 4;
+      doc.text(lines, margin + 8, y);
+      y += lines.length * lh(8.7) + 4;
     }
     y += 4;
   }
@@ -635,25 +722,36 @@ function generatePdfBuffer(data: ExecutiveReportData): Buffer {
     "Ringkasan program tindak lanjut, penanggung jawab, kebutuhan anggaran, dan indikator keberhasilan."
   );
   for (const ap of data.actionPlan) {
-    const head = sanitizePdfText(`${ap.program} (${ap.golongan})`);
-    const meta = sanitizePdfText(
-      `PIC: ${ap.pic} | Jadwal: ${ap.timeline} | Anggaran: ${ap.needs_budget}\nTarget Keberhasilan: ${ap.target}`
+    const innerW = maxWidth - 16;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.8);
+    const headLines = doc.splitTextToSize(
+      sanitizePdfText(`${ap.program} (${ap.golongan})`),
+      innerW
     );
-    const headLines = doc.splitTextToSize(head, maxWidth - 12);
-    const metaLines = doc.splitTextToSize(meta, maxWidth - 12);
-    const h = headLines.length * 11 + metaLines.length * 11 + 12;
-    ensureSpace(h);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.3);
+    const metaLines = doc.splitTextToSize(
+      sanitizePdfText(
+        `PIC: ${ap.pic} | Jadwal: ${ap.timeline} | Anggaran: ${ap.needs_budget}\nTarget Keberhasilan: ${ap.target}`
+      ),
+      innerW
+    );
+    const h = 10 + headLines.length * lh(8.8) + 2 + metaLines.length * lh(8.3) + 8;
+
+    ensureSpace(h + 4);
     doc.setFillColor(248, 248, 246);
-    doc.rect(margin, y - 6, maxWidth, h, "F");
+    doc.setDrawColor(230, 230, 228);
+    doc.roundedRect(margin, y - 6, maxWidth, h, 3, 3, "FD");
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.8);
     doc.setTextColor(25, 25, 25);
-    doc.text(headLines, margin + 6, y + 6);
+    doc.text(headLines, margin + 8, y + 6);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.3);
     doc.setTextColor(65, 65, 65);
-    doc.text(metaLines, margin + 6, y + 6 + headLines.length * 11 + 2);
-    y += h + 5;
+    doc.text(metaLines, margin + 8, y + 6 + headLines.length * lh(8.8) + 2);
+    y += h + 6;
   }
 
   const totalPages = doc.getNumberOfPages();
@@ -665,7 +763,7 @@ function generatePdfBuffer(data: ExecutiveReportData): Buffer {
     doc.text(
       `Laporan Kebijakan HC/OD Yayasan Dar el-Iman (Anonim) - Halaman ${p} dari ${totalPages}`,
       margin,
-      pageHeight - 20
+      pageHeight - 24
     );
   }
 
@@ -859,6 +957,12 @@ async function generateDocxBuffer(data: ExecutiveReportData): Promise<Buffer> {
   const doc = new Document({
     sections: [
       {
+        properties: {
+          page: {
+            size: { width: 11906, height: 16838 },
+            margin: { top: 1134, right: 1134, bottom: 1134, left: 1134 },
+          },
+        },
         children: [
           new Paragraph({
             alignment: AlignmentType.LEFT,
