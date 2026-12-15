@@ -89,6 +89,13 @@ interface IssueRow {
   output_target: string | null;
   outcome_indicator: string | null;
   eval_method: string | null;
+  golongan?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  dependencies?: string | null;
+  renstra_ref?: string | null;
+  action_track?: string | null;
+  priority_label?: string | null;
   status: string;
   fgd_session_ids: number[];
 }
@@ -116,8 +123,9 @@ export default function HasilClient({ user }: { user: ClientUser }) {
   const [impCsi, setImpCsi] = useState("79.0");
   const [impSat, setImpSat] = useState("66.4");
 
-  // Form tambah masalah prioritas
+  // Form tambah / edit masalah prioritas
   const [showAddIssue, setShowAddIssue] = useState(false);
+  const [editingIssueId, setEditingIssueId] = useState<number | null>(null);
   const [prob, setProb] = useState("");
   const [evidence, setEvidence] = useState("");
   const [rootCause, setRootCause] = useState("");
@@ -129,8 +137,14 @@ export default function HasilClient({ user }: { user: ClientUser }) {
   const [riskScore, setRiskScore] = useState(3);
   const [feasibility, setFeasibility] = useState(4);
   const [intervention, setIntervention] = useState("");
-  const [pic, setPic] = useState("Kabag Legal & Personalia");
-  const [schedule, setSchedule] = useState("Des 2026 – Feb 2027");
+  const [pic, setPic] = useState("");
+  const [schedule, setSchedule] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [dependencies, setDependencies] = useState("");
+  const [renstraRef, setRenstraRef] = useState("");
+  const [golongan, setGolongan] = useState("B");
+  const [actionTrack, setActionTrack] = useState("PRA_P2");
   const [estCost, setEstCost] = useState("");
   const [outputTarget, setOutputTarget] = useState("");
   const [outcomeInd, setOutcomeInd] = useState("");
@@ -209,13 +223,43 @@ export default function HasilClient({ user }: { user: ClientUser }) {
     }
   }
 
+  function startEditIssue(iss: IssueRow) {
+    setEditingIssueId(iss.id);
+    setShowAddIssue(true);
+    setProb(iss.problem_statement || "");
+    setEvidence(iss.evidence || "");
+    setRootCause(iss.root_cause || "");
+    setIsHypothesis(Boolean(iss.is_hypothesis));
+    setPriorityLevel(iss.priority_level || "TINGGI");
+    setImpact(Number(iss.impact_score || 3));
+    setUrgency(Number(iss.urgency_score || 3));
+    setCostScore(Number(iss.cost_score || 3));
+    setRiskScore(Number(iss.risk_score || 3));
+    setFeasibility(Number(iss.feasibility_score || 3));
+    setIntervention(iss.intervention_plan || "");
+    setPic(iss.pic || "");
+    setSchedule(iss.schedule || "");
+    setStartDate(iss.start_date || "");
+    setEndDate(iss.end_date || "");
+    setDependencies(iss.dependencies || "");
+    setRenstraRef(iss.renstra_ref || "");
+    setGolongan(iss.golongan || "B");
+    setActionTrack(iss.action_track || "PRA_P2");
+    setEstCost(iss.estimated_cost !== null && iss.estimated_cost !== undefined ? String(iss.estimated_cost) : "");
+    setOutputTarget(iss.output_target || "");
+    setOutcomeInd(iss.outcome_indicator || "");
+    setEvalMethod(iss.eval_method || "");
+  }
+
   async function handleAddIssue(e: React.FormEvent) {
     e.preventDefault();
     setMsg("");
+    const isEdit = editingIssueId !== null;
     const res = await fetch("/api/results", {
-      method: "POST",
+      method: isEdit ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        ...(isEdit ? { id: editingIssueId } : {}),
         problem_statement: prob,
         evidence,
         root_cause: rootCause,
@@ -227,8 +271,14 @@ export default function HasilClient({ user }: { user: ClientUser }) {
         risk_score: riskScore,
         feasibility_score: feasibility,
         intervention_plan: intervention,
-        pic,
-        schedule,
+        pic: pic || null,
+        schedule: schedule || null,
+        start_date: startDate || null,
+        end_date: endDate || null,
+        dependencies: dependencies || null,
+        renstra_ref: renstraRef || null,
+        golongan,
+        action_track: actionTrack,
         estimated_cost: estCost ? Number(estCost) : null,
         output_target: outputTarget,
         outcome_indicator: outcomeInd,
@@ -237,11 +287,26 @@ export default function HasilClient({ user }: { user: ClientUser }) {
     });
     if (res.ok) {
       setShowAddIssue(false);
+      setEditingIssueId(null);
       setProb("");
       setEvidence("");
       setRootCause("");
       setIntervention("");
-      setMsg("Masalah Prioritas berhasil ditambahkan.");
+      setPic("");
+      setSchedule("");
+      setStartDate("");
+      setEndDate("");
+      setDependencies("");
+      setRenstraRef("");
+      setEstCost("");
+      setOutputTarget("");
+      setOutcomeInd("");
+      setEvalMethod("");
+      setMsg(
+        isEdit
+          ? "Masalah Prioritas berhasil diperbarui."
+          : "Masalah Prioritas berhasil ditambahkan."
+      );
       loadData();
     }
   }
@@ -607,7 +672,9 @@ export default function HasilClient({ user }: { user: ClientUser }) {
           className="ui-card p-5 space-y-4"
         >
           <h2 className="text-[14px] font-semibold text-[#191919]">
-            Tambah Masalah Prioritas &amp; Rencana Intervensi
+            {editingIssueId !== null
+              ? `Edit Masalah Prioritas #${editingIssueId}`
+              : "Tambah Masalah Prioritas & Rencana Intervensi"}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <input
@@ -690,12 +757,70 @@ export default function HasilClient({ user }: { user: ClientUser }) {
             />
             <input
               type="text"
-              placeholder="Indikator Hasil & Metode Evaluasi"
-              value={`${outcomeInd}${evalMethod ? ` (${evalMethod})` : ""}`}
-              onChange={(e) => {
-                setOutcomeInd(e.target.value);
-                setEvalMethod("Pulse survey & FGD");
-              }}
+              placeholder="Indikator Hasil"
+              value={outcomeInd}
+              onChange={(e) => setOutcomeInd(e.target.value)}
+              className="ui-input px-3 py-2 text-[13px]"
+            />
+            <input
+              type="text"
+              placeholder="Metode Evaluasi (mis. Audit & Survei Putaran 2)"
+              value={evalMethod}
+              onChange={(e) => setEvalMethod(e.target.value)}
+              className="ui-input px-3 py-2 text-[13px]"
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              <select
+                value={golongan}
+                onChange={(e) => setGolongan(e.target.value)}
+                className="ui-input px-3 py-2 text-[13px]"
+              >
+                <option value="A">Golongan A (Kebijakan Yayasan)</option>
+                <option value="B">Golongan B (SOP &amp; Komunikasi)</option>
+                <option value="C">Golongan C (Anggaran / RAPB)</option>
+                <option value="D">Golongan D (Lintas Bidang)</option>
+              </select>
+              <select
+                value={actionTrack}
+                onChange={(e) => setActionTrack(e.target.value)}
+                className="ui-input px-3 py-2 text-[13px]"
+              >
+                <option value="PRA_P2">Jalur 1: Sebelum Putaran 2</option>
+                <option value="RAPB_RENSTRA">Jalur 2: RAPB / Renstra</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] text-[#737373] mb-1">Tanggal Mulai</label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="ui-input px-3 py-1.5 text-[13px] tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#737373] mb-1">Tanggal Selesai</label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="ui-input px-3 py-1.5 text-[13px] tabular-nums"
+                />
+              </div>
+            </div>
+            <input
+              type="text"
+              placeholder="Dependensi / Prasyarat (mis. Persetujuan Pengurus)"
+              value={dependencies}
+              onChange={(e) => setDependencies(e.target.value)}
+              className="ui-input px-3 py-2 text-[13px]"
+            />
+            <input
+              type="text"
+              placeholder="Rujukan Renstra (mis. Renstra SDM 2026–2030 Pilar 1)"
+              value={renstraRef}
+              onChange={(e) => setRenstraRef(e.target.value)}
               className="ui-input px-3 py-2 text-[13px]"
             />
           </div>
@@ -759,7 +884,10 @@ export default function HasilClient({ user }: { user: ClientUser }) {
           <div className="flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
             <button
               type="button"
-              onClick={() => setShowAddIssue(false)}
+              onClick={() => {
+                setShowAddIssue(false);
+                setEditingIssueId(null);
+              }}
               className="ui-btn-secondary px-3 py-1.5 text-[12px]"
             >
               Batal
@@ -843,15 +971,30 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                         {iss.intervention_plan || "-"}
                       </p>
                       <p className="text-[#737373] mt-0.5">
-                        {iss.pic} • {iss.schedule}
+                        {iss.pic || "-"} • {iss.golongan ? `Gol. ${iss.golongan}` : "Gol. -"} •{" "}
+                        {iss.action_track === "RAPB_RENSTRA" ? "RAPB/Renstra" : "Pra-P2"}
                       </p>
+                      {(iss.start_date || iss.end_date) && (
+                        <p className="text-[11px] text-[#737373] mt-0.5 tabular-nums">
+                          {iss.start_date || "?"} s.d. {iss.end_date || "?"}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3 px-3.5 text-[12px] text-[#737373]">
                       <div>Output: {iss.output_target || "-"}</div>
                       <div>Indikator: {iss.outcome_indicator || "-"}</div>
                     </td>
                     <td className="py-3 px-3.5 text-[12px] font-medium text-[#191919]">
-                      {iss.status}
+                      <div>{iss.status}</div>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => startEditIssue(iss)}
+                          className="mt-1 text-[11px] text-[#1B365D] underline hover:opacity-80"
+                        >
+                          Edit
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))
