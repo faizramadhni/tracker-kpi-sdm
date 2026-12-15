@@ -10,6 +10,7 @@ import {
   ArrowDownCircle,
   Award,
   Users,
+  Download,
 } from "lucide-react";
 
 export interface TranscriptAnalysisData {
@@ -245,9 +246,42 @@ export default function FgdTranscriptAnalysisPanel({
                 </p>
               </div>
             </div>
-            <span className="px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]">
-              Prioritas Laporan FGD
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {isAllSummaryMode && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <a
+                    href="/api/fgd/report-export?format=pdf"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E7E7E5] bg-white text-[11px] font-medium text-[#191919] hover:border-[#191919] transition-colors"
+                  >
+                    <Download className="w-3 h-3" />
+                    Export PDF
+                  </a>
+                  <a
+                    href="/api/fgd/report-export?format=docx"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E7E7E5] bg-white text-[11px] font-medium text-[#191919] hover:border-[#191919] transition-colors"
+                  >
+                    <Download className="w-3 h-3" />
+                    Export Word
+                  </a>
+                  <a
+                    href="/api/fgd/report-export?format=xlsx"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#E7E7E5] bg-white text-[11px] font-medium text-[#191919] hover:border-[#191919] transition-colors"
+                  >
+                    <Download className="w-3 h-3" />
+                    Export Excel
+                  </a>
+                </div>
+              )}
+              <span className="px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]">
+                Prioritas Laporan FGD
+              </span>
+            </div>
           </div>
           <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {rankedThemes.slice(0, 6).map((rt, idx) => (
