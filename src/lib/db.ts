@@ -421,6 +421,22 @@ const SCHEMA_STATEMENTS: string[] = [
     updated_by VARCHAR(255),
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS survey_import_metadata (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    round VARCHAR(10) NOT NULL,
+    snapshot_date VARCHAR(30) NULL,
+    source_label VARCHAR(255) NULL,
+    total_respondents INT NOT NULL DEFAULT 0,
+    complete_25_count INT NULL,
+    satisfied_official_count INT NULL,
+    missing_item_count INT NULL,
+    duplicate_count INT NULL,
+    exact_threshold_count INT NULL,
+    csi_histogram_json MEDIUMTEXT NULL,
+    is_simulation TINYINT NOT NULL DEFAULT 0,
+    imported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 async function ensureColumn(
@@ -488,6 +504,7 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureColumn(pool, "fgd_sessions", "plan_code", "VARCHAR(30) NULL");
   await ensureColumn(pool, "fgd_sessions", "audio_consent_all", "TINYINT NOT NULL DEFAULT 0");
   await ensureColumn(pool, "fgd_sessions", "recording_deleted_at", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "fgd_sessions", "is_simulation", "TINYINT NOT NULL DEFAULT 0");
 
   await ensureColumn(pool, "fgd_qualitative_themes", "sticker_count", "INT NOT NULL DEFAULT 0");
   await ensureColumn(pool, "fgd_qualitative_themes", "impact_note", "TEXT NULL");
@@ -500,6 +517,17 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureColumn(pool, "fgd_qualitative_themes", "team_urgency_score", "INT NOT NULL DEFAULT 3");
   await ensureColumn(pool, "fgd_qualitative_themes", "consensus_level", "VARCHAR(30) NOT NULL DEFAULT 'SEBAGIAN'");
   await ensureColumn(pool, "fgd_qualitative_themes", "relevance_score", "INT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_qualitative_themes", "quote_approved", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_qualitative_themes", "linked_survey_items", "VARCHAR(255) NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "is_simulation", "TINYINT NOT NULL DEFAULT 0");
+
+  await ensureColumn(pool, "priority_issues", "golongan", "VARCHAR(10) NULL");
+  await ensureColumn(pool, "priority_issues", "start_date", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "priority_issues", "end_date", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "priority_issues", "dependencies", "TEXT NULL");
+  await ensureColumn(pool, "priority_issues", "renstra_ref", "VARCHAR(255) NULL");
+  await ensureColumn(pool, "priority_issues", "action_track", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "priority_issues", "priority_label", "VARCHAR(30) NULL");
 
   // Impor idempoten seed FGD (UPSERT_BY_CODE) tanpa menyentuh data employees/survei
   await importFgdSeedIfNeeded(pool);

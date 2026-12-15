@@ -295,6 +295,74 @@ export async function POST(req: NextRequest) {
         "DELETE FROM survey_aggregate_results WHERE round = ?",
         [round]
       );
+      await conn.execute(
+        "DELETE FROM survey_import_metadata WHERE round = ?",
+        [round]
+      );
+
+      // 0. Simpan metadata impor & baris Keseluruhan (tanpa rata-rata 6 dimensi)
+      const completeCount = respondents.filter(
+        (r) => Object.keys(r.aspects).length >= ASPECT_COLS.length
+      ).length;
+      const missingItemCount = totalN - completeCount;
+      const satisfiedOfficialCount = respondents.filter(
+        (r) => r.csiPct >= csiThreshold
+      ).length;
+      const exactThresholdCount = respondents.filter(
+        (r) => Math.abs(r.csiPct - csiThreshold) < 0.05
+      ).length;
+      const overallAvgCsi = Number(
+        (respondents.reduce((a, b) => a + b.csiPct, 0) / totalN).toFixed(1)
+      );
+      const overallSatPct = Number(
+        ((satisfiedOfficialCount / totalN) * 100).toFixed(1)
+      );
+      const histogram = [
+        { label: "<60", min: 0, max: 59.99, count: respondents.filter((r) => r.csiPct < 60).length, isThresholdBin: false },
+        { label: "60-69", min: 60, max: 69.99, count: respondents.filter((r) => r.csiPct >= 60 && r.csiPct < 70).length, isThresholdBin: false },
+        { label: "70-79", min: 70, max: 79.99, count: respondents.filter((r) => r.csiPct >= 70 && r.csiPct < 80).length, isThresholdBin: false },
+        { label: "80-89", min: 80, max: 89.99, count: respondents.filter((r) => r.csiPct >= 80 && r.csiPct < 90).length, isThresholdBin: true },
+        { label: "90-100", min: 90, max: 100, count: respondents.filter((r) => r.csiPct >= 90).length, isThresholdBin: false },
+      ];
+
+      await conn.execute(
+        `INSERT INTO survey_import_metadata
+         (round, snapshot_date, source_label, total_respondents, complete_25_count,
+          satisfied_official_count, missing_item_count, duplicate_count,
+          exact_threshold_count, csi_histogram_json, is_simulation)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+        [
+          round,
+          new Date().toISOString().slice(0, 10),
+          sourceLabel,
+          totalN,
+          completeCount,
+          satisfiedOfficialCount,
+          missingItemCount,
+          0,
+          exactThresholdCount,
+          JSON.stringify(histogram),
+        ]
+      );
+
+      await conn.execute(
+        `INSERT INTO survey_aggregate_results
+         (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct,
+          enps_promoter_pct, enps_passive_pct, enps_detractor_pct)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          round,
+          null,
+          null,
+          "Keseluruhan",
+          totalN,
+          overallAvgCsi,
+          overallSatPct,
+          promoPct,
+          pasifPct,
+          detPct,
+        ]
+      );
 
       // 1. Agregat keseluruhan Yayasan per 6 Dimensi
       for (const ac of ASPECT_COLS) {
