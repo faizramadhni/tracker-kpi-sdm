@@ -1016,7 +1016,9 @@ export async function PATCH(req: NextRequest) {
              anonymized_quote = ?, impact_note = ?, root_cause_note = ?,
              proposed_solution = ?, action_category = ?, is_strong_theme = ?,
              csi_dimension = ?, team_urgency_score = ?, consensus_level = ?,
-             relevance_score = ?
+             relevance_score = ?,
+             quote_approved = COALESCE(?, quote_approved),
+             linked_survey_items = COALESCE(?, linked_survey_items)
          WHERE id = ?`,
         [
           sessionId,
@@ -1033,6 +1035,10 @@ export async function PATCH(req: NextRequest) {
           teamUrgencyScore,
           consensusLevel,
           relevanceScore,
+          body.quote_approved !== undefined ? (body.quote_approved ? 1 : 0) : null,
+          body.linked_survey_items !== undefined
+            ? String(body.linked_survey_items || "").trim() || null
+            : null,
           id,
         ]
       );

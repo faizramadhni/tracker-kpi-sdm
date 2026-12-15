@@ -109,6 +109,13 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
           min_respondent_threshold: settings.min_respondent_threshold || "5",
           target_response_rate: settings.target_response_rate || "",
           survey_close_date: settings.survey_close_date || "",
+          min_response_rate_pct: settings.min_response_rate_pct || "",
+          survey_p2_date: settings.survey_p2_date || "",
+          definition_approval: settings.definition_approval || "",
+          theme_mapping_approval: settings.theme_mapping_approval || "",
+          report_version: settings.report_version || "v1.0",
+          report_status: settings.report_status || "Draf",
+          fgd_data_mode: settings.fgd_data_mode || "SIMULASI",
         },
       }),
     });
@@ -412,6 +419,127 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
               placeholder="Kosong sampai ditetapkan Admin"
               className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
             />
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              Minimum Response Rate Valid Laporan (%)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              disabled={!isAdmin}
+              value={settings.min_response_rate_pct || ""}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  min_response_rate_pct: e.target.value,
+                })
+              }
+              placeholder="Usulan: 70 (kosong = BELUM DITETAPKAN)"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              Tanggal Target Survei Putaran 2
+            </label>
+            <input
+              type="date"
+              disabled={!isAdmin}
+              value={settings.survey_p2_date || ""}
+              onChange={(e) =>
+                setSettings({ ...settings, survey_p2_date: e.target.value })
+              }
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              Persetujuan Definisi (Nama, Tanggal)
+            </label>
+            <input
+              type="text"
+              disabled={!isAdmin}
+              value={settings.definition_approval || ""}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  definition_approval: e.target.value,
+                })
+              }
+              placeholder="Mis. Kepala Bidang SDM, 15 Des 2026"
+              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              Persetujuan Pemetaan Tema FGD (Nama, Tanggal)
+            </label>
+            <input
+              type="text"
+              disabled={!isAdmin}
+              value={settings.theme_mapping_approval || ""}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  theme_mapping_approval: e.target.value,
+                })
+              }
+              placeholder="Mis. Kepala Bidang SDM, 15 Des 2026"
+              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              Versi &amp; Status Laporan Kebijakan HC/OD
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                disabled={!isAdmin}
+                value={settings.report_version || "v1.0"}
+                onChange={(e) =>
+                  setSettings({ ...settings, report_version: e.target.value })
+                }
+                placeholder="v1.0"
+                className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              />
+              <select
+                disabled={!isAdmin}
+                value={settings.report_status || "Draf"}
+                onChange={(e) =>
+                  setSettings({ ...settings, report_status: e.target.value })
+                }
+                className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              >
+                <option value="Draf">Draf</option>
+                <option value="Ditinjau">Ditinjau</option>
+                <option value="Final">Final (diblokir jika ada simulasi)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              Mode Data FGD
+            </label>
+            <select
+              disabled={!isAdmin}
+              value={settings.fgd_data_mode || "SIMULASI"}
+              onChange={(e) =>
+                setSettings({ ...settings, fgd_data_mode: e.target.value })
+              }
+              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+            >
+              <option value="SIMULASI">SIMULASI (Watermark aktif)</option>
+              <option value="REAL">NYATA (Mengikuti flag per sesi)</option>
+            </select>
           </div>
         </div>
 

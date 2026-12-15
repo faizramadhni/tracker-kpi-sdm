@@ -1,0 +1,1334 @@
+import { createHash } from "node:crypto";
+
+export type DataStatusBadge =
+  | "SURVEI NYATA"
+  | "FGD SIMULASI"
+  | "DRAF"
+  | "BELUM TERSEDIA";
+
+export type EpistemicBadge =
+  | "Fakta"
+  | "Interpretasi"
+  | "Hipotesis"
+  | "Rekomendasi";
+
+export type TriangulationStatus =
+  | "DIDUKUNG_DATA"
+  | "BELUM_DIDUKUNG"
+  | "BELUM_DAPAT_DIUJI";
+
+export type ReportLifecycleStatus = "Draf" | "Ditinjau" | "Final";
+
+export const BELUM_TERSEDIA = "BELUM TERSEDIA";
+export const BELUM_DITETAPKAN = "BELUM DITETAPKAN";
+export const BELUM_DIGALI = "BELUM DIGALI";
+export const WATERMARK_SIMULASI = "SIMULASI - BUKAN HASIL NYATA";
+
+export interface RawSurveyAggregateInput {
+  round: string;
+  unit_id: number | null;
+  unit_name?: string | null;
+  job_level: string | null;
+  dimension: string;
+  respondent_count: number;
+  avg_csi: number | null;
+  satisfied_pct: number | null;
+}
+
+export interface RawSurveyMetadataInput {
+  round: string;
+  snapshot_date: string | null;
+  source_label: string | null;
+  total_respondents: number;
+  complete_25_count: number | null;
+  satisfied_official_count: number | null;
+  missing_item_count: number | null;
+  duplicate_count: number | null;
+  exact_threshold_count: number | null;
+  csi_histogram_json: string | null;
+  is_simulation: number;
+}
+
+export interface RawSessionInput {
+  id: number;
+  plan_code: string | null;
+  group_code: string | null;
+  group_name: string;
+  session_date: string;
+  participant_count: number;
+  status: string;
+  has_transcript: boolean;
+  is_simulation: number;
+}
+
+export interface RawThemeInput {
+  id: number;
+  session_id: number;
+  plan_code: string | null;
+  group_name: string;
+  theme_category: string;
+  csi_dimension: string | null;
+  linked_survey_items: string | null;
+  anonymized_quote: string;
+  quote_approved: number;
+  impact_note: string | null;
+  root_cause_note: string | null;
+  proposed_solution: string | null;
+  action_category: string | null;
+  team_urgency_score: number | null;
+  consensus_level: string | null;
+  relevance_score: number | null;
+  is_simulation: number;
+}
+
+export interface RawPriorityIssueInput {
+  id: number;
+  problem_statement: string;
+  evidence: string | null;
+  root_cause: string | null;
+  is_hypothesis: number;
+  impact_score: number | null;
+  urgency_score: number | null;
+  cost_score: number | null;
+  risk_score: number | null;
+  feasibility_score: number | null;
+  priority_level: string | null;
+  priority_label: string | null;
+  intervention_plan: string | null;
+  pic: string | null;
+  schedule: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  dependencies: string | null;
+  estimated_cost: number | null;
+  output_target: string | null;
+  outcome_indicator: string | null;
+  eval_method: string | null;
+  renstra_ref: string | null;
+  golongan: string | null;
+  action_track: string | null;
+  status: string;
+}
+
+export interface RawDecisionRequestInput {
+  decision: string;
+  options: string;
+  cost: string;
+  risk: string;
+  recommendation: string;
+  deadline: string;
+}
+
+export interface RawEmployeePiiInput {
+  nama: string;
+  nip?: string | null;
+  email?: string | null;
+}
+
+export interface ReportModelInput {
+  generatedAtIso: string;
+  settings: Record<string, string>;
+  activeEmployeesCount: number | null;
+  surveyRespondedCount: number | null;
+  surveyMetadata: RawSurveyMetadataInput | null;
+  surveyAggregates: RawSurveyAggregateInput[];
+  plannedSessionsTotal: number;
+  plannedGroupNames: string[];
+  sessions: RawSessionInput[];
+  themes: RawThemeInput[];
+  priorityIssues: RawPriorityIssueInput[];
+  decisionRequests?: RawDecisionRequestInput[];
+  piiDirectory?: RawEmployeePiiInput[];
+}
+
+export interface TraceabilityMeta {
+  sourceTable: string;
+  snapshotDate: string;
+  formula: string;
+  n: number | null;
+}
+
+export interface MetricCardModel {
+  id: string;
+  label: string;
+  valueDisplay: string;
+  numericValue: number | null;
+  n: number | null;
+  badge: string | null;
+  subtext: string;
+  trace: TraceabilityMeta;
+}
+
+export interface DimensionSurveyRow {
+  dimension: string;
+  n: number;
+  satisfiedPct: number | null;
+  avgScoreScale5: number | null;
+  avgCsiPct: number | null;
+  gapToTargetPts: number | null;
+  suppressed: boolean;
+}
+
+export interface GroupSurveyRow {
+  name: string;
+  n: number;
+  satisfiedPct: number | null;
+  avgCsiPct: number | null;
+  suppressed: boolean;
+}
+
+export interface HistogramBin {
+  label: string;
+  min: number;
+  max: number;
+  count: number;
+  isThresholdBin: boolean;
+}
+
+export interface ThemeCardModel {
+  id: number;
+  themeName: string;
+  dimension: string;
+  linkedSurveyItems: string;
+  sessionsAppeared: number;
+  totalSessions: number;
+  sessionCodes: string[];
+  triangulationStatus: TriangulationStatus;
+  situation: string;
+  impact: string;
+  rootCause: string;
+  proposal: string;
+  approvedQuote: string;
+  hasApprovedQuote: boolean;
+}
+
+export interface TriangulationRow {
+  themeName: string;
+  dimension: string;
+  dimensionSatisfiedPct: number | null;
+  dimensionN: number | null;
+  affectedLevelsOrUnits: string;
+  status: TriangulationStatus;
+  notes: string;
+}
+
+export interface PriorityMatrixRow {
+  rank: number;
+  topic: string;
+  impact: number;
+  urgency: number;
+  cost: number;
+  risk: number;
+  feasibility: number;
+  weightedTotal: number;
+  label: "Prioritas" | "Dipantau";
+}
+
+export interface InterventionCardModel {
+  code: string;
+  problemStatement: string;
+  evidence: string;
+  rootCause: string;
+  intervention: string;
+  golongan: string;
+  pic: string;
+  startDate: string;
+  endDate: string;
+  dependencies: string;
+  estimatedBudgetDisplay: string;
+  estimatedBudgetNumeric: number | null;
+  output: string;
+  outcomeIndicator: string;
+  evalMethod: string;
+  renstraRef: string;
+}
+
+export interface ActionPlanItemModel {
+  program: string;
+  golongan: string;
+  pic: string;
+  startDate: string;
+  endDate: string;
+  fiscalQuarter: string;
+  measurableInRound2: string;
+  budgetDisplay: string;
+  indicator: string;
+  track: "PRA_P2" | "RAPB_RENSTRA";
+  missingFields: string[];
+}
+
+export interface ReportModel {
+  meta: {
+    title: string;
+    kpiCode: string;
+    cycle: string;
+    version: string;
+    snapshotDate: string;
+    snapshotDateIso: string;
+    generatedDate: string;
+    status: ReportLifecycleStatus;
+    statusBlockedReason: string | null;
+    author: string;
+    reviewer: string;
+    hasSimulationData: boolean;
+    watermarkText: string | null;
+    shortHash8: string;
+    missingRequiredCount: number;
+    totalRequiredCount: number;
+    sectionBadges: Record<number, DataStatusBadge>;
+  };
+  parameters: {
+    satisfactionDefinition: string;
+    satisfactionThresholdPct: number;
+    minResponseRatePct: number | null;
+    minResponseRateDisplay: string;
+    minNPerCell: number;
+    fiscalYearDefinition: string;
+    round2Date: string;
+    round2DateIso: string | null;
+    reviewer: string;
+    definitionApproval: string;
+    themeMappingApproval: string;
+  };
+  toc: Array<{ sectionNumber: number; title: string }>;
+  section1: {
+    cards: MetricCardModel[];
+    isIndicative: boolean;
+    keyFindings: Array<{ badge: EpistemicBadge; text: string }>;
+    decisionsRequested: RawDecisionRequestInput[];
+  };
+  section2: {
+    answeredQuestions: string[];
+    unansweredQuestions: string[];
+  };
+  section3: {
+    definitionFormula: string;
+    instrumentDesc: string;
+    populationN: number | null;
+    snapshotDate: string;
+    totalRespondentsN: number;
+    complete25N: number | null;
+    validResponseRatePct: number | null;
+    missingItemCount: number | null;
+    duplicateCount: number | null;
+    fgdCoverageText: string;
+    representedLevels: string[];
+    unrepresentedLevels: string[];
+    sessionsWithoutTranscriptCount: number;
+    suppressedUnitsCount: number;
+    suppressedLevelsCount: number;
+    limitations: string[];
+  };
+  section4: {
+    officialSatisfiedPct: number | null;
+    officialN: number | null;
+    lowerBoundPct: number | null;
+    lowerBoundN: number | null;
+    dimensions: DimensionSurveyRow[];
+    histogram: HistogramBin[];
+    exactThresholdCount: number | null;
+    byLevel: GroupSurveyRow[];
+    byUnit: GroupSurveyRow[];
+    suppressedNote: string;
+  };
+  section5: {
+    cards: ThemeCardModel[];
+  };
+  section6: {
+    rows: TriangulationRow[];
+  };
+  section7: {
+    weights: {
+      impact: number;
+      urgency: number;
+      cost: number;
+      risk: number;
+      feasibility: number;
+    };
+    rows: PriorityMatrixRow[];
+  };
+  section8: {
+    cards: InterventionCardModel[];
+  };
+  section9: {
+    track1PreP2: ActionPlanItemModel[];
+    track2RapbRenstra: ActionPlanItemModel[];
+  };
+  section10: {
+    risks: string[];
+    limitations: string[];
+    conclusions: Array<{ badge: EpistemicBadge; text: string }>;
+    appendices: {
+      themeToItemMapping: Array<{
+        themeName: string;
+        dimension: string;
+        linkedItems: string;
+      }>;
+      glossary: Array<{ term: string; definition: string }>;
+      sessionList: Array<{
+        code: string;
+        date: string;
+        status: string;
+        hasTranscript: boolean;
+        dataLabel: string;
+      }>;
+      versionHistory: Array<{
+        version: string;
+        date: string;
+        status: string;
+        note: string;
+      }>;
+    };
+  };
+}
+
+const MONTHS_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+export function formatDateId(isoOrStr: string | null | undefined): string {
+  if (!isoOrStr || isUnsetParam(isoOrStr)) return BELUM_DITETAPKAN;
+  const trimmed = isoOrStr.trim();
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return trimmed;
+  return `${d.getDate()} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function formatNumberId(
+  value: number | null | undefined,
+  decimals = 1
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return BELUM_TERSEDIA;
+  }
+  const fixed = value.toFixed(decimals);
+  const [intPart, decPart] = fixed.split(".");
+  const withThousands = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return decPart !== undefined ? `${withThousands},${decPart}` : withThousands;
+}
+
+export function formatPctId(value: number | null | undefined, n?: number | null): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return BELUM_TERSEDIA;
+  }
+  const pctStr = `${formatNumberId(value, 1)}%`;
+  if (n !== undefined && n !== null) {
+    return `${pctStr} (N = ${formatNumberId(n, 0)})`;
+  }
+  return pctStr;
+}
+
+export function formatRupiahId(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return BELUM_DITETAPKAN;
+  }
+  return `Rp${formatNumberId(value, 0)}`;
+}
+
+function isUnsetParam(val: string | null | undefined): boolean {
+  if (!val) return true;
+  const t = val.trim();
+  if (!t) return true;
+  if (/^\[?ISI/i.test(t)) return true;
+  if (t.toUpperCase() === BELUM_DITETAPKAN || t.toUpperCase() === BELUM_TERSEDIA) {
+    return true;
+  }
+  return false;
+}
+
+function parseFiscalQuarter(isoDate: string | null | undefined): string {
+  if (!isoDate || isUnsetParam(isoDate)) return BELUM_DITETAPKAN;
+  const d = new Date(isoDate.trim());
+  if (Number.isNaN(d.getTime())) return BELUM_DITETAPKAN;
+  const m = d.getMonth() + 1;
+  const y = d.getFullYear();
+  if (m >= 7 && m <= 9) return `Q1 TA ${y}/${String((y + 1) % 100).padStart(2, "0")} (Jul–Sep ${y})`;
+  if (m >= 10 && m <= 12) return `Q2 TA ${y}/${String((y + 1) % 100).padStart(2, "0")} (Okt–Des ${y})`;
+  if (m >= 1 && m <= 3) return `Q3 TA ${y - 1}/${String(y % 100).padStart(2, "0")} (Jan–Mar ${y})`;
+  return `Q4 TA ${y - 1}/${String(y % 100).padStart(2, "0")} (Apr–Jun ${y})`;
+}
+
+const CAUSAL_PATTERNS: Array<{ re: RegExp; replacement: string }> = [
+  { re: /\bdipicu oleh\b/gi, replacement: "beriringan dengan temuan" },
+  { re: /\bpenyebab utama\b/gi, replacement: "faktor yang paling sering disebut" },
+  { re: /\bdisebabkan oleh\b/gi, replacement: "berkaitan dengan" },
+  { re: /\bmengakibatkan\b/gi, replacement: "berpotensi berkaitan dengan" },
+  { re: /\bberdampak langsung pada\b/gi, replacement: "sering dikaitkan dengan" },
+  { re: /\bmenjadi pemicu\b/gi, replacement: "muncul bersamaan dengan" },
+];
+
+export function enforceNonCausalLanguage(
+  text: string,
+  status: TriangulationStatus
+): string {
+  if (status === "DIDUKUNG_DATA") return text;
+  let out = text;
+  for (const { re, replacement } of CAUSAL_PATTERNS) {
+    out = out.replace(re, replacement);
+  }
+  return out;
+}
+
+export function sanitizePiiFromText(
+  text: string,
+  piiDirectory: RawEmployeePiiInput[]
+): string {
+  if (!text) return "";
+  let out = text;
+  // Hapus penanda pembicara & peran di awal baris/kalimat
+  out = out.replace(
+    /(^|\n|\.\s+)(Pembicara\s*\d+|Peserta\s*\d*|Moderator|Fasilitator|Notulen|Narasumber|Pewawancara|Ibu|Bapak|Ustadz|Ustadzah)\s*([A-Z][a-zA-Z.'-]*(?:\s+[A-Z][a-zA-Z.'-]*){0,2})?\s*:/gi,
+    "$1"
+  );
+  // Hapus email
+  out = out.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[email-disamarkan]");
+  // Hapus NIP dan nama dari direktori
+  for (const emp of piiDirectory) {
+    if (emp.nip && emp.nip.trim().length >= 4) {
+      const escNip = emp.nip.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp(`\\b${escNip}\\b`, "gi"), "[NIP-disamarkan]");
+    }
+    if (emp.nama && emp.nama.trim().length >= 3) {
+      const escName = emp.nama.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp(`\\b${escName}\\b`, "gi"), "[Peserta]");
+    }
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+export function limitToTwoSentences(text: string): string {
+  const cleaned = text.trim();
+  if (!cleaned) return "";
+  const parts = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g);
+  if (!parts) return cleaned;
+  return parts.slice(0, 2).join(" ").trim();
+}
+
+export function buildReportModel(input: ReportModelInput): ReportModel {
+  const s = input.settings || {};
+  const minN = Math.max(1, Number(s.min_respondent_threshold || 5));
+  const targetPct = Number(s.satisfaction_target_pct || 80);
+
+  const minRespRateRaw = s.min_response_rate_pct;
+  const minRespRate =
+    !isUnsetParam(minRespRateRaw) && !Number.isNaN(Number(minRespRateRaw))
+      ? Number(minRespRateRaw)
+      : null;
+
+  const round2DateRaw = s.survey_p2_date;
+  const round2DateIso = !isUnsetParam(round2DateRaw) ? round2DateRaw.trim() : null;
+  const round2DateDisplay = round2DateIso ? formatDateId(round2DateIso) : BELUM_DITETAPKAN;
+
+  const defApproval = !isUnsetParam(s.definition_approval)
+    ? s.definition_approval.trim()
+    : BELUM_DITETAPKAN;
+  const themeApproval = !isUnsetParam(s.theme_mapping_approval)
+    ? s.theme_mapping_approval.trim()
+    : BELUM_DITETAPKAN;
+
+  const snapshotIso =
+    input.surveyMetadata?.snapshot_date ||
+    s.survey_p1_snapshot_date ||
+    input.generatedAtIso.slice(0, 10);
+  const snapshotDateDisplay = formatDateId(snapshotIso);
+  const generatedDateDisplay = formatDateId(input.generatedAtIso);
+
+  const hasSimFgd =
+    input.sessions.some((sess) => sess.is_simulation === 1) ||
+    input.themes.some((th) => th.is_simulation === 1) ||
+    input.sessions.length > 0; // FGD saat ini berstatus simulasi jika belum ditandai nyata secara eksplisit kecuali is_simulation === 0 dan setting fgd_data_mode === 'REAL'
+  const fgdIsSimulation =
+    s.fgd_data_mode === "REAL"
+      ? input.sessions.some((sess) => sess.is_simulation === 1) ||
+        input.themes.some((th) => th.is_simulation === 1)
+      : input.sessions.length > 0 || input.themes.length > 0 || hasSimFgd;
+  const surveyIsSimulation = input.surveyMetadata?.is_simulation === 1;
+  const hasSimulationData = fgdIsSimulation || surveyIsSimulation;
+
+  const requestedStatus = (s.report_status || "Draf") as ReportLifecycleStatus;
+  let finalStatus: ReportLifecycleStatus = requestedStatus;
+  let statusBlockedReason: string | null = null;
+  if (hasSimulationData && requestedStatus === "Final") {
+    finalStatus = "Draf";
+    statusBlockedReason =
+      "Status Final diblokir karena laporan masih memuat data simulasi (FGD/uji sistem).";
+  }
+
+  // Survey calculations
+  const p1Rows = input.surveyAggregates.filter((r) => r.round === "P1");
+  const overallRow = p1Rows.find(
+    (r) =>
+      !r.unit_id &&
+      !r.job_level &&
+      ["keseluruhan", "overall", "total"].includes(r.dimension.toLowerCase())
+  );
+
+  const totalRespondentsN =
+    input.surveyMetadata?.total_respondents ??
+    input.surveyRespondedCount ??
+    overallRow?.respondent_count ??
+    0;
+
+  const complete25N = input.surveyMetadata?.complete_25_count ?? null;
+  const satisfiedOfficialCount =
+    input.surveyMetadata?.satisfied_official_count ??
+    (overallRow?.satisfied_pct !== null &&
+    overallRow?.satisfied_pct !== undefined &&
+    overallRow.respondent_count > 0
+      ? Math.round((overallRow.satisfied_pct / 100) * overallRow.respondent_count)
+      : null);
+
+  const officialN = complete25N ?? overallRow?.respondent_count ?? (totalRespondentsN > 0 ? totalRespondentsN : null);
+  // PENTING: Tidak pernah fallback ke rata-rata 6 dimensi
+  const officialSatisfiedPct =
+    overallRow?.satisfied_pct !== null && overallRow?.satisfied_pct !== undefined
+      ? Number(overallRow.satisfied_pct)
+      : satisfiedOfficialCount !== null && totalRespondentsN > 0
+      ? Number(((satisfiedOfficialCount / totalRespondentsN) * 100).toFixed(1))
+      : null;
+
+  const activePop = input.activeEmployeesCount;
+  const lowerBoundPct =
+    satisfiedOfficialCount !== null && activePop && activePop > 0
+      ? Number(((satisfiedOfficialCount / activePop) * 100).toFixed(1))
+      : null;
+
+  const validResponseBasis = complete25N ?? (totalRespondentsN > 0 ? totalRespondentsN : null);
+  const validResponseRatePct =
+    validResponseBasis !== null && activePop && activePop > 0
+      ? Number(((validResponseBasis / activePop) * 100).toFixed(1))
+      : null;
+
+  const isIndicative =
+    minRespRate === null ||
+    validResponseRatePct === null ||
+    validResponseRatePct < minRespRate;
+
+  const gapToTargetPts =
+    officialSatisfiedPct !== null
+      ? Number((officialSatisfiedPct - targetPct).toFixed(1))
+      : null;
+
+  // Dimensions
+  const dimRowsRaw = p1Rows.filter(
+    (r) =>
+      !r.unit_id &&
+      !r.job_level &&
+      !["keseluruhan", "overall", "total", "ringkasan csi unit"].includes(
+        r.dimension.toLowerCase()
+      )
+  );
+  const dimensions: DimensionSurveyRow[] = dimRowsRaw.map((r) => {
+    const n = Number(r.respondent_count || 0);
+    const suppressed = n < minN;
+    const sat = !suppressed && r.satisfied_pct !== null ? Number(r.satisfied_pct) : null;
+    const avgCsi = !suppressed && r.avg_csi !== null ? Number(r.avg_csi) : null;
+    const avgScale5 = avgCsi !== null ? Number(((avgCsi / 100) * 5).toFixed(2)) : null;
+    const gap = sat !== null ? Number((sat - targetPct).toFixed(1)) : null;
+    return {
+      dimension: r.dimension,
+      n,
+      satisfiedPct: sat,
+      avgScoreScale5: avgScale5,
+      avgCsiPct: avgCsi,
+      gapToTargetPts: gap,
+      suppressed,
+    };
+  });
+
+  // Units & Levels (suppressed if n < minN)
+  const unitRowsRaw = p1Rows.filter((r) => r.unit_id !== null && !r.job_level);
+  let suppressedUnitsCount = 0;
+  const byUnit: GroupSurveyRow[] = [];
+  for (const r of unitRowsRaw) {
+    const n = Number(r.respondent_count || 0);
+    if (n < minN) {
+      suppressedUnitsCount += 1;
+      continue;
+    }
+    byUnit.push({
+      name: r.unit_name || `Unit #${r.unit_id}`,
+      n,
+      satisfiedPct: r.satisfied_pct !== null ? Number(r.satisfied_pct) : null,
+      avgCsiPct: r.avg_csi !== null ? Number(r.avg_csi) : null,
+      suppressed: false,
+    });
+  }
+
+  const levelRowsRaw = p1Rows.filter((r) => Boolean(r.job_level) && !r.unit_id);
+  let suppressedLevelsCount = 0;
+  const byLevel: GroupSurveyRow[] = [];
+  for (const r of levelRowsRaw) {
+    const n = Number(r.respondent_count || 0);
+    if (n < minN) {
+      suppressedLevelsCount += 1;
+      continue;
+    }
+    byLevel.push({
+      name: r.job_level || BELUM_TERSEDIA,
+      n,
+      satisfiedPct: r.satisfied_pct !== null ? Number(r.satisfied_pct) : null,
+      avgCsiPct: r.avg_csi !== null ? Number(r.avg_csi) : null,
+      suppressed: false,
+    });
+  }
+
+  // Histogram
+  let histogram: HistogramBin[] = [];
+  if (input.surveyMetadata?.csi_histogram_json) {
+    try {
+      const parsed = JSON.parse(input.surveyMetadata.csi_histogram_json);
+      if (Array.isArray(parsed)) {
+        histogram = parsed.map((b) => ({
+          label: String(b.label || ""),
+          min: Number(b.min || 0),
+          max: Number(b.max || 0),
+          count: Number(b.count || 0),
+          isThresholdBin: Boolean(b.isThresholdBin),
+        }));
+      }
+    } catch {
+      histogram = [];
+    }
+  }
+
+  // FGD Themes grouping
+  const piiDir = input.piiDirectory || [];
+  const totalSessionsExecuted = input.sessions.length;
+  const themeGrouped = new Map<
+    string,
+    {
+      themeName: string;
+      dims: Set<string>;
+      items: Set<string>;
+      sessionIds: Set<number>;
+      sessionCodes: Set<string>;
+      impacts: Set<string>;
+      rootCauses: Set<string>;
+      solutions: Set<string>;
+      approvedQuotes: string[];
+      actionCodes: string[];
+      urgencySum: number;
+      count: number;
+    }
+  >();
+
+  for (const th of input.themes) {
+    const key = th.theme_category.trim();
+    let g = themeGrouped.get(key);
+    if (!g) {
+      g = {
+        themeName: key,
+        dims: new Set(),
+        items: new Set(),
+        sessionIds: new Set(),
+        sessionCodes: new Set(),
+        impacts: new Set(),
+        rootCauses: new Set(),
+        solutions: new Set(),
+        approvedQuotes: [],
+        actionCodes: [],
+        urgencySum: 0,
+        count: 0,
+      };
+      themeGrouped.set(key, g);
+    }
+    if (th.csi_dimension) g.dims.add(th.csi_dimension);
+    if (th.linked_survey_items) g.items.add(th.linked_survey_items);
+    g.sessionIds.add(th.session_id);
+    g.sessionCodes.add(th.plan_code || `FGD-${th.session_id}`);
+    if (th.impact_note?.trim()) g.impacts.add(sanitizePiiFromText(th.impact_note, piiDir));
+    if (th.root_cause_note?.trim()) g.rootCauses.add(sanitizePiiFromText(th.root_cause_note, piiDir));
+    if (th.proposed_solution?.trim()) g.solutions.add(sanitizePiiFromText(th.proposed_solution, piiDir));
+    if (th.quote_approved === 1 && th.anonymized_quote?.trim()) {
+      const cleanQuote = limitToTwoSentences(sanitizePiiFromText(th.anonymized_quote, piiDir));
+      if (cleanQuote) g.approvedQuotes.push(cleanQuote);
+    }
+    if (th.action_category) g.actionCodes.push(th.action_category);
+    g.urgencySum += Number(th.team_urgency_score || 3);
+    g.count += 1;
+  }
+
+  // Triangulation & Theme Cards
+  const triangulationRows: TriangulationRow[] = [];
+  const themeCards: ThemeCardModel[] = [];
+
+  let themeIdx = 1;
+  for (const g of themeGrouped.values()) {
+    const primaryDim = Array.from(g.dims)[0] || BELUM_DITETAPKAN;
+    const matchedDim = dimensions.find(
+      (d) => d.dimension.toLowerCase() === primaryDim.toLowerCase()
+    );
+    let triStatus: TriangulationStatus = "BELUM_DAPAT_DIUJI";
+    let triNote = "Dimensi pembanding atau data survei tingkat unit/level belum memadai untuk diuji.";
+    if (matchedDim && !matchedDim.suppressed && matchedDim.satisfiedPct !== null) {
+      if (matchedDim.satisfiedPct < targetPct) {
+        triStatus = "DIDUKUNG_DATA";
+        triNote = `Capaian dimensi ${matchedDim.dimension} sebesar ${formatPctId(
+          matchedDim.satisfiedPct,
+          matchedDim.n
+        )} berada di bawah target ${targetPct}%.`;
+      } else {
+        triStatus = "BELUM_DIDUKUNG";
+        triNote = `Capaian dimensi ${matchedDim.dimension} sebesar ${formatPctId(
+          matchedDim.satisfiedPct,
+          matchedDim.n
+        )} sudah mencapai target ${targetPct}%, sehingga temuan FGD bersifat lokal/persepsi.`;
+      }
+    }
+
+    const sessionCodesArr = Array.from(g.sessionCodes);
+    triangulationRows.push({
+      themeName: g.themeName,
+      dimension: primaryDim,
+      dimensionSatisfiedPct: matchedDim?.satisfiedPct ?? null,
+      dimensionN: matchedDim?.n ?? null,
+      affectedLevelsOrUnits: sessionCodesArr.join(", ") || BELUM_TERSEDIA,
+      status: triStatus,
+      notes: enforceNonCausalLanguage(triNote, triStatus),
+    });
+
+    const rawSituation = `Tema ${g.themeName} muncul pada ${g.sessionIds.size} dari ${totalSessionsExecuted} sesi (${sessionCodesArr.join(", ")}).`;
+    const rawImpact = Array.from(g.impacts).join(" ") || BELUM_DIGALI;
+    const rawRoot = Array.from(g.rootCauses).join(" ") || BELUM_DIGALI;
+    const rawProposal = Array.from(g.solutions).join(" ") || BELUM_DIGALI;
+
+    themeCards.push({
+      id: themeIdx++,
+      themeName: g.themeName,
+      dimension: primaryDim,
+      linkedSurveyItems: Array.from(g.items).join(", ") || BELUM_DITETAPKAN,
+      sessionsAppeared: g.sessionIds.size,
+      totalSessions: totalSessionsExecuted,
+      sessionCodes: sessionCodesArr,
+      triangulationStatus: triStatus,
+      situation: enforceNonCausalLanguage(rawSituation, triStatus),
+      impact: rawImpact === BELUM_DIGALI ? BELUM_DIGALI : enforceNonCausalLanguage(rawImpact, triStatus),
+      rootCause: rawRoot === BELUM_DIGALI ? BELUM_DIGALI : enforceNonCausalLanguage(rawRoot, triStatus),
+      proposal: rawProposal === BELUM_DIGALI ? BELUM_DIGALI : enforceNonCausalLanguage(rawProposal, triStatus),
+      approvedQuote:
+        g.approvedQuotes[0] || "BELUM TERSEDIA (belum ada kutipan disetujui)",
+      hasApprovedQuote: g.approvedQuotes.length > 0,
+    });
+  }
+
+  // Priority Matrix (5 weighted criteria, max 5 "Prioritas", no default "Sangat Mendesak")
+  const weights = {
+    impact: 0.25,
+    urgency: 0.25,
+    cost: 0.15,
+    risk: 0.15,
+    feasibility: 0.2,
+  };
+
+  const prioritySource =
+    input.priorityIssues.length > 0
+      ? input.priorityIssues.map((pi) => {
+          const imp = Number(pi.impact_score ?? 3);
+          const urg = Number(pi.urgency_score ?? 3);
+          const cost = Number(pi.cost_score ?? 3);
+          const risk = Number(pi.risk_score ?? 3);
+          const feas = Number(pi.feasibility_score ?? 3);
+          const total = Number(
+            (
+              imp * weights.impact +
+              urg * weights.urgency +
+              cost * weights.cost +
+              risk * weights.risk +
+              feas * weights.feasibility
+            ).toFixed(2)
+          );
+          return { topic: sanitizePiiFromText(pi.problem_statement, piiDir), imp, urg, cost, risk, feas, total };
+        })
+      : Array.from(themeGrouped.values()).map((g) => {
+          const imp = Math.min(5, Math.max(1, Math.round(g.urgencySum / Math.max(1, g.count))));
+          const urg = Math.min(5, Math.max(1, Math.round(g.urgencySum / Math.max(1, g.count))));
+          const cost = 3;
+          const risk = 3;
+          const feas = 3;
+          const total = Number(
+            (
+              imp * weights.impact +
+              urg * weights.urgency +
+              cost * weights.cost +
+              risk * weights.risk +
+              feas * weights.feasibility
+            ).toFixed(2)
+          );
+          return { topic: g.themeName, imp, urg, cost, risk, feas, total };
+        });
+
+  const priorityRows: PriorityMatrixRow[] = prioritySource
+    .sort((a, b) => b.total - a.total)
+    .map((item, idx) => ({
+      rank: idx + 1,
+      topic: item.topic,
+      impact: item.imp,
+      urgency: item.urg,
+      cost: item.cost,
+      risk: item.risk,
+      feasibility: item.feas,
+      weightedTotal: item.total,
+      label: idx < 5 ? "Prioritas" : "Dipantau",
+    }));
+
+  // Section 8: Intervention Cards (only from priorityIssues that exist or top 5)
+  const interventionCards: InterventionCardModel[] = input.priorityIssues
+    .slice(0, 5)
+    .map((pi, idx) => ({
+      code: `INT-${idx + 1}`,
+      problemStatement: sanitizePiiFromText(pi.problem_statement, piiDir) || BELUM_TERSEDIA,
+      evidence: pi.evidence?.trim() ? sanitizePiiFromText(pi.evidence, piiDir) : BELUM_TERSEDIA,
+      rootCause: pi.root_cause?.trim() ? sanitizePiiFromText(pi.root_cause, piiDir) : BELUM_DIGALI,
+      intervention: pi.intervention_plan?.trim()
+        ? sanitizePiiFromText(pi.intervention_plan, piiDir)
+        : BELUM_DITETAPKAN,
+      golongan: pi.golongan?.trim() ? `Golongan ${pi.golongan.trim()}` : BELUM_DITETAPKAN,
+      pic: pi.pic?.trim() || BELUM_DITETAPKAN,
+      startDate: formatDateId(pi.start_date),
+      endDate: formatDateId(pi.end_date),
+      dependencies: pi.dependencies?.trim() || BELUM_DITETAPKAN,
+      estimatedBudgetDisplay:
+        pi.estimated_cost !== null && pi.estimated_cost !== undefined
+          ? formatRupiahId(Number(pi.estimated_cost))
+          : BELUM_DITETAPKAN,
+      estimatedBudgetNumeric:
+        pi.estimated_cost !== null && pi.estimated_cost !== undefined
+          ? Number(pi.estimated_cost)
+          : null,
+      output: pi.output_target?.trim() || BELUM_DITETAPKAN,
+      outcomeIndicator: pi.outcome_indicator?.trim() || BELUM_DITETAPKAN,
+      evalMethod: pi.eval_method?.trim() || BELUM_DITETAPKAN,
+      renstraRef: pi.renstra_ref?.trim() || BELUM_DITETAPKAN,
+    }));
+
+  // Section 9: Two-Track Action Plan
+  const buildActionItem = (
+    pi: RawPriorityIssueInput,
+    track: "PRA_P2" | "RAPB_RENSTRA"
+  ): ActionPlanItemModel => {
+    const startDisplay = formatDateId(pi.start_date);
+    const endDisplay = formatDateId(pi.end_date);
+    const picDisplay = pi.pic?.trim() || BELUM_DITETAPKAN;
+    const golDisplay = pi.golongan?.trim() ? `Golongan ${pi.golongan.trim()}` : BELUM_DITETAPKAN;
+    const budgetDisplay =
+      pi.estimated_cost !== null && pi.estimated_cost !== undefined
+        ? formatRupiahId(Number(pi.estimated_cost))
+        : BELUM_DITETAPKAN;
+    const indicatorDisplay =
+      track === "RAPB_RENSTRA"
+        ? pi.output_target?.trim() || "Baseline tahun berikutnya (tanpa target kenaikan)"
+        : pi.outcome_indicator?.trim() || BELUM_DITETAPKAN;
+
+    let measurableInRound2 = BELUM_DITETAPKAN;
+    if (round2DateIso && pi.end_date && !isUnsetParam(pi.end_date)) {
+      const endMs = new Date(pi.end_date).getTime();
+      const r2Ms = new Date(round2DateIso).getTime();
+      if (!Number.isNaN(endMs) && !Number.isNaN(r2Ms)) {
+        measurableInRound2 = endMs <= r2Ms ? "Ya" : "Tidak (selesai setelah Putaran 2)";
+      }
+    }
+
+    const missingFields: string[] = [];
+    if (picDisplay === BELUM_DITETAPKAN) missingFields.push("PIC");
+    if (startDisplay === BELUM_DITETAPKAN) missingFields.push("Tanggal Mulai");
+    if (endDisplay === BELUM_DITETAPKAN) missingFields.push("Tanggal Selesai");
+    if (golDisplay === BELUM_DITETAPKAN) missingFields.push("Golongan");
+
+    return {
+      program: sanitizePiiFromText(pi.intervention_plan || pi.problem_statement, piiDir),
+      golongan: golDisplay,
+      pic: picDisplay,
+      startDate: startDisplay,
+      endDate: endDisplay,
+      fiscalQuarter: parseFiscalQuarter(pi.end_date || pi.start_date),
+      measurableInRound2,
+      budgetDisplay,
+      indicator: indicatorDisplay,
+      track,
+      missingFields,
+    };
+  };
+
+  const track1PreP2: ActionPlanItemModel[] = [];
+  const track2RapbRenstra: ActionPlanItemModel[] = [];
+  for (const pi of input.priorityIssues) {
+    const tr = pi.action_track === "RAPB_RENSTRA" ? "RAPB_RENSTRA" : "PRA_P2";
+    const item = buildActionItem(pi, tr);
+    if (tr === "PRA_P2") track1PreP2.push(item);
+    else track2RapbRenstra.push(item);
+  }
+
+  // Count missing required fields across parameters + action plan + interventions
+  let totalRequiredCount = 3; // minResponseRate, round2Date, definitionApproval/themeApproval
+  let missingRequiredCount = 0;
+  if (minRespRate === null) missingRequiredCount += 1;
+  if (!round2DateIso) missingRequiredCount += 1;
+  if (defApproval === BELUM_DITETAPKAN || themeApproval === BELUM_DITETAPKAN) {
+    missingRequiredCount += 1;
+  }
+  for (const item of [...track1PreP2, ...track2RapbRenstra]) {
+    totalRequiredCount += 4;
+    missingRequiredCount += item.missingFields.length;
+  }
+
+  // Section 3: FGD coverage & auto-limitations
+  const representedLevels = Array.from(
+    new Set(input.sessions.map((sess) => sess.group_name))
+  );
+  const unrepresentedLevels = input.plannedGroupNames.filter(
+    (name) => !representedLevels.includes(name)
+  );
+  const sessionsWithoutTranscriptCount = input.sessions.filter(
+    (sess) => !sess.has_transcript
+  ).length;
+  const missingItemCount = input.surveyMetadata?.missing_item_count ?? null;
+  const duplicateCount = input.surveyMetadata?.duplicate_count ?? null;
+
+  const limitations: string[] = [];
+  if (fgdIsSimulation) {
+    limitations.push(
+      "Data FGD masih berstatus SIMULASI / uji sistem sehingga tidak dapat dijadikan dasar keputusan final."
+    );
+  }
+  if (isIndicative) {
+    limitations.push(
+      `Status capaian survei berlabel INDIKATIF karena ambang minimum response rate (${minRespRate !== null ? `${minRespRate}%` : BELUM_DITETAPKAN}) belum terpenuhi atau belum ditetapkan.`
+    );
+  }
+  if (missingItemCount !== null && missingItemCount > 0) {
+    limitations.push(
+      `Terdapat ${formatNumberId(missingItemCount, 0)} responden tanpa data butir Q1–Q25 lengkap sehingga memengaruhi analisis per dimensi.`
+    );
+  }
+  if (suppressedUnitsCount > 0 || suppressedLevelsCount > 0) {
+    limitations.push(
+      `Sebanyak ${suppressedUnitsCount} unit dan ${suppressedLevelsCount} level jabatan dengan N < ${minN} disembunyikan untuk menjaga kerahasiaan responden.`
+    );
+  }
+  if (sessionsWithoutTranscriptCount > 0) {
+    limitations.push(
+      `Terdapat ${sessionsWithoutTranscriptCount} sesi FGD yang belum memiliki transkrip terunggah.`
+    );
+  }
+  if (unrepresentedLevels.length > 0) {
+    limitations.push(
+      `Kelompok jabatan yang belum terwakili di FGD: ${unrepresentedLevels.join(", ")}.`
+    );
+  }
+
+  // Executive Summary Cards & Key Findings
+  const cards: MetricCardModel[] = [
+    {
+      id: "official_satisfied",
+      label: "% Puas Resmi (CSI >= 80%)",
+      valueDisplay: formatPctId(officialSatisfiedPct, totalRespondentsN || officialN),
+      numericValue: officialSatisfiedPct,
+      n: totalRespondentsN || officialN,
+      badge: isIndicative ? "INDIKATIF" : "SURVEI NYATA",
+      subtext: `Target KPI Yayasan: >= ${targetPct}%`,
+      trace: {
+        sourceTable: "survey_aggregate_results",
+        snapshotDate: snapshotDateDisplay,
+        formula: "Jumlah responden dengan CSI >= 80 / N responden survei x 100%",
+        n: totalRespondentsN || officialN,
+      },
+    },
+    {
+      id: "lower_bound",
+      label: "Batas Bawah (Terhadap Populasi Aktif)",
+      valueDisplay: formatPctId(lowerBoundPct, activePop),
+      numericValue: lowerBoundPct,
+      n: activePop,
+      badge: null,
+      subtext:
+        satisfiedOfficialCount !== null && activePop
+          ? `${formatNumberId(satisfiedOfficialCount, 0)} responden puas dari ${formatNumberId(activePop, 0)} pegawai aktif`
+          : BELUM_TERSEDIA,
+      trace: {
+        sourceTable: "survey_aggregate_results + employees",
+        snapshotDate: snapshotDateDisplay,
+        formula: "Responden CSI >= 80 / Total pegawai aktif x 100%",
+        n: activePop,
+      },
+    },
+    {
+      id: "valid_response_rate",
+      label: "Response Rate Valid (25 Butir Lengkap)",
+      valueDisplay: formatPctId(validResponseRatePct, validResponseBasis),
+      numericValue: validResponseRatePct,
+      n: validResponseBasis,
+      badge: isIndicative ? "INDIKATIF" : "MEMENUHI",
+      subtext: `Ambang minimum: ${minRespRate !== null ? `${formatNumberId(minRespRate, 1)}%` : BELUM_DITETAPKAN}`,
+      trace: {
+        sourceTable: "survey_import_metadata + employees",
+        snapshotDate: snapshotDateDisplay,
+        formula: "Responden 25 butir lengkap / Total pegawai aktif x 100%",
+        n: validResponseBasis,
+      },
+    },
+    {
+      id: "gap_to_target",
+      label: `Jarak ke Target ${targetPct}%`,
+      valueDisplay:
+        gapToTargetPts !== null
+          ? `${gapToTargetPts > 0 ? "+" : ""}${formatNumberId(gapToTargetPts, 1)} poin`
+          : BELUM_TERSEDIA,
+      numericValue: gapToTargetPts,
+      n: totalRespondentsN || officialN,
+      badge: gapToTargetPts !== null && gapToTargetPts < 0 ? "DI BAWAH TARGET" : null,
+      subtext: "Selisih poin persentase terhadap target KPI SDM-CUS-002",
+      trace: {
+        sourceTable: "survey_aggregate_results",
+        snapshotDate: snapshotDateDisplay,
+        formula: `% Puas Resmi - ${targetPct}%`,
+        n: totalRespondentsN || officialN,
+      },
+    },
+  ];
+
+  const lowestDim = [...dimensions]
+    .filter((d) => !d.suppressed && d.satisfiedPct !== null)
+    .sort((a, b) => (a.satisfiedPct ?? 100) - (b.satisfiedPct ?? 100))[0];
+
+  const keyFindings: Array<{ badge: EpistemicBadge; text: string }> = [
+    {
+      badge: "Fakta",
+      text: `Pada snapshot ${snapshotDateDisplay}, capaian kepuasan resmi tercatat ${formatPctId(
+        officialSatisfiedPct,
+        totalRespondentsN || officialN
+      )} dengan batas bawah ${formatPctId(lowerBoundPct, activePop)} terhadap total pegawai aktif.`,
+    },
+    {
+      badge: "Fakta",
+      text: lowestDim
+        ? `Dimensi dengan capaian terendah adalah ${lowestDim.dimension} sebesar ${formatPctId(
+            lowestDim.satisfiedPct,
+            lowestDim.n
+          )} (rata-rata skor ${formatNumberId(lowestDim.avgScoreScale5, 2)} dari 5,00).`
+        : `Data rincian dimensi survei berstatus ${BELUM_TERSEDIA}.`,
+    },
+    {
+      badge: fgdIsSimulation ? "Hipotesis" : "Interpretasi",
+      text:
+        themeCards.length > 0
+          ? `Dari ${totalSessionsExecuted} sesi FGD (${fgdIsSimulation ? "SIMULASI" : "NYATA"}), tema yang paling menonjol adalah ${themeCards
+              .slice(0, 3)
+              .map((c) => c.themeName)
+              .join(", ")}.`
+          : `Belum ada tema FGD yang terdata untuk disandingkan dengan hasil survei.`,
+    },
+  ];
+
+  const sectionBadges: Record<number, DataStatusBadge> = {
+    1: hasSimulationData ? "DRAF" : "SURVEI NYATA",
+    2: "DRAF",
+    3: totalRespondentsN > 0 ? "SURVEI NYATA" : "BELUM TERSEDIA",
+    4: totalRespondentsN > 0 ? "SURVEI NYATA" : "BELUM TERSEDIA",
+    5: fgdIsSimulation ? "FGD SIMULASI" : themeCards.length > 0 ? "SURVEI NYATA" : "BELUM TERSEDIA",
+    6: hasSimulationData ? "FGD SIMULASI" : "SURVEI NYATA",
+    7: hasSimulationData ? "DRAF" : "SURVEI NYATA",
+    8: interventionCards.length > 0 ? "DRAF" : "BELUM TERSEDIA",
+    9: track1PreP2.length + track2RapbRenstra.length > 0 ? "DRAF" : "BELUM TERSEDIA",
+    10: hasSimulationData ? "DRAF" : "SURVEI NYATA",
+  };
+
+  const modelWithoutHash = {
+    meta: {
+      title: "Laporan Kebijakan HC/OD & Hasil Kepuasan Pegawai",
+      kpiCode: "SDM-CUS-002",
+      cycle: "Jul 2026–Jun 2027",
+      version: s.report_version || "v1.0",
+      snapshotDate: snapshotDateDisplay,
+      snapshotDateIso: snapshotIso,
+      generatedDate: generatedDateDisplay,
+      status: finalStatus,
+      statusBlockedReason,
+      author: "Bidang SDM / HC Yayasan Dar el-Iman",
+      reviewer: "Kepala Bidang SDM",
+      hasSimulationData,
+      watermarkText: hasSimulationData ? WATERMARK_SIMULASI : null,
+      shortHash8: "",
+      missingRequiredCount,
+      totalRequiredCount,
+      sectionBadges,
+    },
+    parameters: {
+      satisfactionDefinition:
+        "CSI individu >= 80% (skala 1–5; CSI = rata-rata Q1–Q25 / 5 x 100; implementasi: jumlah skor Q1–Q25 >= 100, tanpa pembulatan)",
+      satisfactionThresholdPct: targetPct,
+      minResponseRatePct: minRespRate,
+      minResponseRateDisplay:
+        minRespRate !== null ? `${formatNumberId(minRespRate, 1)}%` : BELUM_DITETAPKAN,
+      minNPerCell: minN,
+      fiscalYearDefinition: "Juli–Juni (Q1=Jul–Sep, Q2=Okt–Des, Q3=Jan–Mar, Q4=Apr–Jun)",
+      round2Date: round2DateDisplay,
+      round2DateIso,
+      reviewer: "Kepala Bidang SDM",
+      definitionApproval: defApproval,
+      themeMappingApproval: themeApproval,
+    },
+    toc: [
+      { sectionNumber: 1, title: "Ringkasan Eksekutif" },
+      { sectionNumber: 2, title: "Tujuan dan Ruang Lingkup" },
+      { sectionNumber: 3, title: "Metodologi dan Kualitas Data" },
+      { sectionNumber: 4, title: "Hasil Survei" },
+      { sectionNumber: 5, title: "Temuan FGD per Tema" },
+      { sectionNumber: 6, title: "Triangulasi: Penyandingan Hasil Survei dan Temuan FGD" },
+      { sectionNumber: 7, title: "Prioritas Intervensi (Matriks 5 Kriteria)" },
+      { sectionNumber: 8, title: "Kartu Intervensi" },
+      { sectionNumber: 9, title: "Rencana Aksi Dua Jalur" },
+      { sectionNumber: 10, title: "Risiko, Keterbatasan, Kesimpulan, dan Lampiran" },
+    ],
+    section1: {
+      cards,
+      isIndicative,
+      keyFindings,
+      decisionsRequested: input.decisionRequests || [],
+    },
+    section2: {
+      answeredQuestions: [
+        "Tingkat kepuasan pegawai Yayasan secara keseluruhan dan per dimensi berdasarkan survei Putaran 1.",
+        "Sebaran indeks CSI responden dan perbandingan terhadap target KPI SDM-CUS-002 (80%).",
+        "Pemetaan aspirasi tematik FGD per kelompok jabatan serta penyandingannya dengan data survei.",
+        "Prioritas intervensi dan rencana aksi dua jalur (sebelum Putaran 2 dan RAPB/Renstra tahun berikutnya).",
+      ],
+      unansweredQuestions: [
+        "Penilaian kinerja individu pegawai (survei bersifat anonim dan agregat).",
+        "Hubungan sebab-akibat definitif pada tema yang belum berstatus DIDUKUNG_DATA.",
+        "Realisasi anggaran final sebelum penetapan RAPB oleh Pengurus Yayasan.",
+      ],
+    },
+    section3: {
+      definitionFormula:
+        "CSI = (rata-rata skor Q1–Q25 / 5) x 100; Pegawai puas apabila jumlah skor Q1–Q25 >= 100 (tanpa pembulatan).",
+      instrumentDesc: "Kuesioner 25 butir (Q1–Q25) pada 6 dimensi kepuasan kerja, skala Likert 1–5.",
+      populationN: activePop,
+      snapshotDate: snapshotDateDisplay,
+      totalRespondentsN,
+      complete25N,
+      validResponseRatePct,
+      missingItemCount,
+      duplicateCount,
+      fgdCoverageText: `${totalSessionsExecuted} dari ${input.plannedSessionsTotal} sesi terencana`,
+      representedLevels,
+      unrepresentedLevels,
+      sessionsWithoutTranscriptCount,
+      suppressedUnitsCount,
+      suppressedLevelsCount,
+      limitations,
+    },
+    section4: {
+      officialSatisfiedPct,
+      officialN: totalRespondentsN || officialN,
+      lowerBoundPct,
+      lowerBoundN: activePop,
+      dimensions,
+      histogram,
+      exactThresholdCount: input.surveyMetadata?.exact_threshold_count ?? null,
+      byLevel,
+      byUnit,
+      suppressedNote: `Sel unit atau level jabatan dengan responden < ${minN} disembunyikan untuk menjaga anonimitas (${suppressedUnitsCount} unit dan ${suppressedLevelsCount} level disembunyikan).`,
+    },
+    section5: {
+      cards: themeCards,
+    },
+    section6: {
+      rows: triangulationRows,
+    },
+    section7: {
+      weights,
+      rows: priorityRows,
+    },
+    section8: {
+      cards: interventionCards,
+    },
+    section9: {
+      track1PreP2,
+      track2RapbRenstra,
+    },
+    section10: {
+      risks: [
+        "Risiko bias persepsi apabila response rate valid berada di bawah ambang minimum.",
+        "Risiko ketidakakuratan sasaran program jika kolom PIC, tanggal, atau anggaran masih berstatus BELUM DITETAPKAN.",
+      ],
+      limitations,
+      conclusions: [
+        {
+          badge: "Fakta" as EpistemicBadge,
+          text: `Kepuasan resmi Putaran 1 sebesar ${formatPctId(
+            officialSatisfiedPct,
+            totalRespondentsN || officialN
+          )} masih berjarak ${
+            gapToTargetPts !== null ? `${formatNumberId(Math.abs(gapToTargetPts), 1)} poin` : BELUM_TERSEDIA
+          } dari target ${targetPct}%.`,
+        },
+        {
+          badge: "Rekomendasi" as EpistemicBadge,
+          text: "Pengurus Yayasan disarankan memprioritaskan intervensi pada tema berstatus DIDUKUNG_DATA dan melengkapi parameter/PIC yang masih berstatus BELUM DITETAPKAN sebelum Putaran 2.",
+        },
+      ],
+      appendices: {
+        themeToItemMapping: themeCards.map((c) => ({
+          themeName: c.themeName,
+          dimension: c.dimension,
+          linkedItems: c.linkedSurveyItems,
+        })),
+        glossary: [
+          {
+            term: "CSI (Customer/Employee Satisfaction Index)",
+            definition: "Indeks kepuasan pegawai skala 0–100 dari rata-rata 25 butir dibagi 5 dikali 100.",
+          },
+          {
+            term: "Batas Bawah",
+            definition: "Proporsi responden puas terhadap seluruh populasi pegawai aktif.",
+          },
+          {
+            term: "DIDUKUNG_DATA",
+            definition: "Temuan FGD yang selaras dengan skor survei di bawah target pada dimensi terkait.",
+          },
+          {
+            term: "Golongan A–D",
+            definition: "A: Kebijakan Yayasan; B: SOP & Komunikasi; C: Anggaran/RAPB; D: Lintas Bidang.",
+          },
+        ],
+        sessionList: input.sessions.map((sess) => ({
+          code: sess.plan_code || `FGD-${sess.id}`,
+          date: formatDateId(sess.session_date),
+          status: sess.status,
+          hasTranscript: sess.has_transcript,
+          dataLabel: fgdIsSimulation || sess.is_simulation === 1 ? "SIMULASI" : "NYATA",
+        })),
+        versionHistory: [
+          {
+            version: s.report_version || "v1.0",
+            date: generatedDateDisplay,
+            status: finalStatus,
+            note: hasSimulationData
+              ? "Ekspor memuat data simulasi; status Final diblokir."
+              : "Ekspor laporan kebijakan HC/OD.",
+          },
+        ],
+      },
+    },
+  };
+
+  const hash8 = createHash("sha256")
+    .update(JSON.stringify(modelWithoutHash))
+    .digest("hex")
+    .slice(0, 8);
+  modelWithoutHash.meta.shortHash8 = hash8;
+
+  return modelWithoutHash;
+}

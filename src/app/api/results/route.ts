@@ -188,9 +188,10 @@ export async function POST(req: NextRequest) {
       `
       INSERT INTO priority_issues
       (problem_statement, evidence, root_cause, is_hypothesis, impact_score, urgency_score,
-       cost_score, risk_score, feasibility_score, priority_level, intervention_plan, pic,
-       schedule, estimated_cost, output_target, outcome_indicator, eval_method, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       cost_score, risk_score, feasibility_score, priority_level, priority_label, intervention_plan, pic,
+       schedule, start_date, end_date, dependencies, estimated_cost, output_target, outcome_indicator,
+       eval_method, renstra_ref, golongan, action_track, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
       [
         problemStatement,
@@ -203,13 +204,20 @@ export async function POST(req: NextRequest) {
         Number(body.risk_score || 3),
         Number(body.feasibility_score || 3),
         String(body.priority_level || "SEDANG"),
+        body.priority_label || null,
         body.intervention_plan || null,
         body.pic || null,
         body.schedule || null,
+        body.start_date || null,
+        body.end_date || null,
+        body.dependencies || null,
         body.estimated_cost ? Number(body.estimated_cost) : null,
         body.output_target || null,
         body.outcome_indicator || null,
         body.eval_method || null,
+        body.renstra_ref || null,
+        body.golongan || null,
+        body.action_track || null,
         String(body.status || "TERBUKA"),
       ]
     );

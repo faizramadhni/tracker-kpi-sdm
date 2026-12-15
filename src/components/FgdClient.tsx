@@ -267,6 +267,8 @@ interface FgdTheme {
   team_urgency_score?: number | null;
   consensus_level?: string | null;
   relevance_score?: number | null;
+  quote_approved?: number;
+  linked_survey_items?: string | null;
 }
 
 export default function FgdClient({ user }: { user: ClientUser }) {
@@ -374,6 +376,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [editTImpact, setEditTImpact] = useState("");
   const [editTRootCause, setEditTRootCause] = useState("");
   const [editTSolution, setEditTSolution] = useState("");
+  const [editTLinkedItems, setEditTLinkedItems] = useState("");
+  const [editTQuoteApproved, setEditTQuoteApproved] = useState(false);
 
   const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
@@ -552,6 +556,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
     setEditTImpact(t.impact_note || "");
     setEditTRootCause(t.root_cause_note || "");
     setEditTSolution(t.proposed_solution || "");
+    setEditTLinkedItems(t.linked_survey_items || "");
+    setEditTQuoteApproved(t.quote_approved === 1);
   }
 
   async function handleSaveEditTheme(e: React.FormEvent) {
@@ -576,6 +582,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
         impact_note: editTImpact || null,
         root_cause_note: editTRootCause || null,
         proposed_solution: editTSolution || null,
+        linked_survey_items: editTLinkedItems || null,
+        quote_approved: editTQuoteApproved,
       }),
     });
     const data = await res.json();
@@ -1405,6 +1413,29 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       onChange={(e) => setEditTSolution(e.target.value)}
                       className="ui-input px-3 py-2 text-[13px] bg-white"
                     />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Butir Survei Terkait (Opsional, mis. Q18, Q19)
+                    </label>
+                    <input
+                      type="text"
+                      value={editTLinkedItems}
+                      onChange={(e) => setEditTLinkedItems(e.target.value)}
+                      placeholder="Q1, Q2, ..."
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex items-end pb-1.5">
+                    <label className="inline-flex items-center gap-2 text-[12px] font-medium text-[#191919] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editTQuoteApproved}
+                        onChange={(e) => setEditTQuoteApproved(e.target.checked)}
+                        className="rounded border-[#D4D4D2]"
+                      />
+                      Kutipan Disetujui untuk Laporan (`quote_approved`)
+                    </label>
                   </div>
                   <div className="sm:col-span-4 flex justify-end gap-2 pt-2 border-t border-[#E7E7E5]">
                     <button
@@ -2896,6 +2927,29 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       onChange={(e) => setEditTSolution(e.target.value)}
                       className="ui-input px-3 py-2 text-[13px] bg-white"
                     />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Butir Survei Terkait (Opsional, mis. Q18, Q19)
+                    </label>
+                    <input
+                      type="text"
+                      value={editTLinkedItems}
+                      onChange={(e) => setEditTLinkedItems(e.target.value)}
+                      placeholder="Q1, Q2, ..."
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex items-end pb-1.5">
+                    <label className="inline-flex items-center gap-2 text-[12px] font-medium text-[#191919] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editTQuoteApproved}
+                        onChange={(e) => setEditTQuoteApproved(e.target.checked)}
+                        className="rounded border-[#D4D4D2]"
+                      />
+                      Kutipan Disetujui untuk Laporan (`quote_approved`)
+                    </label>
                   </div>
                   <div className="sm:col-span-4 flex justify-end gap-2 pt-2 border-t border-[#E7E7E5]">
                     <button
