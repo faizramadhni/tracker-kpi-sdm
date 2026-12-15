@@ -356,6 +356,21 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tUrgency, setTUrgency] = useState("3");
   const [tConsensus, setTConsensus] = useState("SEBAGIAN");
 
+  // Edit tema state (khusus ADMIN / SUPER_ADMIN)
+  const [editingThemeId, setEditingThemeId] = useState<number | null>(null);
+  const [editTSessionId, setEditTSessionId] = useState("");
+  const [editTCat, setEditTCat] = useState(THEME_CATEGORIES[0]);
+  const [editTCsiDim, setEditTCsiDim] = useState(DIMENSIONS[0]);
+  const [editTActionCat, setEditTActionCat] = useState("A");
+  const [editTStickers, setEditTStickers] = useState("0");
+  const [editTFreq, setEditTFreq] = useState("1");
+  const [editTConsensus, setEditTConsensus] = useState("SEBAGIAN");
+  const [editTUrgency, setEditTUrgency] = useState("3");
+  const [editTQuote, setEditTQuote] = useState("");
+  const [editTImpact, setEditTImpact] = useState("");
+  const [editTRootCause, setEditTRootCause] = useState("");
+  const [editTSolution, setEditTSolution] = useState("");
+
   const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
 
@@ -454,6 +469,74 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   useEffect(() => {
     loadData();
   }, []);
+
+  function startEditTheme(t: FgdTheme) {
+    setEditingThemeId(t.id);
+    setEditTSessionId(String(t.session_id));
+    setEditTCat(
+      THEME_CATEGORIES.includes(t.theme_category) ? t.theme_category : THEME_CATEGORIES[0]
+    );
+    setEditTCsiDim(
+      t.csi_dimension && DIMENSIONS.includes(t.csi_dimension) ? t.csi_dimension : DIMENSIONS[0]
+    );
+    setEditTActionCat(t.action_category || "A");
+    setEditTStickers(String(t.sticker_count ?? 0));
+    setEditTFreq(String(t.frequency ?? 1));
+    setEditTConsensus(t.consensus_level || "SEBAGIAN");
+    setEditTUrgency(String(t.team_urgency_score ?? 3));
+    setEditTQuote(t.anonymized_quote || "");
+    setEditTImpact(t.impact_note || "");
+    setEditTRootCause(t.root_cause_note || "");
+    setEditTSolution(t.proposed_solution || "");
+  }
+
+  async function handleSaveEditTheme(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingThemeId) return;
+    setMsg("");
+    const res = await fetch("/api/fgd", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "theme_update",
+        id: editingThemeId,
+        session_id: Number(editTSessionId),
+        theme_category: editTCat,
+        csi_dimension: editTCsiDim,
+        action_category: editTActionCat,
+        sticker_count: Number(editTStickers || 0),
+        frequency: Number(editTFreq || 1),
+        consensus_level: editTConsensus,
+        team_urgency_score: Number(editTUrgency || 3),
+        anonymized_quote: editTQuote,
+        impact_note: editTImpact || null,
+        root_cause_note: editTRootCause || null,
+        proposed_solution: editTSolution || null,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Gagal memperbarui analisis tema.");
+      return;
+    }
+    setEditingThemeId(null);
+    setMsg("Analisis tema kualitatif berhasil diperbarui.");
+    loadData();
+  }
+
+  async function handleDeleteTheme(t: FgdTheme) {
+    if (!confirm(`Hapus analisis tema "${t.theme_category}" dari ${t.group_name}?`)) return;
+    setMsg("");
+    const res = await fetch(`/api/fgd?type=theme&id=${t.id}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Gagal menghapus analisis tema.");
+      return;
+    }
+    if (editingThemeId === t.id) setEditingThemeId(null);
+    setMsg("Analisis tema kualitatif berhasil dihapus.");
+    loadData();
+  }
 
   async function postFgd(payload: Record<string, unknown>, successMsg: string) {
     setMsg("");
@@ -1079,6 +1162,203 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   className="ui-input px-3 py-2 text-[12px]"
                 />
               </div>
+
+              {isAdmin && editingThemeId !== null && (
+                <form
+                  onSubmit={handleSaveEditTheme}
+                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3.5 border-[#191919] bg-[#FAFAF9]"
+                >
+                  <div className="sm:col-span-4 flex items-center justify-between gap-2 pb-2 border-b border-[#E7E7E5]">
+                    <h3 className="text-[14px] font-semibold text-[#191919]">
+                      Edit Analisis Tema #{editingThemeId}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setEditingThemeId(null)}
+                      className="text-[12px] text-[#737373] hover:text-[#191919]"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Sesi FGD
+                    </label>
+                    <select
+                      value={editTSessionId}
+                      onChange={(e) => setEditTSessionId(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      {sessions.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.plan_code ? `${s.plan_code} — ` : ""}Sesi #{s.id} ({s.group_name})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kategori Tema
+                    </label>
+                    <select
+                      value={editTCat}
+                      onChange={(e) => setEditTCat(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      {THEME_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dimensi Survei CSI Terkait
+                    </label>
+                    <select
+                      value={editTCsiDim}
+                      onChange={(e) => setEditTCsiDim(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      {DIMENSIONS.map((d) => (
+                        <option key={d} value={d}>
+                          CSI: {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Golongan Tindak Lanjut (A–D)
+                    </label>
+                    <select
+                      value={editTActionCat}
+                      onChange={(e) => setEditTActionCat(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      <option value="A">Golongan A: Kebijakan / Peraturan</option>
+                      <option value="B">Golongan B: Prosedur / Komunikasi</option>
+                      <option value="C">Golongan C: Anggaran</option>
+                      <option value="D">Golongan D: Di Luar Kewenangan SDM</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Jumlah Stiker Dukungan (Voting)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={editTStickers}
+                      onChange={(e) => setEditTStickers(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] tabular-nums bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Frekuensi Sebutan di Diskusi
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={editTFreq}
+                      onChange={(e) => setEditTFreq(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] tabular-nums bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Tingkat Konsensus Peserta
+                    </label>
+                    <select
+                      value={editTConsensus}
+                      onChange={(e) => setEditTConsensus(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      <option value="MAYORITAS">Konsensus: Mayoritas</option>
+                      <option value="SEBAGIAN">Konsensus: Sebagian</option>
+                      <option value="TUNGGAL">Konsensus: Tunggal</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Urgensi Menurut Tim (1–5)
+                    </label>
+                    <select
+                      value={editTUrgency}
+                      onChange={(e) => setEditTUrgency(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      <option value="5">Urgensi Tim: 5 (Sangat Mendesak)</option>
+                      <option value="4">Urgensi Tim: 4 (Mendesak)</option>
+                      <option value="3">Urgensi Tim: 3 (Sedang)</option>
+                      <option value="2">Urgensi Tim: 2 (Rendah)</option>
+                      <option value="1">Urgensi Tim: 1 (Awal)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kutipan Anonim Peserta *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editTQuote}
+                      onChange={(e) => setEditTQuote(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dampak yang Dirasakan (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editTImpact}
+                      onChange={(e) => setEditTImpact(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dugaan Penyebab Menurut Peserta (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editTRootCause}
+                      onChange={(e) => setEditTRootCause(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Usulan Solusi Peserta (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editTSolution}
+                      onChange={(e) => setEditTSolution(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-4 flex justify-end gap-2 pt-2 border-t border-[#E7E7E5]">
+                    <button
+                      type="button"
+                      onClick={() => setEditingThemeId(null)}
+                      className="px-3.5 py-2 rounded-[7px] border border-[#E7E7E5] bg-white text-[12px] text-[#737373] hover:text-[#191919]"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      className="ui-btn-primary px-4 py-2 text-[12px]"
+                    >
+                      Simpan Perubahan
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <div className="ui-card overflow-hidden">
                 <div className="overflow-x-auto">
@@ -2241,6 +2521,203 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 </form>
               )}
 
+              {isAdmin && editingThemeId !== null && (
+                <form
+                  onSubmit={handleSaveEditTheme}
+                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3.5 border-[#191919] bg-[#FAFAF9]"
+                >
+                  <div className="sm:col-span-4 flex items-center justify-between gap-2 pb-2 border-b border-[#E7E7E5]">
+                    <h3 className="text-[14px] font-semibold text-[#191919]">
+                      Edit Analisis Tema #{editingThemeId}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setEditingThemeId(null)}
+                      className="text-[12px] text-[#737373] hover:text-[#191919]"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Sesi FGD
+                    </label>
+                    <select
+                      value={editTSessionId}
+                      onChange={(e) => setEditTSessionId(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      {sessions.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.plan_code ? `${s.plan_code} — ` : ""}Sesi #{s.id} ({s.group_name})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kategori Tema
+                    </label>
+                    <select
+                      value={editTCat}
+                      onChange={(e) => setEditTCat(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      {THEME_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dimensi Survei CSI Terkait
+                    </label>
+                    <select
+                      value={editTCsiDim}
+                      onChange={(e) => setEditTCsiDim(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      {DIMENSIONS.map((d) => (
+                        <option key={d} value={d}>
+                          CSI: {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Golongan Tindak Lanjut (A–D)
+                    </label>
+                    <select
+                      value={editTActionCat}
+                      onChange={(e) => setEditTActionCat(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      <option value="A">Golongan A: Kebijakan / Peraturan</option>
+                      <option value="B">Golongan B: Prosedur / Komunikasi</option>
+                      <option value="C">Golongan C: Anggaran</option>
+                      <option value="D">Golongan D: Di Luar Kewenangan SDM</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Jumlah Stiker Dukungan (Voting)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={editTStickers}
+                      onChange={(e) => setEditTStickers(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] tabular-nums bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Frekuensi Sebutan di Diskusi
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={editTFreq}
+                      onChange={(e) => setEditTFreq(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] tabular-nums bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Tingkat Konsensus Peserta
+                    </label>
+                    <select
+                      value={editTConsensus}
+                      onChange={(e) => setEditTConsensus(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      <option value="MAYORITAS">Konsensus: Mayoritas</option>
+                      <option value="SEBAGIAN">Konsensus: Sebagian</option>
+                      <option value="TUNGGAL">Konsensus: Tunggal</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Urgensi Menurut Tim (1–5)
+                    </label>
+                    <select
+                      value={editTUrgency}
+                      onChange={(e) => setEditTUrgency(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    >
+                      <option value="5">Urgensi Tim: 5 (Sangat Mendesak)</option>
+                      <option value="4">Urgensi Tim: 4 (Mendesak)</option>
+                      <option value="3">Urgensi Tim: 3 (Sedang)</option>
+                      <option value="2">Urgensi Tim: 2 (Rendah)</option>
+                      <option value="1">Urgensi Tim: 1 (Awal)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kutipan Anonim Peserta *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editTQuote}
+                      onChange={(e) => setEditTQuote(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dampak yang Dirasakan (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editTImpact}
+                      onChange={(e) => setEditTImpact(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dugaan Penyebab Menurut Peserta (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editTRootCause}
+                      onChange={(e) => setEditTRootCause(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Usulan Solusi Peserta (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editTSolution}
+                      onChange={(e) => setEditTSolution(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-4 flex justify-end gap-2 pt-2 border-t border-[#E7E7E5]">
+                    <button
+                      type="button"
+                      onClick={() => setEditingThemeId(null)}
+                      className="px-3.5 py-2 rounded-[7px] border border-[#E7E7E5] bg-white text-[12px] text-[#737373] hover:text-[#191919]"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      className="ui-btn-primary px-4 py-2 text-[12px]"
+                    >
+                      Simpan Perubahan
+                    </button>
+                  </div>
+                </form>
+              )}
+
               <div className="ui-card overflow-hidden">
                 <div className="px-5 py-4 border-b border-[#EEEEEC] flex flex-wrap justify-between items-center gap-2">
                   <div>
@@ -2263,13 +2740,16 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                         <th className="py-2.5 px-3.5">Tema &amp; Status</th>
                         <th className="py-2.5 px-3.5">Stiker &amp; Frekuensi</th>
                         <th className="py-2.5 px-3.5">Kutipan Anonim &amp; Ringkasan</th>
+                        {isAdmin && (
+                          <th className="py-2.5 px-3.5 text-right">Aksi</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EEEEEC]">
                       {themes.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={4}
+                            colSpan={isAdmin ? 5 : 4}
                             className="py-4 px-3.5 text-center text-[12px] text-[#737373]"
                           >
                             Belum ada pengkodean tema kualitatif.
@@ -2341,6 +2821,28 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                 </p>
                               )}
                             </td>
+                            {isAdmin && (
+                              <td className="py-2.5 px-3.5 text-right align-top whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditTheme(t)}
+                                    className="p-1.5 rounded-[6px] border border-[#E7E7E5] bg-white text-[#737373] hover:text-[#191919] hover:border-[#191919] transition-colors"
+                                    title="Edit analisis tema"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteTheme(t)}
+                                    className="p-1.5 rounded-[6px] border border-[#E7E7E5] bg-white text-[#737373] hover:text-red-600 hover:border-red-200 transition-colors"
+                                    title="Hapus analisis tema"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            )}
                           </tr>
                         ))
                       )}

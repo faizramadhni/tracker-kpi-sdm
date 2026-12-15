@@ -952,6 +952,119 @@ export async function PATCH(req: NextRequest) {
       });
       return NextResponse.json({ ok: true });
     }
+    if (body.type === "theme_update") {
+      if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+        return NextResponse.json(
+          { error: "Hanya Super Admin dan Admin yang dapat mengedit analisis tema." },
+          { status: 403 }
+        );
+      }
+      const id = Number(body.id);
+      if (!id) {
+        return NextResponse.json({ error: "ID tema tidak valid." }, { status: 400 });
+      }
+      const existing = await queryOne<{ theme_category: string }>(
+        "SELECT theme_category FROM fgd_qualitative_themes WHERE id = ?",
+        [id]
+      );
+      if (!existing) {
+        return NextResponse.json({ error: "Data tema tidak ditemukan." }, { status: 404 });
+      }
+
+      const sessionId = Number(body.session_id);
+      const themeCategory = String(body.theme_category || "").trim();
+      const frequency = Math.max(1, Number(body.frequency || 1));
+      const stickerCount = Math.max(0, Number(body.sticker_count || 0));
+      const actionCat = body.action_category
+        ? String(body.action_category).trim().toUpperCase()
+        : null;
+      const csiDimension = body.csi_dimension
+        ? String(body.csi_dimension).trim()
+        : null;
+      const teamUrgencyScore = Math.min(5, Math.max(1, Number(body.team_urgency_score || 3)));
+      const consensusRaw = String(body.consensus_level || "SEBAGIAN").trim().toUpperCase();
+      const consensusLevel = ["MAYORITAS", "SEBAGIAN", "TUNGGAL"].includes(consensusRaw)
+        ? consensusRaw
+        : "SEBAGIAN";
+
+      const sessionRow = await queryOne<{ participant_count: number }>(
+        "SELECT participant_count FROM fgd_sessions WHERE id = ?",
+        [sessionId]
+      );
+      const participantCount = Number(sessionRow?.participant_count || 0);
+
+      const otherSessions = await queryAll<{ session_id: number }>(
+        "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?) AND session_id != ? AND id != ?",
+        [themeCategory, sessionId, id]
+      );
+      const appearsInMultipleSessions = otherSessions.length >= 1;
+      const majorityStickers =
+        participantCount > 0 && stickerCount > participantCount / 2;
+      const isStrongTheme = appearsInMultipleSessions || majorityStickers ? 1 : 0;
+
+      const relevanceScore = calculateThemeRelevanceScore({
+        frequency,
+        stickerCount,
+        urgencyScore: teamUrgencyScore,
+        consensusLevel,
+        crossSessionCount: otherSessions.length,
+      });
+
+      await execute(
+        `UPDATE fgd_qualitative_themes
+         SET session_id = ?, theme_category = ?, frequency = ?, sticker_count = ?,
+             anonymized_quote = ?, impact_note = ?, root_cause_note = ?,
+             proposed_solution = ?, action_category = ?, is_strong_theme = ?,
+             csi_dimension = ?, team_urgency_score = ?, consensus_level = ?,
+             relevance_score = ?
+         WHERE id = ?`,
+        [
+          sessionId,
+          themeCategory,
+          frequency,
+          stickerCount,
+          String(body.anonymized_quote || "").trim(),
+          body.impact_note ? String(body.impact_note).trim() : null,
+          body.root_cause_note ? String(body.root_cause_note).trim() : null,
+          body.proposed_solution ? String(body.proposed_solution).trim() : null,
+          actionCat && ["A", "B", "C", "D"].includes(actionCat) ? actionCat : null,
+          isStrongTheme,
+          csiDimension,
+          teamUrgencyScore,
+          consensusLevel,
+          relevanceScore,
+          id,
+        ]
+      );
+
+      // Sinkronkan status Tema Kuat pada kategori terkait (dan kategori lama bila berubah)
+      const categoriesToSync = Array.from(
+        new Set([existing.theme_category, themeCategory].filter(Boolean))
+      );
+      for (const cat of categoriesToSync) {
+        const distinctSessions = await queryAll<{ session_id: number }>(
+          "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?)",
+          [cat]
+        );
+        if (distinctSessions.length >= 2) {
+          await execute(
+            "UPDATE fgd_qualitative_themes SET is_strong_theme = 1 WHERE LOWER(theme_category) = LOWER(?)",
+            [cat]
+          );
+        }
+      }
+
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_THEME",
+        entityId: id,
+        summary: `Mengedit analisis tema kualitatif #${id} (${themeCategory}, ${stickerCount} stiker, skor ${relevanceScore})`,
+      });
+      return NextResponse.json({ ok: true, relevance_score: relevanceScore });
+    }
     return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
   } catch (err) {
     console.error("FGD PATCH error:", err);
@@ -969,10 +1082,51 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url);
+    const deleteType = searchParams.get("type") || "session";
     const id = Number(searchParams.get("id") || 0);
     if (!id) {
-      return NextResponse.json({ error: "ID sesi FGD wajib diisi." }, { status: 400 });
+      return NextResponse.json({ error: "ID wajib diisi." }, { status: 400 });
     }
+
+    if (deleteType === "theme") {
+      if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+        return NextResponse.json(
+          { error: "Hanya Super Admin dan Admin yang dapat menghapus analisis tema." },
+          { status: 403 }
+        );
+      }
+      const existing = await queryOne<{ theme_category: string }>(
+        "SELECT theme_category FROM fgd_qualitative_themes WHERE id = ?",
+        [id]
+      );
+      await execute("DELETE FROM fgd_qualitative_themes WHERE id = ?", [id]);
+      if (existing?.theme_category) {
+        const distinctSessions = await queryAll<{ session_id: number }>(
+          "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?)",
+          [existing.theme_category]
+        );
+        if (distinctSessions.length < 2) {
+          await execute(
+            `UPDATE fgd_qualitative_themes t
+             JOIN fgd_sessions s ON t.session_id = s.id
+             SET t.is_strong_theme = CASE WHEN s.participant_count > 0 AND t.sticker_count > (s.participant_count / 2) THEN 1 ELSE 0 END
+             WHERE LOWER(t.theme_category) = LOWER(?)`,
+            [existing.theme_category]
+          );
+        }
+      }
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "DELETE",
+        entityType: "FGD_THEME",
+        entityId: id,
+        summary: `Menghapus analisis tema kualitatif #${id}${existing?.theme_category ? ` (${existing.theme_category})` : ""}`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     await execute("DELETE FROM fgd_sessions WHERE id = ?", [id]);
     await logAudit({
       userId: user.userId,
