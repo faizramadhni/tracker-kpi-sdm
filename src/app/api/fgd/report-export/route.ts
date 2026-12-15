@@ -49,7 +49,6 @@ interface SessionSummaryRow {
   team_observation_notes: string | null;
   team_consensus_level: string | null;
   team_urgency_score: number | null;
-  word_count: number | null;
 }
 
 interface SurveyDimensionRow {
@@ -59,70 +58,91 @@ interface SurveyDimensionRow {
   satisfied_pct: number | null;
 }
 
-interface RankedSummary {
+interface RankedTopic {
   rank: number;
   theme_category: string;
   session_count: number;
-  groups_affected: string;
-  total_frequency: number;
-  total_stickers: number;
+  groups_list: string[];
   avg_urgency: number;
+  urgency_label: string;
   composite_score: number;
   is_strong_theme: boolean;
-  csi_dimensions: string;
-  csi_dim_list: string[];
-  action_categories: string;
-  action_codes: string[];
+  csi_dimensions: string[];
+  action_code: string;
   sample_quote: string;
   impacts: string[];
   root_causes: string[];
   solutions: string[];
 }
 
-interface ActionRoadmapItem {
-  theme_category: string;
-  golongan_code: string;
-  golongan_label: string;
-  csi_dimension: string;
-  groups_affected: string;
-  priority_label: string;
-  horizon: string;
-  recommendation: string;
-  success_metric: string;
+interface LevelNeedItem {
+  label: string;
+  dominant_issues: string;
+  observation_summary: string;
+  key_voice: string;
 }
 
-interface ReportContextData {
+interface PolicyDecisionGroup {
+  code: string;
+  title: string;
+  subtitle: string;
+  items: Array<{
+    topic: string;
+    groups: string;
+    recommendation: string;
+  }>;
+}
+
+interface ActionPlanRow {
+  program: string;
+  golongan: string;
+  pic: string;
+  timeline: string;
+  needs_budget: string;
+  target: string;
+}
+
+interface ExecutiveReportData {
+  generatedDate: string;
   activeEmployees: number;
   respondedCount: number;
   participationPct: number;
   overallSatisfiedPct: number | null;
-  overallAvgCsi: number | null;
   csiTargetPct: number;
-  dimensionScores: SurveyDimensionRow[];
-  sessions: SessionSummaryRow[];
-  rows: ThemeExportRow[];
-  ranked: RankedSummary[];
-  roadmap: ActionRoadmapItem[];
+  dimensionCorrelation: Array<{
+    dimension: string;
+    satisfied_pct: number | null;
+    status_label: string;
+    fgd_explanation: string;
+  }>;
+  sessionsCount: number;
+  topics: RankedTopic[];
+  levelNeeds: LevelNeedItem[];
+  policyGroups: PolicyDecisionGroup[];
+  actionPlan: ActionPlanRow[];
 }
 
-const GOLONGAN_LABELS: Record<string, string> = {
-  A: "Gol. A — Kebijakan & Peraturan Yayasan",
-  B: "Gol. B — Pengembangan Organisasi, SOP & Komunikasi",
-  C: "Gol. C — Kesejahteraan Pegawai, Sarana & Anggaran",
-  D: "Gol. D — Eskalasi Lintas Bidang / Di Luar Kewenangan SDM",
-};
-
-const GOLONGAN_SHORT: Record<string, string> = {
-  A: "Gol. A (Kebijakan/Peraturan)",
-  B: "Gol. B (OD/SOP/Komunikasi)",
-  C: "Gol. C (Kesejahteraan/Anggaran)",
-  D: "Gol. D (Luar Kewenangan SDM)",
-};
-
-const CONSENSUS_LABELS: Record<string, string> = {
-  MAYORITAS: "Mayoritas Sepakat",
-  SEBAGIAN: "Sebagian Peserta",
-  TUNGGAL: "Pendapat Tunggal",
+const GOLONGAN_META: Record<string, { title: string; subtitle: string; short: string }> = {
+  A: {
+    title: "Golongan A — Kebijakan & Peraturan Yayasan",
+    subtitle: "Memerlukan penetapan atau penyesuaian SK / aturan tertulis dari Pengurus Yayasan.",
+    short: "Gol. A (Kebijakan Yayasan)",
+  },
+  B: {
+    title: "Golongan B — Perbaikan SOP, Komunikasi & Pelatihan (Quick Win)",
+    subtitle: "Dapat dijalankan langsung oleh SDM dan Pimpinan Unit dalam 0–3 bulan tanpa anggaran besar.",
+    short: "Gol. B (SOP & Komunikasi)",
+  },
+  C: {
+    title: "Golongan C — Usulan Anggaran & Kesejahteraan Pegawai",
+    subtitle: "Memerlukan alokasi anggaran / RAPB tahun depan (tunjangan, insentif, fasilitas kerja).",
+    short: "Gol. C (Anggaran / RAPB)",
+  },
+  D: {
+    title: "Golongan D — Eskalasi Lintas Bidang",
+    subtitle: "Berada di luar kewenangan Bidang SDM dan perlu koordinasi dengan bidang terkait.",
+    short: "Gol. D (Lintas Bidang)",
+  },
 };
 
 function sanitizePdfText(str: string): string {
@@ -134,366 +154,368 @@ function sanitizePdfText(str: string): string {
     .replace(/[^\x20-\x7E\n]/g, " ");
 }
 
-function buildRankedSummaries(rows: ThemeExportRow[]): RankedSummary[] {
-  const map = new Map<
+function getUrgencyLabel(avg: number, isStrong: boolean): string {
+  if (avg >= 4.2 || (isStrong && avg >= 3.5)) return "Sangat Mendesak";
+  if (avg >= 3.2 || isStrong) return "Mendesak";
+  return "Perlu Perhatian";
+}
+
+function buildExecutiveData(
+  activeEmployees: number,
+  respondedCount: number,
+  participationPct: number,
+  overallSatisfiedPct: number | null,
+  csiTargetPct: number,
+  dimensionScores: SurveyDimensionRow[],
+  sessions: SessionSummaryRow[],
+  rows: ThemeExportRow[]
+): ExecutiveReportData {
+  const generatedDate = new Date().toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  // 1. Kelompokkan tema secara naratif (tanpa menonjolkan angka teknis mentah)
+  const topicMap = new Map<
     string,
     {
       theme_category: string;
       sessionIds: Set<number>;
       groups: Set<string>;
-      total_frequency: number;
-      total_stickers: number;
-      max_relevance_score: number;
-      avg_urgency_sum: number;
+      urgencySum: number;
       count: number;
-      is_strong_theme: boolean;
-      csi_dimensions: Set<string>;
-      action_categories: Set<string>;
-      sample_quote: string;
+      maxScore: number;
+      isStrong: boolean;
+      csiDims: Set<string>;
+      actionCodes: string[];
+      sampleQuote: string;
       impacts: Set<string>;
-      root_causes: Set<string>;
+      rootCauses: Set<string>;
       solutions: Set<string>;
     }
   >();
 
   for (const r of rows) {
-    let entry = map.get(r.theme_category);
+    let entry = topicMap.get(r.theme_category);
     if (!entry) {
       entry = {
         theme_category: r.theme_category,
         sessionIds: new Set(),
         groups: new Set(),
-        total_frequency: 0,
-        total_stickers: 0,
-        max_relevance_score: 0,
-        avg_urgency_sum: 0,
+        urgencySum: 0,
         count: 0,
-        is_strong_theme: false,
-        csi_dimensions: new Set(),
-        action_categories: new Set(),
-        sample_quote: r.anonymized_quote,
+        maxScore: 0,
+        isStrong: false,
+        csiDims: new Set(),
+        actionCodes: [],
+        sampleQuote: r.anonymized_quote,
         impacts: new Set(),
-        root_causes: new Set(),
+        rootCauses: new Set(),
         solutions: new Set(),
       };
-      map.set(r.theme_category, entry);
+      topicMap.set(r.theme_category, entry);
     }
     entry.sessionIds.add(r.session_id);
     entry.groups.add(r.plan_code ? `${r.plan_code} (${r.group_name})` : r.group_name);
-    entry.total_frequency += Number(r.frequency || 0);
-    entry.total_stickers += Number(r.sticker_count || 0);
-    entry.max_relevance_score = Math.max(
-      entry.max_relevance_score,
-      Number(r.relevance_score || 0)
-    );
-    entry.avg_urgency_sum += Number(r.team_urgency_score || 3);
+    entry.urgencySum += Number(r.team_urgency_score || 3);
     entry.count += 1;
-    if (r.is_strong_theme === 1) entry.is_strong_theme = true;
-    if (r.csi_dimension) entry.csi_dimensions.add(r.csi_dimension);
-    if (r.action_category) entry.action_categories.add(r.action_category);
+    entry.maxScore = Math.max(entry.maxScore, Number(r.relevance_score || 0));
+    if (r.is_strong_theme === 1) entry.isStrong = true;
+    if (r.csi_dimension) entry.csiDims.add(r.csi_dimension);
+    if (r.action_category) entry.actionCodes.push(r.action_category);
     if (r.impact_note?.trim()) entry.impacts.add(r.impact_note.trim());
-    if (r.root_cause_note?.trim()) entry.root_causes.add(r.root_cause_note.trim());
+    if (r.root_cause_note?.trim()) entry.rootCauses.add(r.root_cause_note.trim());
     if (r.proposed_solution?.trim()) entry.solutions.add(r.proposed_solution.trim());
   }
 
-  return Array.from(map.values())
+  const topics: RankedTopic[] = Array.from(topicMap.values())
     .map((e) => {
       const sessionCount = e.sessionIds.size;
-      const compositeScore =
-        e.max_relevance_score + (sessionCount > 1 ? (sessionCount - 1) * 15 : 0);
-      const csiList = Array.from(e.csi_dimensions);
-      const actionCodes = Array.from(e.action_categories);
+      const isStrong = e.isStrong || sessionCount >= 2;
+      const avgUrgency = Number((e.urgencySum / Math.max(1, e.count)).toFixed(1));
+      const compositeScore = e.maxScore + (sessionCount > 1 ? (sessionCount - 1) * 15 : 0);
       return {
         rank: 0,
         theme_category: e.theme_category,
         session_count: sessionCount,
-        groups_affected: Array.from(e.groups).join(", "),
-        total_frequency: e.total_frequency,
-        total_stickers: e.total_stickers,
-        avg_urgency: Number((e.avg_urgency_sum / Math.max(1, e.count)).toFixed(1)),
+        groups_list: Array.from(e.groups),
+        avg_urgency: avgUrgency,
+        urgency_label: getUrgencyLabel(avgUrgency, isStrong),
         composite_score: compositeScore,
-        is_strong_theme: e.is_strong_theme || sessionCount >= 2,
-        csi_dimensions: csiList.join(", ") || "-",
-        csi_dim_list: csiList,
-        action_categories:
-          actionCodes.map((c) => GOLONGAN_SHORT[c] || `Gol. ${c}`).join(", ") || "-",
-        action_codes: actionCodes,
-        sample_quote: e.sample_quote,
+        is_strong_theme: isStrong,
+        csi_dimensions: Array.from(e.csiDims),
+        action_code: e.actionCodes[0] || "B",
+        sample_quote: e.sampleQuote,
         impacts: Array.from(e.impacts),
-        root_causes: Array.from(e.root_causes),
+        root_causes: Array.from(e.rootCauses),
         solutions: Array.from(e.solutions),
       };
     })
     .sort((a, b) => b.composite_score - a.composite_score)
-    .map((item, idx) => ({ ...item, rank: idx + 1 }));
-}
+    .map((t, i) => ({ ...t, rank: i + 1 }));
 
-function buildActionRoadmap(ranked: RankedSummary[]): ActionRoadmapItem[] {
-  const items: ActionRoadmapItem[] = [];
-  for (const r of ranked) {
-    const code = r.action_codes[0] || "B";
-    const priorityLabel =
-      r.is_strong_theme || r.avg_urgency >= 4 || r.composite_score >= 60
-        ? "PRIORITAS TINGGI"
-        : r.composite_score >= 35
-        ? "PRIORITAS SEDANG"
-        : "MONITORING";
-    const horizon =
-      code === "B"
-        ? "Quick Win (0-3 Bulan)"
-        : code === "A"
-        ? "Jangka Menengah (3-6 Bulan)"
+  // 2. Peta Korelasi Survei vs FGD per Dimensi
+  const allDims = [
+    "Organisasi",
+    "Pekerjaan",
+    "Pengembangan Diri & Karir",
+    "Lingkungan Kerja",
+    "Benefit & Kompensasi",
+    "Komitmen & Nilai Perusahaan",
+  ];
+  const dimNames =
+    dimensionScores.length > 0 ? dimensionScores.map((d) => d.dimension) : allDims;
+
+  const dimensionCorrelation = dimNames.map((dimName) => {
+    const scoreRow = dimensionScores.find(
+      (d) => d.dimension.toLowerCase() === dimName.toLowerCase()
+    );
+    const sat = scoreRow?.satisfied_pct ?? null;
+    const status_label =
+      sat === null
+        ? "Belum ada data survei"
+        : sat >= csiTargetPct
+        ? `${sat.toFixed(1)}% Puas (Sudah Memenuhi Target)`
+        : sat >= 60
+        ? `${sat.toFixed(1)}% Puas (Perlu Pembenahan)`
+        : `${sat.toFixed(1)}% Puas (Prioritas Pembenahan Utama)`;
+
+    const matchedTopics = topics.filter((t) =>
+      t.csi_dimensions.some((cd) => cd.toLowerCase() === dimName.toLowerCase())
+    );
+    const fgd_explanation =
+      matchedTopics.length > 0
+        ? matchedTopics
+            .map((mt) => {
+              const sol = mt.solutions[0] ? ` Usulan utama: ${mt.solutions[0]}` : "";
+              return `Isu ${mt.theme_category} (${mt.urgency_label.toLowerCase()}) disoroti oleh ${mt.groups_list.join(", ")}.${sol}`;
+            })
+            .join(" ")
+        : "Belum ada temuan khusus yang tercatat dari sesi FGD untuk dimensi ini.";
+
+    return {
+      dimension: dimName,
+      satisfied_pct: sat,
+      status_label,
+      fgd_explanation,
+    };
+  });
+
+  // 3. Peta Kebutuhan per Level Jabatan
+  const levelNeeds: LevelNeedItem[] = sessions.map((s) => {
+    const sRows = rows.filter((r) => r.session_id === s.id);
+    const topIssues = sRows
+      .slice(0, 3)
+      .map((r) => r.theme_category)
+      .join(", ");
+    return {
+      label: s.plan_code ? `${s.plan_code} — ${s.group_name}` : s.group_name,
+      dominant_issues: topIssues || "Belum ada tema tercatat pada sesi ini",
+      observation_summary:
+        s.team_observation_notes?.trim() ||
+        "Diskusi berjalan kondusif; tim mencatat aspirasi sesuai kategori tema di atas.",
+      key_voice: sRows[0]?.anonymized_quote || "-",
+    };
+  });
+
+  // 4. Klasifikasi Keputusan Kebijakan (Golongan A-D)
+  const policyGroups: PolicyDecisionGroup[] = ["A", "B", "C", "D"]
+    .map((code) => {
+      const meta = GOLONGAN_META[code];
+      const matched = topics.filter((t) => t.action_code === code);
+      return {
+        code,
+        title: meta.title,
+        subtitle: meta.subtitle,
+        items: matched.map((m) => ({
+          topic: `${m.theme_category} (${m.urgency_label})`,
+          groups: m.groups_list.join(", "),
+          recommendation:
+            m.solutions.length > 0
+              ? m.solutions.join(" ")
+              : `Perlu peninjauan dan langkah perbaikan pada aspek ${m.theme_category} sesuai kewenangan ${meta.short}.`,
+        })),
+      };
+    })
+    .filter((pg) => pg.items.length > 0);
+
+  // 5. Rencana Aksi Tahun Depan
+  const actionPlan: ActionPlanRow[] = topics.map((t) => {
+    const code = t.action_code;
+    const pic =
+      code === "A"
+        ? "Pengurus Yayasan & Kepala Bidang SDM"
+        : code === "B"
+        ? "Bidang SDM & Kepala Unit Terkait"
         : code === "C"
-        ? "Siklus Anggaran (3-12 Bulan)"
-        : "Eskalasi Pengurus (3-6 Bulan)";
-    const recommendation =
-      r.solutions.length > 0
-        ? r.solutions.join(" | ")
-        : `Susun kajian kebijakan/intervensi ${r.theme_category} bersama pimpinan unit terkait.`;
-    const successMetric = `Kenaikan proporsi CSI >= 80 pada dimensi ${
-      r.csi_dimensions !== "-" ? r.csi_dimensions : r.theme_category
-    } di Survei Putaran 2 (Target >= 80%).`;
+        ? "Bidang Keuangan, Sarpras & SDM"
+        : "Pengurus Yayasan & Bidang Terkait";
+    const timeline =
+      code === "B"
+        ? "Q1–Q2 (0–3 Bulan)"
+        : code === "A"
+        ? "Q1–Q3 (Penetapan Kebijakan)"
+        : "Q2–Q4 (Siklus Anggaran)";
+    const needs_budget = code === "C" ? "Ya (Masuk RAPB)" : code === "B" ? "Tidak / Minimal" : "Perlu Kajian";
+    const program =
+      t.solutions.length > 0
+        ? `Pembenahan ${t.theme_category}: ${t.solutions[0]}`
+        : `Program Penataan ${t.theme_category} (${t.groups_list.join(", ")})`;
+    const target = `Peningkatan kepuasan pada dimensi ${
+      t.csi_dimensions[0] || t.theme_category
+    } menuju target ${csiTargetPct}% di Survei Putaran 2.`;
 
-    items.push({
-      theme_category: r.theme_category,
-      golongan_code: code,
-      golongan_label: GOLONGAN_LABELS[code] || `Golongan ${code}`,
-      csi_dimension: r.csi_dimensions,
-      groups_affected: r.groups_affected,
-      priority_label: priorityLabel,
-      horizon,
-      recommendation,
-      success_metric: successMetric,
-    });
-  }
-  return items;
+    return {
+      program,
+      golongan: GOLONGAN_META[code]?.short || `Gol. ${code}`,
+      pic,
+      timeline,
+      needs_budget,
+      target,
+    };
+  });
+
+  return {
+    generatedDate,
+    activeEmployees,
+    respondedCount,
+    participationPct,
+    overallSatisfiedPct,
+    csiTargetPct,
+    dimensionCorrelation,
+    sessionsCount: sessions.length,
+    topics,
+    levelNeeds,
+    policyGroups,
+    actionPlan,
+  };
 }
 
-function generatePdfBuffer(ctx: ReportContextData): Buffer {
+function generatePdfBuffer(data: ExecutiveReportData): Buffer {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 40;
+  const margin = 42;
   const maxWidth = pageWidth - margin * 2;
   let y = 44;
 
   const ensureSpace = (needed: number) => {
-    if (y + needed > pageHeight - 46) {
+    if (y + needed > pageHeight - 48) {
       doc.addPage();
       y = 44;
     }
   };
 
-  const addSectionTitle = (title: string) => {
-    ensureSpace(34);
-    y += 6;
+  const addSection = (title: string, subtitle?: string) => {
+    ensureSpace(44);
+    y += 8;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11.5);
     doc.setTextColor(25, 25, 25);
     doc.text(sanitizePdfText(title), margin, y);
-    y += 6;
+    y += 5;
     doc.setDrawColor(40, 40, 40);
     doc.setLineWidth(0.8);
     doc.line(margin, y, pageWidth - margin, y);
     doc.setLineWidth(0.5);
-    y += 14;
+    y += 12;
+    if (subtitle) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 100, 100);
+      const subLines = doc.splitTextToSize(sanitizePdfText(subtitle), maxWidth);
+      doc.text(subLines, margin, y);
+      y += subLines.length * 11 + 4;
+    }
   };
 
-  // Header Dokumen Eksekutif HC & OD
+  // Cover / Header Eksekutif
   doc.setFillColor(25, 25, 25);
-  doc.rect(margin, y - 10, maxWidth, 56, "F");
+  doc.rect(margin, y - 10, maxWidth, 62, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.text("LAPORAN KEPUASAN PEGAWAI & REKOMENDASI KEBIJAKAN HC / OD", margin + 12, y + 10);
+  doc.setFontSize(13.5);
+  doc.text("LAPORAN HASIL KEPUASAN PEGAWAI & REKOMENDASI KEBIJAKAN", margin + 14, y + 10);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  doc.setFontSize(9.5);
   doc.text(
     sanitizePdfText(
-      `Yayasan Dar el-Iman | Integrasi Survei Kuantitatif, Transkrip FGD & Observasi SDM | ${new Date().toLocaleDateString("id-ID")}`
+      `Dasar Perencanaan Pengembangan Organisasi (OD) & Kesejahteraan Pegawai Tahun Depan`
     ),
-    margin + 12,
-    y + 28
+    margin + 14,
+    y + 26
   );
-  y += 62;
+  doc.setFontSize(8.5);
+  doc.setTextColor(210, 210, 210);
+  doc.text(
+    sanitizePdfText(`Yayasan Dar el-Iman | Disusun oleh Bidang SDM / HC | ${data.generatedDate}`),
+    margin + 14,
+    y + 41
+  );
+  y += 68;
 
-  // 1. Ringkasan Eksekutif
-  addSectionTitle("1. RINGKASAN EKSEKUTIF & KONTEKS KEBIJAKAN (HC / OD)");
-  const strongCount = ctx.ranked.filter((r) => r.is_strong_theme).length;
-  const satText =
-    ctx.overallSatisfiedPct !== null
-      ? `${ctx.overallSatisfiedPct.toFixed(1)}% (Target ${ctx.csiTargetPct}%, Gap ${(ctx.csiTargetPct - ctx.overallSatisfiedPct).toFixed(1)}%)`
-      : "Belum tersedia / Terkunci";
-  const avgCsiText = ctx.overallAvgCsi !== null ? `${ctx.overallAvgCsi.toFixed(1)} / 100` : "-";
+  // Bagian 1: Ringkasan Eksekutif
+  addSection(
+    "1. RINGKASAN EKSEKUTIF (GAMBARAN BESAR)",
+    "Ringkasan capaian kepuasan pegawai saat ini sebagai pijakan kebijakan Pengurus Yayasan."
+  );
 
-  const execSummaryLines = [
-    `Laporan ini disusun oleh Human Capital & Organizational Development (HC/OD) sebagai dasar pengambilan keputusan strategis dalam pengembangan organisasi dan kesejahteraan pegawai Yayasan Dar el-Iman.`,
-    `- Partisipasi Survei Putaran 1: ${ctx.respondedCount} dari ${ctx.activeEmployees} pegawai aktif (${ctx.participationPct.toFixed(1)}%).`,
-    `- Proporsi Pegawai Puas (CSI >= 80): ${satText} | Rata-rata CSI Keseluruhan: ${avgCsiText}.`,
-    `- Cakupan Triangulasi FGD: ${ctx.sessions.length} sesi terdokumentasi, ${ctx.rows.length} temuan tema, dengan ${strongCount} Tema Kuat lintas level jabatan.`,
-    `- Prinsip Kerahasiaan: Seluruh temuan kualitatif dan kutipan telah dianonimkan tanpa identitas individu.`,
+  const satDisplay =
+    data.overallSatisfiedPct !== null
+      ? `${data.overallSatisfiedPct.toFixed(1)}% pegawai merasa puas (Target Yayasan: ${data.csiTargetPct}%)`
+      : "Data survei keseluruhan sedang diproses";
+  const strongTopics = data.topics.filter((t) => t.is_strong_theme);
+  const topFocusNames =
+    (strongTopics.length > 0 ? strongTopics : data.topics)
+      .slice(0, 4)
+      .map((t) => t.theme_category)
+      .join(", ") || "Belum ada isu tercatat";
+
+  const execBullets = [
+    `• Partisipasi Survei Pegawai: ${data.respondedCount} dari ${data.activeEmployees} pegawai aktif (${data.participationPct.toFixed(1)}%).`,
+    `• Tingkat Kepuasan Saat Ini: ${satDisplay}.`,
+    `• Cakupan Aspirasi Langsung (FGD): ${data.sessionsCount} kelompok jabatan telah berdiskusi dan menyampaikan masukan terstruktur.`,
+    `• Fokus Isu Terbesar Lintas Level: ${topFocusNames}.`,
   ];
 
+  doc.setFillColor(248, 248, 246);
+  doc.setDrawColor(225, 225, 222);
+  doc.roundedRect(margin, y - 6, maxWidth, 72, 4, 4, "FD");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(30, 30, 30);
+  let by = y + 8;
+  for (const b of execBullets) {
+    const lines = doc.splitTextToSize(sanitizePdfText(b), maxWidth - 16);
+    doc.text(lines, margin + 10, by);
+    by += lines.length * 12 + 2;
+  }
+  y += 78;
+
+  const narrativeSummary =
+    data.overallSatisfiedPct !== null && data.overallSatisfiedPct < data.csiTargetPct
+      ? `Kesimpulan Umum: Tingkat kepuasan pegawai (${data.overallSatisfiedPct.toFixed(1)}%) masih berada di bawah target Yayasan (${data.csiTargetPct}%). Hasil pendalaman FGD menunjukkan bahwa kesenjangan ini terutama dipicu oleh isu ${topFocusNames}. Pembenahan terarah melalui revisi kebijakan, penyederhanaan SOP, serta dukungan anggaran kesejahteraan tahun depan menjadi kunci untuk meningkatkan kepuasan dan produktivitas pegawai.`
+      : `Kesimpulan Umum: Mayoritas aspirasi pegawai dari ${data.sessionsCount} sesi FGD berfokus pada penguatan aspek ${topFocusNames}. Rekomendasi kebijakan di bawah ini disusun agar Yayasan dapat menjaga stabilitas kinerja dan meningkatkan kesejahteraan pegawai di tahun mendatang.`;
+  const narLines = doc.splitTextToSize(sanitizePdfText(narrativeSummary), maxWidth);
+  ensureSpace(narLines.length * 12 + 8);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(45, 45, 45);
-  for (const para of execSummaryLines) {
-    const lines = doc.splitTextToSize(sanitizePdfText(para), maxWidth);
-    ensureSpace(lines.length * 12 + 4);
-    doc.text(lines, margin, y);
-    y += lines.length * 12 + 3;
-  }
+  doc.text(narLines, margin, y);
+  y += narLines.length * 12 + 8;
 
-  // 2. Hasil Survei Kuantitatif per Dimensi CSI
-  if (ctx.dimensionScores.length > 0) {
-    addSectionTitle("2. BASELINE KUANTITATIF: SKOR CSI PER DIMENSI SURVEI");
-    for (const d of ctx.dimensionScores) {
-      const sat = d.satisfied_pct !== null ? `${d.satisfied_pct.toFixed(1)}%` : "-";
-      const avg = d.avg_csi !== null ? `${d.avg_csi.toFixed(1)}` : "-";
-      const status =
-        d.satisfied_pct === null
-          ? "N/A"
-          : d.satisfied_pct >= ctx.csiTargetPct
-          ? "Memenuhi Target"
-          : d.satisfied_pct >= 60
-          ? "Perlu Intervensi OD"
-          : "Prioritas Kritis (<60%)";
-      const line = sanitizePdfText(
-        `${d.dimension} | n=${d.respondent_count} | Avg CSI: ${avg} | Puas (CSI>=80): ${sat} | Status: ${status}`
-      );
-      const wrapped = doc.splitTextToSize(line, maxWidth - 12);
-      ensureSpace(wrapped.length * 12 + 8);
-      doc.setFillColor(248, 248, 246);
-      doc.rect(margin, y - 9, maxWidth, wrapped.length * 12 + 6, "F");
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.8);
-      doc.setTextColor(35, 35, 35);
-      doc.text(wrapped, margin + 6, y + 2);
-      y += wrapped.length * 12 + 8;
-    }
-  }
-
-  // 3. Profil Sesi & Observasi Lapangan SDM
-  if (ctx.sessions.length > 0) {
-    addSectionTitle("3. PROFIL PELAKSANAAN FGD & OBSERVASI TIM SDM");
-    for (const s of ctx.sessions) {
-      const header = sanitizePdfText(
-        `${s.plan_code ? `${s.plan_code} - ` : ""}Sesi #${s.id} (${s.group_name}) | ${s.session_date} | ${s.participant_count} peserta | Status: ${s.status}`
-      );
-      const obs = s.team_observation_notes
-        ? `Observasi Tim (${CONSENSUS_LABELS[s.team_consensus_level || ""] || s.team_consensus_level || "-"}, Urgensi ${s.team_urgency_score ?? "-"}/5): ${s.team_observation_notes}`
-        : "Observasi Tim: Belum ada catatan observasi lapangan tambahan.";
-      const obsLines = doc.splitTextToSize(sanitizePdfText(obs), maxWidth - 14);
-      const h = 18 + obsLines.length * 11 + 8;
-      ensureSpace(h);
-      doc.setDrawColor(225, 225, 222);
-      doc.roundedRect(margin, y - 8, maxWidth, h, 3, 3, "S");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(9);
-      doc.setTextColor(25, 25, 25);
-      doc.text(header, margin + 7, y + 4);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.5);
-      doc.setTextColor(70, 70, 70);
-      doc.text(obsLines, margin + 7, y + 16);
-      y += h + 6;
-    }
-  }
-
-  // 4. Peringkat Tema Paling Relevan & Korelasi CSI
-  addSectionTitle("4. PERINGKAT TEMA STRATEGIS & KORELASI DIMENSI CSI");
-  if (ctx.ranked.length === 0) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text("Belum ada data analisis tema yang tersimpan.", margin, y);
-    y += 16;
-  } else {
-    for (const item of ctx.ranked) {
-      const titleLine = sanitizePdfText(
-        `#${item.rank} ${item.theme_category} - Skor Relevansi ${item.composite_score} [${
-          item.is_strong_theme ? "TEMA KUAT" : "Tema Tunggal"
-        }]`
-      );
-      const metaLine = sanitizePdfText(
-        `Dimensi CSI: ${item.csi_dimensions} | ${item.action_categories} | Kelompok Terdampak: ${item.groups_affected}`
-      );
-      const statsLine = sanitizePdfText(
-        `Metrik: ${item.session_count} sesi | ${item.total_stickers} stiker | ${item.total_frequency}x sebutan | Urgensi ${item.avg_urgency}/5`
-      );
-      const quoteLines = doc.splitTextToSize(
-        sanitizePdfText(`Suara Pegawai (Anonim): "${item.sample_quote}"`),
-        maxWidth - 16
-      );
-      const metaLines = doc.splitTextToSize(metaLine, maxWidth - 16);
-      const extraLines: string[] = [];
-      if (item.root_causes.length > 0) {
-        extraLines.push(`Akar Masalah: ${item.root_causes.join("; ")}`);
-      }
-      if (item.impacts.length > 0) {
-        extraLines.push(`Dampak Organisasi: ${item.impacts.join("; ")}`);
-      }
-      const extraWrapped =
-        extraLines.length > 0
-          ? doc.splitTextToSize(sanitizePdfText(extraLines.join(" | ")), maxWidth - 16)
-          : [];
-
-      const blockHeight =
-        22 +
-        metaLines.length * 11 +
-        13 +
-        quoteLines.length * 11 +
-        extraWrapped.length * 11 +
-        12;
-
-      ensureSpace(blockHeight);
-      doc.setFillColor(248, 248, 246);
-      doc.setDrawColor(220, 220, 218);
-      doc.roundedRect(margin, y - 6, maxWidth, blockHeight - 4, 4, 4, "FD");
-
-      let cy = y + 8;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(9.8);
-      doc.setTextColor(25, 25, 25);
-      doc.text(titleLine, margin + 8, cy);
-      cy += 13;
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.3);
-      doc.setTextColor(80, 80, 80);
-      doc.text(metaLines, margin + 8, cy);
-      cy += metaLines.length * 11;
-
-      doc.text(statsLine, margin + 8, cy);
-      cy += 12;
-
-      doc.setFont("helvetica", "italic");
-      doc.setTextColor(40, 40, 40);
-      doc.text(quoteLines, margin + 8, cy);
-      cy += quoteLines.length * 11;
-
-      if (extraWrapped.length > 0) {
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(65, 65, 65);
-        doc.text(extraWrapped, margin + 8, cy + 2);
-      }
-
-      y += blockHeight + 4;
-    }
-  }
-
-  // 5. Rekomendasi Kebijakan OD & Kesejahteraan + Roadmap
-  addSectionTitle("5. REKOMENDASI KEBIJAKAN HC/OD, KESEJAHTERAAN & ROADMAP IMPLEMENTASI");
-  for (const rm of ctx.roadmap) {
-    const head = sanitizePdfText(
-      `[${rm.priority_label}] ${rm.theme_category} -> ${rm.golongan_label}`
-    );
-    const bodyText = sanitizePdfText(
-      `Horizon: ${rm.horizon} | Sasaran: ${rm.groups_affected}\nRekomendasi Kebijakan / Solusi: ${rm.recommendation}\nIndikator Keberhasilan: ${rm.success_metric}`
-    );
-    const bodyLines = doc.splitTextToSize(bodyText, maxWidth - 14);
-    const h = 18 + bodyLines.length * 11 + 8;
+  // Bagian 2: Peta Masalah (Survei + FGD)
+  addSection(
+    "2. PETA MASALAH: KORELASI HASIL SURVEI & TEMUAN FGD",
+    "Menyandingkan capaian angka survei pada setiap dimensi dengan penjelasan penyebab nyata di lapangan."
+  );
+  for (const dc of data.dimensionCorrelation) {
+    const head = sanitizePdfText(`${dc.dimension} — ${dc.status_label}`);
+    const bodyLines = doc.splitTextToSize(sanitizePdfText(dc.fgd_explanation), maxWidth - 14);
+    const h = 18 + bodyLines.length * 11 + 6;
     ensureSpace(h);
-    doc.setDrawColor(220, 220, 218);
+    doc.setDrawColor(225, 225, 222);
     doc.line(margin, y - 4, pageWidth - margin, y - 4);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9.2);
@@ -501,12 +523,139 @@ function generatePdfBuffer(ctx: ReportContextData): Buffer {
     doc.text(head, margin, y + 8);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
-    doc.setTextColor(55, 55, 55);
+    doc.setTextColor(65, 65, 65);
     doc.text(bodyLines, margin, y + 20);
+    y += h + 2;
+  }
+
+  // Bagian 3: Peta Kebutuhan per Level Jabatan
+  if (data.levelNeeds.length > 0) {
+    addSection(
+      "3. PETA KEBUTUHAN PER LEVEL JABATAN",
+      "Setiap kelompok jabatan memiliki tantangan kerja yang berbeda sehingga kebijakan tidak dapat disamaratakan."
+    );
+    for (const ln of data.levelNeeds) {
+      const text = sanitizePdfText(
+        `Isu Utama: ${ln.dominant_issues}\nCatatan Lapangan Tim SDM: ${ln.observation_summary}`
+      );
+      const lines = doc.splitTextToSize(text, maxWidth - 16);
+      const h = 20 + lines.length * 11 + 8;
+      ensureSpace(h);
+      doc.setFillColor(249, 249, 247);
+      doc.setDrawColor(225, 225, 222);
+      doc.roundedRect(margin, y - 6, maxWidth, h, 3, 3, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.2);
+      doc.setTextColor(25, 25, 25);
+      doc.text(sanitizePdfText(ln.label), margin + 8, y + 7);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(60, 60, 60);
+      doc.text(lines, margin + 8, y + 19);
+      y += h + 6;
+    }
+  }
+
+  // Bagian 4: Suara Pegawai & Akar Masalah
+  addSection(
+    "4. SUARA PEGAWAI & AKAR MASALAH (TERKURASI & ANONIM)",
+    "Kutipan perwakilan peserta (tanpa identitas) beserta dampak dan akar masalah yang perlu dipahami pimpinan."
+  );
+  for (const t of data.topics) {
+    const title = sanitizePdfText(
+      `#${t.rank} ${t.theme_category} (${t.urgency_label}) — Muncul di: ${t.groups_list.join(", ")}`
+    );
+    const quoteLines = doc.splitTextToSize(
+      sanitizePdfText(`Suara Pegawai: "${t.sample_quote}"`),
+      maxWidth - 14
+    );
+    const extraParts: string[] = [];
+    if (t.root_causes.length > 0) extraParts.push(`Akar Masalah: ${t.root_causes.join("; ")}`);
+    if (t.impacts.length > 0) extraParts.push(`Dampak: ${t.impacts.join("; ")}`);
+    const extraLines =
+      extraParts.length > 0
+        ? doc.splitTextToSize(sanitizePdfText(extraParts.join(" | ")), maxWidth - 14)
+        : [];
+    const h = 18 + quoteLines.length * 11 + extraLines.length * 11 + 8;
+    ensureSpace(h);
+    doc.setDrawColor(230, 230, 228);
+    doc.line(margin, y - 4, pageWidth - margin, y - 4);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.2);
+    doc.setTextColor(25, 25, 25);
+    doc.text(title, margin, y + 8);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(8.5);
+    doc.setTextColor(50, 50, 50);
+    doc.text(quoteLines, margin, y + 20);
+    if (extraLines.length > 0) {
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(75, 75, 75);
+      doc.text(extraLines, margin, y + 20 + quoteLines.length * 11 + 2);
+    }
     y += h + 4;
   }
 
-  // Footer nomor halaman
+  // Bagian 5: Klasifikasi Keputusan Kebijakan (Golongan A-D)
+  addSection(
+    "5. KLASIFIKASI KEPUTUSAN KEBIJAKAN YAYASAN (GOLONGAN A–D)",
+    "Pengelompokan rekomendasi agar Pengurus Yayasan mengetahui keputusan mana yang berupa aturan, SOP, atau anggaran."
+  );
+  for (const pg of data.policyGroups) {
+    ensureSpace(34);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(25, 25, 25);
+    doc.text(sanitizePdfText(pg.title), margin, y);
+    y += 12;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.3);
+    doc.setTextColor(100, 100, 100);
+    doc.text(sanitizePdfText(pg.subtitle), margin, y);
+    y += 12;
+
+    for (const item of pg.items) {
+      const txt = sanitizePdfText(
+        `• ${item.topic} [${item.groups}]: ${item.recommendation}`
+      );
+      const lines = doc.splitTextToSize(txt, maxWidth - 10);
+      ensureSpace(lines.length * 11 + 4);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.7);
+      doc.setTextColor(40, 40, 40);
+      doc.text(lines, margin + 6, y);
+      y += lines.length * 11 + 4;
+    }
+    y += 4;
+  }
+
+  // Bagian 6: Rencana Aksi Tahun Depan
+  addSection(
+    "6. RENCANA AKSI & TARGET PEMBENAHAN TAHUN DEPAN",
+    "Ringkasan program tindak lanjut, penanggung jawab, kebutuhan anggaran, dan indikator keberhasilan."
+  );
+  for (const ap of data.actionPlan) {
+    const head = sanitizePdfText(`${ap.program} (${ap.golongan})`);
+    const meta = sanitizePdfText(
+      `PIC: ${ap.pic} | Jadwal: ${ap.timeline} | Anggaran: ${ap.needs_budget}\nTarget Keberhasilan: ${ap.target}`
+    );
+    const headLines = doc.splitTextToSize(head, maxWidth - 12);
+    const metaLines = doc.splitTextToSize(meta, maxWidth - 12);
+    const h = headLines.length * 11 + metaLines.length * 11 + 12;
+    ensureSpace(h);
+    doc.setFillColor(248, 248, 246);
+    doc.rect(margin, y - 6, maxWidth, h, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.8);
+    doc.setTextColor(25, 25, 25);
+    doc.text(headLines, margin + 6, y + 6);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.3);
+    doc.setTextColor(65, 65, 65);
+    doc.text(metaLines, margin + 6, y + 6 + headLines.length * 11 + 2);
+    y += h + 5;
+  }
+
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
@@ -514,7 +663,7 @@ function generatePdfBuffer(ctx: ReportContextData): Buffer {
     doc.setFontSize(8);
     doc.setTextColor(130, 130, 130);
     doc.text(
-      `Dokumen Internal HC/OD Yayasan Dar el-Iman (Anonim) - Halaman ${p} dari ${totalPages}`,
+      `Laporan Kebijakan HC/OD Yayasan Dar el-Iman (Anonim) - Halaman ${p} dari ${totalPages}`,
       margin,
       pageHeight - 20
     );
@@ -532,7 +681,7 @@ function makeDocxHeaderRow(headers: string[]) {
           shading: { fill: "191919" },
           children: [
             new Paragraph({
-              children: [new TextRun({ text, bold: true, size: 17, color: "FFFFFF" })],
+              children: [new TextRun({ text, bold: true, size: 18, color: "FFFFFF" })],
             }),
           ],
         })
@@ -549,70 +698,29 @@ const TABLE_BORDERS = {
   insideVertical: { style: BorderStyle.SINGLE, size: 1, color: "EDEDEA" },
 };
 
-async function generateDocxBuffer(ctx: ReportContextData): Promise<Buffer> {
-  const strongCount = ctx.ranked.filter((r) => r.is_strong_theme).length;
-  const satText =
-    ctx.overallSatisfiedPct !== null
-      ? `${ctx.overallSatisfiedPct.toFixed(1)}% (Target ${ctx.csiTargetPct}%, Gap ${(ctx.csiTargetPct - ctx.overallSatisfiedPct).toFixed(1)}%)`
-      : "Belum tersedia";
+async function generateDocxBuffer(data: ExecutiveReportData): Promise<Buffer> {
+  const satDisplay =
+    data.overallSatisfiedPct !== null
+      ? `${data.overallSatisfiedPct.toFixed(1)}% (Target ${data.csiTargetPct}%)`
+      : "Sedang diproses";
+  const topFocus = data.topics
+    .slice(0, 4)
+    .map((t) => t.theme_category)
+    .join(", ");
 
-  const csiTable = new Table({
+  const correlationTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: TABLE_BORDERS,
     rows: [
       makeDocxHeaderRow([
-        "Dimensi Survei CSI",
-        "Responden (n)",
-        "Rata-rata CSI",
-        "Proporsi Puas (CSI >= 80)",
-        "Status & Implikasi OD",
+        "Dimensi Kepuasan",
+        "Capaian Survei",
+        "Penjelasan Temuan Lapangan (FGD)",
       ]),
-      ...ctx.dimensionScores.map((d) => {
-        const status =
-          d.satisfied_pct === null
-            ? "N/A"
-            : d.satisfied_pct >= ctx.csiTargetPct
-            ? "Memenuhi Target"
-            : d.satisfied_pct >= 60
-            ? "Perlu Intervensi OD"
-            : "Prioritas Kritis (<60%)";
-        return new TableRow({
-          children: [
-            d.dimension,
-            String(d.respondent_count),
-            d.avg_csi !== null ? d.avg_csi.toFixed(1) : "-",
-            d.satisfied_pct !== null ? `${d.satisfied_pct.toFixed(1)}%` : "-",
-            status,
-          ].map(
-            (val) =>
-              new TableCell({
-                children: [new Paragraph({ children: [new TextRun({ text: val, size: 17 })] })],
-              })
-          ),
-        });
-      }),
-    ],
-  });
-
-  const sessionTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: TABLE_BORDERS,
-    rows: [
-      makeDocxHeaderRow([
-        "Sesi & Kelompok Jabatan",
-        "Tanggal & Peserta",
-        "Konsensus & Urgensi",
-        "Observasi Lapangan Tim SDM",
-      ]),
-      ...ctx.sessions.map(
-        (s) =>
+      ...data.dimensionCorrelation.map(
+        (dc) =>
           new TableRow({
-            children: [
-              `${s.plan_code ? `${s.plan_code} — ` : ""}Sesi #${s.id} (${s.group_name})`,
-              `${s.session_date} (${s.participant_count} org, ${s.status})`,
-              `${CONSENSUS_LABELS[s.team_consensus_level || ""] || s.team_consensus_level || "-"} | Urgensi ${s.team_urgency_score ?? "-"}/5`,
-              s.team_observation_notes || "Belum ada catatan observasi tambahan.",
-            ].map(
+            children: [dc.dimension, dc.status_label, dc.fgd_explanation].map(
               (val) =>
                 new TableCell({
                   children: [new Paragraph({ children: [new TextRun({ text: val, size: 17 })] })],
@@ -623,112 +731,49 @@ async function generateDocxBuffer(ctx: ReportContextData): Promise<Buffer> {
     ],
   });
 
-  const rankedTable = new Table({
+  const levelTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: TABLE_BORDERS,
     rows: [
       makeDocxHeaderRow([
-        "Peringkat & Tema",
-        "Korelasi CSI & Golongan",
-        "Metrik Triangulasi",
-        "Suara Pegawai (Anonim) & Akar Masalah",
+        "Kelompok / Level Jabatan",
+        "Isu Dominan",
+        "Catatan Observasi Lapangan Tim SDM",
       ]),
-      ...ctx.ranked.map(
-        (r) =>
+      ...data.levelNeeds.map(
+        (ln) =>
           new TableRow({
-            children: [
-              new TableCell({
-                children: [
-                  new Paragraph({
-                    children: [
-                      new TextRun({
-                        text: `#${r.rank} ${r.theme_category}`,
-                        bold: true,
-                        size: 18,
-                      }),
-                    ],
-                  }),
-                  new Paragraph({
-                    children: [
-                      new TextRun({
-                        text: r.is_strong_theme ? "Tema Kuat Lintas Level" : "Tema Tunggal",
-                        size: 15,
-                        color: "2F6F4E",
-                      }),
-                    ],
-                  }),
-                ],
-              }),
-              new TableCell({
-                children: [
-                  new Paragraph({
-                    children: [new TextRun({ text: `CSI: ${r.csi_dimensions}`, size: 17 })],
-                  }),
-                  new Paragraph({
-                    children: [new TextRun({ text: r.action_categories, size: 16, color: "555555" })],
-                  }),
-                  new Paragraph({
-                    children: [new TextRun({ text: `Unit/Level: ${r.groups_affected}`, size: 15, color: "777777" })],
-                  }),
-                ],
-              }),
-              new TableCell({
-                children: [
-                  new Paragraph({
-                    children: [new TextRun({ text: `Skor ${r.composite_score}`, bold: true, size: 18 })],
-                  }),
-                  new Paragraph({
-                    children: [
-                      new TextRun({
-                        text: `${r.session_count} sesi | ${r.total_stickers} stiker | ${r.total_frequency}x | Urgensi ${r.avg_urgency}/5`,
-                        size: 16,
-                        color: "555555",
-                      }),
-                    ],
-                  }),
-                ],
-              }),
-              new TableCell({
-                children: [
-                  new Paragraph({
-                    children: [new TextRun({ text: `"${r.sample_quote}"`, italics: true, size: 16 })],
-                  }),
-                  ...(r.root_causes.length > 0
-                    ? [
-                        new Paragraph({
-                          children: [
-                            new TextRun({ text: "Akar Masalah: ", bold: true, size: 15 }),
-                            new TextRun({ text: r.root_causes.join("; "), size: 15 }),
-                          ],
-                        }),
-                      ]
-                    : []),
-                ],
-              }),
-            ],
+            children: [ln.label, ln.dominant_issues, ln.observation_summary].map(
+              (val) =>
+                new TableCell({
+                  children: [new Paragraph({ children: [new TextRun({ text: val, size: 17 })] })],
+                })
+            ),
           })
       ),
     ],
   });
 
-  const roadmapTable = new Table({
+  const actionPlanTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: TABLE_BORDERS,
     rows: [
       makeDocxHeaderRow([
-        "Prioritas & Tema",
-        "Pilar Kebijakan (Gol. A–D)",
-        "Rekomendasi Intervensi HC / OD & Kesejahteraan",
-        "Horizon & Target Keberhasilan",
+        "Program / Rekomendasi Kebijakan",
+        "Klasifikasi",
+        "Penanggung Jawab (PIC)",
+        "Jadwal & Anggaran",
+        "Target Keberhasilan",
       ]),
-      ...ctx.roadmap.map(
-        (rm) =>
+      ...data.actionPlan.map(
+        (ap) =>
           new TableRow({
             children: [
-              `${rm.priority_label}\n${rm.theme_category}`,
-              `${rm.golongan_label}\n(Sasaran: ${rm.groups_affected})`,
-              rm.recommendation,
-              `${rm.horizon}\nTarget: ${rm.success_metric}`,
+              ap.program,
+              ap.golongan,
+              ap.pic,
+              `${ap.timeline}\nAnggaran: ${ap.needs_budget}`,
+              ap.target,
             ].map(
               (val) =>
                 new TableCell({
@@ -740,6 +785,77 @@ async function generateDocxBuffer(ctx: ReportContextData): Promise<Buffer> {
     ],
   });
 
+  const voiceParagraphs: Paragraph[] = [];
+  for (const t of data.topics) {
+    voiceParagraphs.push(
+      new Paragraph({
+        spacing: { before: 140, after: 40 },
+        children: [
+          new TextRun({
+            text: `#${t.rank} ${t.theme_category} (${t.urgency_label}) — Disoroti oleh: ${t.groups_list.join(", ")}`,
+            bold: true,
+            size: 19,
+          }),
+        ],
+      }),
+      new Paragraph({
+        spacing: { after: 40 },
+        children: [
+          new TextRun({
+            text: `Suara Pegawai: "${t.sample_quote}"`,
+            italics: true,
+            size: 18,
+          }),
+        ],
+      })
+    );
+    if (t.root_causes.length > 0 || t.impacts.length > 0) {
+      voiceParagraphs.push(
+        new Paragraph({
+          spacing: { after: 40 },
+          children: [
+            new TextRun({
+              text: [
+                t.root_causes.length > 0 ? `Akar Masalah: ${t.root_causes.join("; ")}.` : "",
+                t.impacts.length > 0 ? `Dampak: ${t.impacts.join("; ")}.` : "",
+              ]
+                .filter(Boolean)
+                .join(" "),
+              size: 17,
+              color: "555555",
+            }),
+          ],
+        })
+      );
+    }
+  }
+
+  const policyParagraphs: Paragraph[] = [];
+  for (const pg of data.policyGroups) {
+    policyParagraphs.push(
+      new Paragraph({
+        spacing: { before: 160, after: 40 },
+        children: [new TextRun({ text: pg.title, bold: true, size: 20 })],
+      }),
+      new Paragraph({
+        spacing: { after: 60 },
+        children: [new TextRun({ text: pg.subtitle, size: 17, color: "666666" })],
+      })
+    );
+    for (const item of pg.items) {
+      policyParagraphs.push(
+        new Paragraph({
+          spacing: { after: 40 },
+          children: [
+            new TextRun({ text: `• ${item.topic} `, bold: true, size: 18 }),
+            new TextRun({ text: `[${item.groups}]: `, size: 17, color: "555555" }),
+            new TextRun({ text: item.recommendation, size: 18 }),
+          ],
+        })
+      );
+    }
+  }
+
   const doc = new Document({
     sections: [
       {
@@ -749,7 +865,7 @@ async function generateDocxBuffer(ctx: ReportContextData): Promise<Buffer> {
             heading: HeadingLevel.HEADING_1,
             children: [
               new TextRun({
-                text: "LAPORAN KEPUASAN PEGAWAI & REKOMENDASI KEBIJAKAN HC / OD",
+                text: "LAPORAN HASIL KEPUASAN PEGAWAI & REKOMENDASI KEBIJAKAN YAYASAN",
                 bold: true,
               }),
             ],
@@ -758,7 +874,7 @@ async function generateDocxBuffer(ctx: ReportContextData): Promise<Buffer> {
             spacing: { after: 160 },
             children: [
               new TextRun({
-                text: `Yayasan Dar el-Iman — Tracker KPI SDM-CUS-002 | Integrasi Survei Kuantitatif, Transkrip FGD & Observasi Bidang SDM (${new Date().toLocaleDateString("id-ID")})`,
+                text: `Dasar Perencanaan Pengembangan Organisasi (OD) & Kesejahteraan Pegawai Tahun Depan — Yayasan Dar el-Iman (${data.generatedDate})`,
                 size: 19,
                 color: "555555",
               }),
@@ -766,73 +882,67 @@ async function generateDocxBuffer(ctx: ReportContextData): Promise<Buffer> {
           }),
           new Paragraph({
             heading: HeadingLevel.HEADING_2,
-            spacing: { before: 120, after: 80 },
-            children: [new TextRun({ text: "1. Ringkasan Eksekutif & Konteks Kebijakan", bold: true })],
+            children: [new TextRun({ text: "1. Ringkasan Eksekutif (Gambaran Besar)", bold: true })],
           }),
           new Paragraph({
-            spacing: { after: 80 },
+            spacing: { after: 100 },
             children: [
               new TextRun({
-                text: `Laporan ini disusun dari sudut pandang Human Capital & Organizational Development (HC/OD) sebagai landasan penetapan kebijakan pengembangan organisasi dan kesejahteraan pegawai. Seluruh data kualitatif telah dianonimkan tanpa menyebut identitas individu.`,
-                size: 19,
-              }),
-            ],
-          }),
-          new Paragraph({
-            spacing: { after: 120 },
-            children: [
-              new TextRun({
-                text: `• Partisipasi Survei: ${ctx.respondedCount} / ${ctx.activeEmployees} pegawai aktif (${ctx.participationPct.toFixed(1)}%) | Proporsi Puas (CSI >= 80): ${satText} | Rata-rata CSI: ${ctx.overallAvgCsi !== null ? ctx.overallAvgCsi.toFixed(1) : "-"}\n• Cakupan FGD: ${ctx.sessions.length} sesi terdokumentasi | ${ctx.rows.length} temuan tema | ${strongCount} Tema Kuat lintas level jabatan.`,
+                text: `• Partisipasi Survei: ${data.respondedCount} dari ${data.activeEmployees} pegawai aktif (${data.participationPct.toFixed(1)}%)\n• Tingkat Kepuasan Pegawai: ${satDisplay}\n• Cakupan Aspirasi FGD: ${data.sessionsCount} sesi kelompok jabatan\n• Fokus Isu Terbesar: ${topFocus || "-"}`,
                 size: 18,
               }),
             ],
           }),
-          ...(ctx.dimensionScores.length > 0
-            ? [
-                new Paragraph({
-                  heading: HeadingLevel.HEADING_2,
-                  spacing: { before: 160, after: 80 },
-                  children: [
-                    new TextRun({ text: "2. Baseline Kuantitatif: Skor CSI per Dimensi Survei", bold: true }),
-                  ],
-                }),
-                csiTable,
-              ]
-            : []),
-          ...(ctx.sessions.length > 0
+          new Paragraph({
+            heading: HeadingLevel.HEADING_2,
+            spacing: { before: 160, after: 80 },
+            children: [
+              new TextRun({ text: "2. Peta Masalah: Korelasi Hasil Survei & Temuan FGD", bold: true }),
+            ],
+          }),
+          correlationTable,
+          ...(data.levelNeeds.length > 0
             ? [
                 new Paragraph({
                   heading: HeadingLevel.HEADING_2,
                   spacing: { before: 200, after: 80 },
                   children: [
-                    new TextRun({ text: "3. Profil Sesi FGD & Observasi Lapangan Tim SDM", bold: true }),
+                    new TextRun({ text: "3. Peta Kebutuhan per Level Jabatan", bold: true }),
                   ],
                 }),
-                sessionTable,
+                levelTable,
               ]
             : []),
           new Paragraph({
             heading: HeadingLevel.HEADING_2,
             spacing: { before: 200, after: 80 },
             children: [
-              new TextRun({
-                text: "4. Peringkat Tema Strategis (Triangulasi 2 Sumber) & Korelasi CSI",
-                bold: true,
-              }),
+              new TextRun({ text: "4. Suara Pegawai & Akar Masalah (Anonim)", bold: true }),
             ],
           }),
-          rankedTable,
+          ...voiceParagraphs,
           new Paragraph({
             heading: HeadingLevel.HEADING_2,
             spacing: { before: 200, after: 80 },
             children: [
               new TextRun({
-                text: "5. Rekomendasi Kebijakan HC/OD, Kesejahteraan & Roadmap Implementasi",
+                text: "5. Klasifikasi Keputusan Kebijakan Yayasan (Golongan A–D)",
                 bold: true,
               }),
             ],
           }),
-          roadmapTable,
+          ...policyParagraphs,
+          new Paragraph({
+            heading: HeadingLevel.HEADING_2,
+            spacing: { before: 200, after: 80 },
+            children: [
+              new TextRun({
+                text: "6. Rencana Aksi & Target Pembenahan Tahun Depan",
+                bold: true,
+              }),
+            ],
+          }),
+          actionPlanTable,
         ],
       },
     ],
@@ -841,122 +951,64 @@ async function generateDocxBuffer(ctx: ReportContextData): Promise<Buffer> {
   return Buffer.from(await Packer.toBuffer(doc));
 }
 
-function generateXlsxBuffer(ctx: ReportContextData): Buffer {
+function generateXlsxBuffer(data: ExecutiveReportData): Buffer {
   const wb = XLSX.utils.book_new();
 
-  // Sheet 1: Ringkasan Eksekutif & Skor CSI
-  const execRows = [
-    { Metrik: "Organisasi", Nilai: "Yayasan Dar el-Iman (Tracker KPI SDM-CUS-002)" },
-    { Metrik: "Tanggal Laporan", Nilai: new Date().toLocaleDateString("id-ID") },
-    { Metrik: "Partisipasi Survei", Nilai: `${ctx.respondedCount} / ${ctx.activeEmployees} (${ctx.participationPct.toFixed(1)}%)` },
-    { Metrik: "Proporsi Puas (CSI >= 80)", Nilai: ctx.overallSatisfiedPct !== null ? `${ctx.overallSatisfiedPct.toFixed(1)}%` : "-" },
-    { Metrik: "Target Kepuasan", Nilai: `${ctx.csiTargetPct}%` },
-    { Metrik: "Rata-rata CSI Keseluruhan", Nilai: ctx.overallAvgCsi !== null ? ctx.overallAvgCsi.toFixed(1) : "-" },
-    { Metrik: "Jumlah Sesi FGD Terdokumentasi", Nilai: ctx.sessions.length },
-    { Metrik: "Total Temuan Tema FGD", Nilai: ctx.rows.length },
-    { Metrik: "Jumlah Tema Kuat Lintas Level", Nilai: ctx.ranked.filter((r) => r.is_strong_theme).length },
-  ];
-  const wsExec = XLSX.utils.json_to_sheet(execRows);
-  if (ctx.dimensionScores.length > 0) {
-    XLSX.utils.sheet_add_json(
-      wsExec,
-      ctx.dimensionScores.map((d) => ({
-        "Dimensi Survei": d.dimension,
-        "Responden (n)": d.respondent_count,
-        "Rata-rata CSI": d.avg_csi !== null ? Number(d.avg_csi.toFixed(1)) : null,
-        "Proporsi Puas (%)": d.satisfied_pct !== null ? Number(d.satisfied_pct.toFixed(1)) : null,
-        Status:
-          d.satisfied_pct === null
-            ? "N/A"
-            : d.satisfied_pct >= ctx.csiTargetPct
-            ? "Memenuhi Target"
-            : d.satisfied_pct >= 60
-            ? "Perlu Intervensi OD"
-            : "Prioritas Kritis (<60%)",
-      })),
-      { origin: "A12" }
-    );
-  }
-  XLSX.utils.book_append_sheet(wb, wsExec, "1. Ringkasan & CSI");
+  const wsExec = XLSX.utils.json_to_sheet([
+    { Aspek: "Organisasi", Keterangan: "Yayasan Dar el-Iman" },
+    { Aspek: "Tanggal Laporan", Keterangan: data.generatedDate },
+    {
+      Aspek: "Partisipasi Survei",
+      Keterangan: `${data.respondedCount} / ${data.activeEmployees} pegawai (${data.participationPct.toFixed(1)}%)`,
+    },
+    {
+      Aspek: "Tingkat Kepuasan (CSI >= 80)",
+      Keterangan:
+        data.overallSatisfiedPct !== null
+          ? `${data.overallSatisfiedPct.toFixed(1)}% (Target ${data.csiTargetPct}%)`
+          : "-",
+    },
+    { Aspek: "Jumlah Sesi FGD Terlaksana", Keterangan: `${data.sessionsCount} sesi` },
+    {
+      Aspek: "Fokus Isu Terbesar",
+      Keterangan: data.topics
+        .slice(0, 4)
+        .map((t) => t.theme_category)
+        .join(", "),
+    },
+  ]);
+  XLSX.utils.book_append_sheet(wb, wsExec, "1. Ringkasan Eksekutif");
 
-  // Sheet 2: Peringkat Tema & Korelasi CSI
-  const wsRanked = XLSX.utils.json_to_sheet(
-    ctx.ranked.map((r) => ({
-      Peringkat: r.rank,
-      "Kategori Tema": r.theme_category,
-      Status: r.is_strong_theme ? "Tema Kuat" : "Tema Tunggal",
-      "Skor Relevansi": r.composite_score,
-      "Dimensi CSI Terkait": r.csi_dimensions,
-      "Golongan Kebijakan": r.action_categories,
-      "Kelompok Jabatan Terdampak": r.groups_affected,
-      "Jumlah Sesi": r.session_count,
-      "Total Stiker": r.total_stickers,
-      "Total Frekuensi": r.total_frequency,
-      "Urgensi Tim (1-5)": r.avg_urgency,
-      "Suara Pegawai (Anonim)": r.sample_quote,
-      "Akar Masalah": r.root_causes.join("; "),
-      "Dampak Organisasi": r.impacts.join("; "),
+  const wsCorr = XLSX.utils.json_to_sheet(
+    data.dimensionCorrelation.map((dc) => ({
+      "Dimensi Kepuasan": dc.dimension,
+      "Capaian Survei": dc.status_label,
+      "Penjelasan Temuan FGD": dc.fgd_explanation,
     }))
   );
-  XLSX.utils.book_append_sheet(wb, wsRanked, "2. Peringkat Tema");
+  XLSX.utils.book_append_sheet(wb, wsCorr, "2. Peta Masalah CSI-FGD");
 
-  // Sheet 3: Observasi Sesi FGD
-  const wsSessions = XLSX.utils.json_to_sheet(
-    ctx.sessions.map((s) => ({
-      "Kode Rencana": s.plan_code || "-",
-      "ID Sesi": s.id,
-      "Kelompok Jabatan": s.group_name,
-      Tanggal: s.session_date,
-      "Jumlah Peserta": s.participant_count,
-      Status: s.status,
-      "Konsensus Peserta":
-        CONSENSUS_LABELS[s.team_consensus_level || ""] || s.team_consensus_level || "-",
-      "Urgensi Tim (1-5)": s.team_urgency_score ?? "-",
-      "Volume Transkrip (Kata)": s.word_count ?? 0,
-      "Catatan Observasi Lapangan Tim SDM": s.team_observation_notes || "",
+  const wsLevels = XLSX.utils.json_to_sheet(
+    data.levelNeeds.map((ln) => ({
+      "Level / Kelompok Jabatan": ln.label,
+      "Isu Dominan": ln.dominant_issues,
+      "Catatan Observasi Tim SDM": ln.observation_summary,
+      "Contoh Suara Pegawai (Anonim)": ln.key_voice,
     }))
   );
-  XLSX.utils.book_append_sheet(wb, wsSessions, "3. Observasi Sesi");
+  XLSX.utils.book_append_sheet(wb, wsLevels, "3. Kebutuhan per Level");
 
-  // Sheet 4: Rekomendasi Kebijakan & Roadmap
-  const wsRoadmap = XLSX.utils.json_to_sheet(
-    ctx.roadmap.map((rm) => ({
-      Prioritas: rm.priority_label,
-      "Tema Strategis": rm.theme_category,
-      "Pilar Kebijakan": rm.golongan_label,
-      "Dimensi CSI Sasaran": rm.csi_dimension,
-      "Level Jabatan Terdampak": rm.groups_affected,
-      "Horizon Implementasi": rm.horizon,
-      "Rekomendasi Kebijakan / Solusi": rm.recommendation,
-      "Indikator Keberhasilan": rm.success_metric,
+  const wsPlan = XLSX.utils.json_to_sheet(
+    data.actionPlan.map((ap) => ({
+      "Program / Rekomendasi Kebijakan": ap.program,
+      "Klasifikasi (Gol. A-D)": ap.golongan,
+      "Penanggung Jawab (PIC)": ap.pic,
+      "Target Waktu": ap.timeline,
+      "Butuh Anggaran": ap.needs_budget,
+      "Target Keberhasilan": ap.target,
     }))
   );
-  XLSX.utils.book_append_sheet(wb, wsRoadmap, "4. Roadmap Kebijakan");
-
-  // Sheet 5: Rincian Temuan per Sesi
-  const wsDetails = XLSX.utils.json_to_sheet(
-    ctx.rows.map((r) => ({
-      "Kode Rencana": r.plan_code || "-",
-      "ID Sesi": r.session_id,
-      "Kelompok Jabatan": r.group_name,
-      Tanggal: r.session_date,
-      "Kategori Tema": r.theme_category,
-      "Status Tema": r.is_strong_theme === 1 ? "Tema Kuat" : "Tema Tunggal",
-      "Dimensi CSI": r.csi_dimension || "-",
-      "Golongan Tindak Lanjut": r.action_category
-        ? GOLONGAN_SHORT[r.action_category] || `Gol. ${r.action_category}`
-        : "-",
-      "Sumber Data": r.source_type || "MANUAL",
-      "Skor Relevansi": r.relevance_score ?? 0,
-      Stiker: r.sticker_count ?? 0,
-      Frekuensi: r.frequency,
-      "Kutipan Anonim": r.anonymized_quote,
-      Dampak: r.impact_note || "",
-      "Dugaan Penyebab": r.root_cause_note || "",
-      "Usulan Solusi": r.proposed_solution || "",
-    }))
-  );
-  XLSX.utils.book_append_sheet(wb, wsDetails, "5. Rincian per Sesi");
+  XLSX.utils.book_append_sheet(wb, wsPlan, "4. Rencana Aksi Tahun Depan");
 
   return Buffer.from(XLSX.write(wb, { type: "buffer", bookType: "xlsx" }));
 }
@@ -969,7 +1021,6 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const format = (searchParams.get("format") || "pdf").toLowerCase();
 
-    // 1. Settings & Data Survei Kuantitatif
     const settingsRows = await queryAll<{ key: string; value: string }>(
       "SELECT `key`, value FROM system_settings"
     );
@@ -989,7 +1040,6 @@ export async function GET(req: NextRequest) {
     const participationPct =
       activeEmployees > 0 ? (respondedCount / activeEmployees) * 100 : 0;
 
-    // Ambil agregat nasional (unit_id IS NULL AND job_level IS NULL) untuk Putaran 1 (P1)
     const surveyRows = await queryAll<SurveyDimensionRow>(
       `SELECT dimension, respondent_count, avg_csi, satisfied_pct
        FROM survey_aggregate_results
@@ -1010,26 +1060,18 @@ export async function GET(req: NextRequest) {
         ? dimensionScores.reduce((a, b) => a + Number(b.satisfied_pct || 0), 0) /
           dimensionScores.length
         : null);
-    const overallAvgCsi =
-      overallRow?.avg_csi ??
-      (dimensionScores.length > 0
-        ? dimensionScores.reduce((a, b) => a + Number(b.avg_csi || 0), 0) /
-          dimensionScores.length
-        : null);
 
-    // 2. Data Sesi & Observasi Lapangan Tim SDM (tanpa teks transkrip mentah)
     const sessions = await queryAll<SessionSummaryRow>(
       `SELECT s.id, s.plan_code, g.name as group_name, s.session_date,
               s.participant_count, s.status,
               tr.team_observation_notes, tr.team_consensus_level,
-              tr.team_urgency_score, tr.word_count
+              tr.team_urgency_score
        FROM fgd_sessions s
        JOIN fgd_job_groups g ON s.group_id = g.id
        LEFT JOIN fgd_transcripts tr ON tr.session_id = s.id
        ORDER BY s.id ASC`
     );
 
-    // 3. Data Tema Kualitatif & Triangulasi
     const rows = await queryAll<ThemeExportRow>(
       `SELECT t.*, s.plan_code, s.session_date, g.name as group_name
        FROM fgd_qualitative_themes t
@@ -1038,22 +1080,16 @@ export async function GET(req: NextRequest) {
        ORDER BY COALESCE(t.relevance_score, 0) DESC, t.id DESC`
     );
 
-    const ranked = buildRankedSummaries(rows);
-    const roadmap = buildActionRoadmap(ranked);
-
-    const ctx: ReportContextData = {
+    const reportData = buildExecutiveData(
       activeEmployees,
       respondedCount,
       participationPct,
       overallSatisfiedPct,
-      overallAvgCsi,
       csiTargetPct,
       dimensionScores,
       sessions,
-      rows,
-      ranked,
-      roadmap,
-    };
+      rows
+    );
 
     await logAudit({
       userId: user.userId,
@@ -1061,45 +1097,45 @@ export async function GET(req: NextRequest) {
       userRole: user.role,
       action: "EXPORT",
       entityType: "FGD_REPORT",
-      summary: `Mengekspor Laporan Eksekutif HC/OD Gabungan FGD & Survei (format: ${format.toUpperCase()})`,
+      summary: `Mengekspor Laporan Kebijakan HC/OD Ramah Pimpinan (format: ${format.toUpperCase()})`,
     });
 
     if (format === "docx") {
-      const buf = await generateDocxBuffer(ctx);
+      const buf = await generateDocxBuffer(reportData);
       return new NextResponse(new Uint8Array(buf), {
         headers: {
           "Content-Type":
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
           "Content-Disposition":
-            'attachment; filename="Laporan_HC_OD_Kepuasan_Pegawai_FGD.docx"',
+            'attachment; filename="Laporan_Kebijakan_HC_OD_Yayasan.docx"',
         },
       });
     }
 
     if (format === "xlsx") {
-      const buf = generateXlsxBuffer(ctx);
+      const buf = generateXlsxBuffer(reportData);
       return new NextResponse(new Uint8Array(buf), {
         headers: {
           "Content-Type":
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           "Content-Disposition":
-            'attachment; filename="Laporan_HC_OD_Kepuasan_Pegawai_FGD.xlsx"',
+            'attachment; filename="Laporan_Kebijakan_HC_OD_Yayasan.xlsx"',
         },
       });
     }
 
-    const pdfBuf = generatePdfBuffer(ctx);
+    const pdfBuf = generatePdfBuffer(reportData);
     return new NextResponse(new Uint8Array(pdfBuf), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition":
-          'attachment; filename="Laporan_HC_OD_Kepuasan_Pegawai_FGD.pdf"',
+          'attachment; filename="Laporan_Kebijakan_HC_OD_Yayasan.pdf"',
       },
     });
   } catch (err) {
-    console.error("FGD report export error:", err);
+    console.error("FGD executive report export error:", err);
     return NextResponse.json(
-      { error: "Gagal mengekspor laporan eksekutif HC/OD." },
+      { error: "Gagal mengekspor laporan kebijakan HC/OD." },
       { status: 500 }
     );
   }
