@@ -938,37 +938,52 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   }}
                   className="ui-card p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5"
                 >
-                  <select
-                    value={qDim}
-                    onChange={(e) => setQDim(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    {DIMENSIONS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={qGroupId}
-                    onChange={(e) => setQGroupId(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    <option value="">Semua Level Jabatan</option>
-                    {groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Pertanyaan Inti"
-                    value={qCore}
-                    onChange={(e) => setQCore(e.target.value)}
-                    className="sm:col-span-2 ui-input px-3 py-2 text-[13px]"
-                  />
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dimensi Survei Terkait
+                    </label>
+                    <select
+                      value={qDim}
+                      onChange={(e) => setQDim(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      {DIMENSIONS.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kelompok Jabatan Sasaran
+                    </label>
+                    <select
+                      value={qGroupId}
+                      onChange={(e) => setQGroupId(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      <option value="">Semua Level Jabatan</option>
+                      {groups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Pertanyaan Inti FGD *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Tuliskan pertanyaan inti yang diajukan ke peserta..."
+                      value={qCore}
+                      onChange={(e) => setQCore(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
                   {forbiddenMatches.length > 0 && (
                     <div className="sm:col-span-2 p-3 rounded-[8px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] flex items-start gap-2">
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
@@ -984,20 +999,30 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       </div>
                     </div>
                   )}
-                  <input
-                    type="text"
-                    placeholder="Pertanyaan Pendalaman (Probing)"
-                    value={qProbe}
-                    onChange={(e) => setQProbe(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Tujuan Pertanyaan"
-                    value={qPurpose}
-                    onChange={(e) => setQPurpose(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Pertanyaan Pendalaman (Probing)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Gali contoh nyata & penyebabnya..."
+                      value={qProbe}
+                      onChange={(e) => setQProbe(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Tujuan Pertanyaan
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Mengetahui akar masalah dimensi terkait"
+                      value={qPurpose}
+                      onChange={(e) => setQPurpose(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
                   <div className="sm:col-span-2 flex justify-end pt-2 border-t border-[#EEEEEC]">
                     <button
                       type="submit"
@@ -1173,37 +1198,52 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   }}
                   className="ui-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5"
                 >
-                  <input
-                    type="text"
-                    required
-                    placeholder="Nama Kelompok FGD"
-                    value={gName}
-                    onChange={(e) => setGName(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Pemetaan Level Jabatan"
-                    value={gDesc}
-                    onChange={(e) => setGDesc(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
-                  <div className="flex gap-2">
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Nama Kelompok FGD *
+                    </label>
                     <input
-                      type="number"
-                      min={4}
-                      max={15}
-                      value={gTarget}
-                      onChange={(e) => setGTarget(e.target.value)}
-                      className="ui-input w-24 px-3 py-2 text-[13px] tabular-nums"
+                      type="text"
+                      required
+                      placeholder="Contoh: Guru / Wali Kelas"
+                      value={gName}
+                      onChange={(e) => setGName(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
                     />
-                    <button
-                      type="submit"
-                      className="ui-btn-primary flex-1 px-3 py-2 text-[12px]"
-                    >
-                      Tambah Kelompok
-                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Pemetaan Level Jabatan *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Level G - Guru"
+                      value={gDesc}
+                      onChange={(e) => setGDesc(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Target Peserta per Sesi (4–15)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={4}
+                        max={15}
+                        value={gTarget}
+                        onChange={(e) => setGTarget(e.target.value)}
+                        className="ui-input w-24 px-3 py-2 text-[13px] tabular-nums"
+                      />
+                      <button
+                        type="submit"
+                        className="ui-btn-primary flex-1 px-3 py-2 text-[12px]"
+                      >
+                        Tambah Kelompok
+                      </button>
+                    </div>
                   </div>
                 </form>
               )}
@@ -1879,25 +1919,35 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   <h3 className="text-[14px] font-semibold text-[#191919]">
                     Catat Notulen Terstruktur
                   </h3>
-                  <select
-                    value={noteSessionId}
-                    onChange={(e) => setNoteSessionId(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    {sessions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        Sesi #{s.id} — {s.group_name} ({s.session_date})
-                      </option>
-                    ))}
-                  </select>
-                  <textarea
-                    required
-                    rows={3}
-                    placeholder="Ringkasan poin diskusi terstruktur..."
-                    value={noteText}
-                    onChange={(e) => setNoteText(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  />
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Pilih Sesi FGD
+                    </label>
+                    <select
+                      value={noteSessionId}
+                      onChange={(e) => setNoteSessionId(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      {sessions.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          Sesi #{s.id} — {s.group_name} ({s.session_date})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Ringkasan Notulen Diskusi Terstruktur *
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      placeholder="Tuliskan ringkasan poin diskusi terstruktur tanpa menyebut nama peserta..."
+                      value={noteText}
+                      onChange={(e) => setNoteText(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
                   <button
                     type="submit"
                     className="ui-btn-primary px-4 py-2 text-[12px]"
@@ -1937,6 +1987,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 unlocked={unlocked}
                 onRefresh={() => loadData()}
                 onNotify={(text) => setMsg(text)}
+                onGoToSessions={() => setTab("sessions")}
                 onApplyCandidate={(cand: AppliedThemeCandidate) => {
                   setTSessionId(cand.session_id);
                   setTCat(
@@ -2011,114 +2062,174 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       Sumber: {tSourceType === "TRIANGULASI" ? "Transkrip + Tim" : "Input Manual"}
                     </span>
                   </div>
-                  <select
-                    value={tSessionId}
-                    onChange={(e) => setTSessionId(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    {sessions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.plan_code ? `${s.plan_code} — ` : ""}Sesi #{s.id} ({s.group_name})
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={tCat}
-                    onChange={(e) => setTCat(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    {THEME_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={tCsiDim}
-                    onChange={(e) => setTCsiDim(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    {DIMENSIONS.map((d) => (
-                      <option key={d} value={d}>
-                        CSI: {d}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={tActionCat}
-                    onChange={(e) => setTActionCat(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    <option value="A">Golongan A: Kebijakan / Peraturan</option>
-                    <option value="B">Golongan B: Prosedur / Komunikasi</option>
-                    <option value="C">Golongan C: Anggaran</option>
-                    <option value="D">Golongan D: Di Luar Kewenangan SDM</option>
-                  </select>
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="Jumlah Stiker Dukungan"
-                    value={tStickers}
-                    onChange={(e) => setTStickers(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="Frekuensi Sebutan"
-                    value={tFreq}
-                    onChange={(e) => setTFreq(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px] tabular-nums"
-                  />
-                  <select
-                    value={tConsensus}
-                    onChange={(e) => setTConsensus(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    <option value="MAYORITAS">Konsensus: Mayoritas</option>
-                    <option value="SEBAGIAN">Konsensus: Sebagian</option>
-                    <option value="TUNGGAL">Konsensus: Tunggal</option>
-                  </select>
-                  <select
-                    value={tUrgency}
-                    onChange={(e) => setTUrgency(e.target.value)}
-                    className="ui-input px-3 py-2 text-[13px]"
-                  >
-                    <option value="5">Urgensi Tim: 5 (Sangat Mendesak)</option>
-                    <option value="4">Urgensi Tim: 4 (Mendesak)</option>
-                    <option value="3">Urgensi Tim: 3 (Sedang)</option>
-                    <option value="2">Urgensi Tim: 2 (Rendah)</option>
-                    <option value="1">Urgensi Tim: 1 (Awal)</option>
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Kutipan anonim (tanpa nama/identitas)"
-                    value={tQuote}
-                    onChange={(e) => setTQuote(e.target.value)}
-                    className="sm:col-span-4 ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Dampak yang dirasakan (opsional)"
-                    value={tImpact}
-                    onChange={(e) => setTImpact(e.target.value)}
-                    className="sm:col-span-2 ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Dugaan penyebab menurut peserta (opsional)"
-                    value={tRootCause}
-                    onChange={(e) => setTRootCause(e.target.value)}
-                    className="sm:col-span-2 ui-input px-3 py-2 text-[13px]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Usulan solusi peserta (opsional)"
-                    value={tSolution}
-                    onChange={(e) => setTSolution(e.target.value)}
-                    className="sm:col-span-4 ui-input px-3 py-2 text-[13px]"
-                  />
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Sesi FGD
+                    </label>
+                    <select
+                      value={tSessionId}
+                      onChange={(e) => setTSessionId(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      {sessions.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.plan_code ? `${s.plan_code} — ` : ""}Sesi #{s.id} ({s.group_name})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kategori Tema
+                    </label>
+                    <select
+                      value={tCat}
+                      onChange={(e) => setTCat(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      {THEME_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dimensi Survei CSI Terkait
+                    </label>
+                    <select
+                      value={tCsiDim}
+                      onChange={(e) => setTCsiDim(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      {DIMENSIONS.map((d) => (
+                        <option key={d} value={d}>
+                          CSI: {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Golongan Tindak Lanjut (A–D)
+                    </label>
+                    <select
+                      value={tActionCat}
+                      onChange={(e) => setTActionCat(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      <option value="A">Golongan A: Kebijakan / Peraturan</option>
+                      <option value="B">Golongan B: Prosedur / Komunikasi</option>
+                      <option value="C">Golongan C: Anggaran</option>
+                      <option value="D">Golongan D: Di Luar Kewenangan SDM</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Jumlah Stiker Dukungan (Voting)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="Contoh: 7"
+                      value={tStickers}
+                      onChange={(e) => setTStickers(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Frekuensi Sebutan di Diskusi
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="Contoh: 4"
+                      value={tFreq}
+                      onChange={(e) => setTFreq(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Tingkat Konsensus Peserta
+                    </label>
+                    <select
+                      value={tConsensus}
+                      onChange={(e) => setTConsensus(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      <option value="MAYORITAS">Konsensus: Mayoritas</option>
+                      <option value="SEBAGIAN">Konsensus: Sebagian</option>
+                      <option value="TUNGGAL">Konsensus: Tunggal</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Urgensi Menurut Tim (1–5)
+                    </label>
+                    <select
+                      value={tUrgency}
+                      onChange={(e) => setTUrgency(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    >
+                      <option value="5">Urgensi Tim: 5 (Sangat Mendesak)</option>
+                      <option value="4">Urgensi Tim: 4 (Mendesak)</option>
+                      <option value="3">Urgensi Tim: 3 (Sedang)</option>
+                      <option value="2">Urgensi Tim: 2 (Rendah)</option>
+                      <option value="1">Urgensi Tim: 1 (Awal)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Kutipan Anonim Peserta * (tanpa menyebut nama/identitas)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Tugas administrasi sering menumpuk di akhir semester sehingga jam mengajar terganggu."
+                      value={tQuote}
+                      onChange={(e) => setTQuote(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dampak yang Dirasakan (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Kelelahan dan keterlambatan pelaporan"
+                      value={tImpact}
+                      onChange={(e) => setTImpact(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Dugaan Penyebab Menurut Peserta (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Belum ada pembagian tugas piket yang merata"
+                      value={tRootCause}
+                      onChange={(e) => setTRootCause(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                      Usulan Solusi Peserta (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Sederhanakan format laporan bulanan dan tambah jadwal koordinasi"
+                      value={tSolution}
+                      onChange={(e) => setTSolution(e.target.value)}
+                      className="ui-input px-3 py-2 text-[13px]"
+                    />
+                  </div>
                   <div className="sm:col-span-4 flex justify-end pt-2 border-t border-[#EEEEEC]">
                     <button
                       type="submit"

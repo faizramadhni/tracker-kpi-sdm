@@ -89,6 +89,7 @@ interface Props {
   onRefresh: () => Promise<void> | void;
   onNotify: (msg: string, isError?: boolean) => void;
   onApplyCandidate: (candidate: AppliedThemeCandidate) => void;
+  onGoToSessions?: () => void;
 }
 
 const CONSENSUS_LABELS: Record<string, string> = {
@@ -106,6 +107,7 @@ export default function FgdTranscriptAnalysisPanel({
   onRefresh,
   onNotify,
   onApplyCandidate,
+  onGoToSessions,
 }: Props) {
   const [selectedSessionId, setSelectedSessionId] = useState<string>(
     sessions[0] ? String(sessions[0].id) : ""
@@ -283,6 +285,34 @@ export default function FgdTranscriptAnalysisPanel({
       )}
 
       {/* 2. Form Impor Transkrip & Analisa Tim (Khusus Internal SDM) */}
+      {canEdit && !unlocked && (
+        <div className="ui-card p-4 bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#191919]">
+          <strong>Impor Transkrip &amp; Analisa Tim terkunci:</strong> Pastikan Gerbang Keputusan <strong>C</strong> dan <strong>D</strong> berstatus <em>TERPENUHI</em> di menu Gerbang.
+        </div>
+      )}
+
+      {canEdit && unlocked && sessions.length === 0 && (
+        <div className="ui-card p-5 flex flex-wrap items-center justify-between gap-3 bg-[#FAFAF9]">
+          <div>
+            <h3 className="text-[14px] font-semibold text-[#191919]">
+              Impor Transkrip Audio &amp; Analisa Tim FGD (2 Sumber)
+            </h3>
+            <p className="text-[12px] text-[#737373] mt-0.5">
+              Belum ada jadwal sesi FGD. Buat minimal 1 jadwal sesi terlebih dahulu di tab <strong>Sesi &amp; Notulen</strong> agar transkrip bisa ditautkan ke sesi.
+            </p>
+          </div>
+          {onGoToSessions && (
+            <button
+              type="button"
+              onClick={onGoToSessions}
+              className="ui-btn-primary px-3.5 py-2 text-[12px]"
+            >
+              Ke Tab Sesi &amp; Notulen
+            </button>
+          )}
+        </div>
+      )}
+
       {canEdit && unlocked && sessions.length > 0 && (
         <form onSubmit={handleUploadTranscript} className="ui-card p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#EEEEEC]">
