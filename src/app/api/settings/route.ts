@@ -20,6 +20,13 @@ export async function PATCH(req: NextRequest) {
       "kpi_csi_threshold",
       "kpi_target_pct",
       "survey_close_date",
+      "min_response_rate_pct",
+      "survey_p2_date",
+      "definition_approval",
+      "theme_mapping_approval",
+      "report_version",
+      "report_status",
+      "fgd_data_mode",
     ];
 
     const oldValues: Record<string, string> = {};
