@@ -4,6 +4,7 @@ import { execute, logAudit, queryAll, queryOne } from "@/lib/db";
 import {
   analyzeFgdTranscript,
   anonymizeTranscriptText,
+  calculateThemeRelevanceScore,
   extractTranscriptTextFromBuffer,
   type EmployeeIdentity,
 } from "@/lib/fgd-transcript-analyzer";
@@ -167,6 +168,66 @@ export async function POST(req: NextRequest) {
       transcriptId = Number(res.insertId);
     }
 
+    // Sumber Primer: Otomatis sinkronkan kandidat tema dari transkrip ke fgd_qualitative_themes
+    // Hapus tema otomatis sebelumnya pada sesi yang sama agar re-upload tidak menduplikasi (tema MANUAL tetap aman)
+    await execute(
+      "DELETE FROM fgd_qualitative_themes WHERE session_id = ? AND source_type IN ('TRANSKRIP', 'TRIANGULASI')",
+      [sessionId]
+    );
+
+    const autoSourceType = teamObservationNotes ? "TRIANGULASI" : "TRANSKRIP";
+    let autoSavedThemesCount = 0;
+
+    for (const cand of analysis.theme_candidates) {
+      const otherSessions = await queryAll<{ session_id: number }>(
+        "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?) AND session_id != ?",
+        [cand.theme_category, sessionId]
+      );
+      const isStrongTheme = otherSessions.length >= 1 ? 1 : 0;
+      const relevanceScore = calculateThemeRelevanceScore({
+        frequency: cand.mention_count,
+        stickerCount: 0,
+        urgencyScore: teamUrgencyScore,
+        consensusLevel: teamConsensusLevel,
+        crossSessionCount: otherSessions.length,
+      });
+
+      const quote =
+        cand.candidate_quotes[0] ||
+        `Tema "${cand.theme_category}" terdeteksi ${cand.mention_count}x dalam transkrip diskusi sesi.`;
+      const solution = cand.candidate_solutions[0] || null;
+
+      await execute(
+        `INSERT INTO fgd_qualitative_themes
+         (session_id, theme_category, frequency, sticker_count, anonymized_quote,
+          impact_note, root_cause_note, proposed_solution, action_category, is_strong_theme,
+          csi_dimension, source_type, team_urgency_score, consensus_level, relevance_score)
+         VALUES (?, ?, ?, 0, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          sessionId,
+          cand.theme_category,
+          Math.max(1, cand.mention_count),
+          quote,
+          solution,
+          cand.suggested_action_category,
+          isStrongTheme,
+          cand.csi_dimension,
+          autoSourceType,
+          teamUrgencyScore,
+          teamConsensusLevel,
+          relevanceScore,
+        ]
+      );
+
+      if (otherSessions.length >= 1) {
+        await execute(
+          "UPDATE fgd_qualitative_themes SET is_strong_theme = 1 WHERE LOWER(theme_category) = LOWER(?)",
+          [cand.theme_category]
+        );
+      }
+      autoSavedThemesCount += 1;
+    }
+
     await logAudit({
       userId: user.userId,
       userName: user.name,
@@ -174,7 +235,7 @@ export async function POST(req: NextRequest) {
       action: existing ? "UPDATE" : "CREATE",
       entityType: "FGD_TRANSCRIPT",
       entityId: transcriptId,
-      summary: `Mengimpor & menganalisis transkrip FGD sesi #${sessionId} (${sourceFilename}, ${analysis.word_count} kata, ${maskedCount} identitas disamarkan)`,
+      summary: `Mengimpor & menganalisis transkrip FGD sesi #${sessionId} (${sourceFilename}, ${analysis.word_count} kata, ${maskedCount} identitas disamarkan, ${autoSavedThemesCount} tema otomatis disimpan)`,
     });
 
     return NextResponse.json({
@@ -182,6 +243,7 @@ export async function POST(req: NextRequest) {
       transcriptId,
       sourceFilename,
       piiMaskedCount: maskedCount,
+      autoSavedThemesCount,
       analysis,
     });
   } catch (err) {
@@ -216,7 +278,18 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
+    const existing = await queryOne<{ session_id: number }>(
+      "SELECT session_id FROM fgd_transcripts WHERE id = ?",
+      [id]
+    );
+
     await execute("DELETE FROM fgd_transcripts WHERE id = ?", [id]);
+    if (existing?.session_id) {
+      await execute(
+        "DELETE FROM fgd_qualitative_themes WHERE session_id = ? AND source_type IN ('TRANSKRIP', 'TRIANGULASI')",
+        [existing.session_id]
+      );
+    }
     await logAudit({
       userId: user.userId,
       userName: user.name,

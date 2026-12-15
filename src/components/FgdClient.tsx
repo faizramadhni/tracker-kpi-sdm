@@ -355,6 +355,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tSourceType, setTSourceType] = useState<"MANUAL" | "TRANSKRIP" | "TRIANGULASI">("MANUAL");
   const [tUrgency, setTUrgency] = useState("3");
   const [tConsensus, setTConsensus] = useState("SEBAGIAN");
+  const [showManualThemeForm, setShowManualThemeForm] = useState(false);
 
   // Edit tema state (khusus ADMIN / SUPER_ADMIN)
   const [editingThemeId, setEditingThemeId] = useState<number | null>(null);
@@ -2287,8 +2288,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   setTUrgency(cand.team_urgency_score || "3");
                   setTConsensus(cand.consensus_level || "SEBAGIAN");
                   setTSourceType(cand.source_type);
+                  setShowManualThemeForm(true);
                   setMsg(
-                    `Kandidat tema "${cand.theme_category}" dimuat ke form pengkodean. Lengkapi jumlah stiker dukungan lalu klik Simpan Kode Tema.`
+                    `Kandidat tema "${cand.theme_category}" dimuat ke form pengkodean opsional. Lengkapi jumlah stiker dukungan lalu klik Simpan Kode Tema.`
                   );
                   const el = document.getElementById("fgd-theme-coding-form");
                   el?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -2296,6 +2298,28 @@ export default function FgdClient({ user }: { user: ClientUser }) {
               />
 
               {canEdit && unlocked && sessions.length > 0 && (
+                <div className="ui-card overflow-hidden">
+                  <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#FAFAF9]">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-[#191919]">
+                        Form Pengkodean Tema Manual &amp; Kutipan Anonim{" "}
+                        <span className="ml-1 px-2 py-0.5 rounded text-[10px] font-medium bg-[#F7F7F5] border border-[#E7E7E5] text-[#737373]">
+                          Opsional (Pelengkap)
+                        </span>
+                      </h3>
+                      <p className="text-[11px] text-[#737373] mt-0.5">
+                        Tema dari transkrip sudah otomatis masuk ke Peringkat &amp; Matriks Tema. Gunakan form ini hanya jika ingin menambah temuan manual di luar transkrip.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowManualThemeForm((v) => !v)}
+                      className="px-3 py-1.5 rounded-[7px] border border-[#E7E7E5] bg-white text-[12px] font-medium text-[#191919] hover:border-[#191919] transition-colors"
+                    >
+                      {showManualThemeForm ? "Tutup Form Manual" : "+ Tambah Tema Manual"}
+                    </button>
+                  </div>
+                  {showManualThemeForm && (
                 <form
                   id="fgd-theme-coding-form"
                   onSubmit={async (e) => {
@@ -2327,7 +2351,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       setTSourceType("MANUAL");
                     }
                   }}
-                  className="ui-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3.5"
+                  className="p-5 border-t border-[#EEEEEC] grid grid-cols-1 sm:grid-cols-4 gap-3.5"
                 >
                   <div className="sm:col-span-4 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EEEEEC]">
                     <div>
@@ -2519,6 +2543,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                     </button>
                   </div>
                 </form>
+                  )}
+                </div>
               )}
 
               {isAdmin && editingThemeId !== null && (
@@ -2783,9 +2809,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                     {t.csi_dimension}
                                   </span>
                                 )}
-                                {t.source_type === "TRIANGULASI" && (
+                                {(t.source_type === "TRIANGULASI" || t.source_type === "TRANSKRIP") && (
                                   <span className="px-1.5 py-0.5 rounded bg-[#EAF3EE] text-[#2F6F4E] border border-[#C6E0D1] text-[10px] font-medium">
-                                    Transkrip+Tim
+                                    {t.source_type === "TRIANGULASI" ? "Transkrip+Tim" : "Transkrip"}
                                   </span>
                                 )}
                               </div>

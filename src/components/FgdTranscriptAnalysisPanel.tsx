@@ -176,7 +176,9 @@ export default function FgdTranscriptAnalysisPanel({
       onNotify(
         `Transkrip dianalisis (${json.analysis?.word_count || 0} kata, ${
           json.piiMaskedCount || 0
-        } identitas disamarkan).`
+        } identitas disamarkan). ${
+          json.autoSavedThemesCount || 0
+        } tema otomatis masuk ke Peringkat & Matriks Tema.`
       );
       setFile(null);
       setRawText("");
