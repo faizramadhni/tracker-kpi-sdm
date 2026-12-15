@@ -81,6 +81,8 @@ interface SessionOption {
 }
 
 interface Props {
+  activeSessionId: number | "ALL";
+  activeSessionLabel?: string;
   sessions: SessionOption[];
   transcripts: FgdTranscriptItem[];
   rankedThemes: RankedThemeItem[];
@@ -99,6 +101,8 @@ const CONSENSUS_LABELS: Record<string, string> = {
 };
 
 export default function FgdTranscriptAnalysisPanel({
+  activeSessionId,
+  activeSessionLabel,
   sessions,
   transcripts,
   rankedThemes,
@@ -123,11 +127,19 @@ export default function FgdTranscriptAnalysisPanel({
   );
   const [selectedQuoteIdxByCat, setSelectedQuoteIdxByCat] = useState<Record<string, number>>({});
 
-  const effectiveSessionId =
-    selectedSessionId || (sessions[0] ? String(sessions[0].id) : "");
+  const isAllSummaryMode = activeSessionId === "ALL";
+  const effectiveSessionId = !isAllSummaryMode
+    ? String(activeSessionId)
+    : selectedSessionId || (sessions[0] ? String(sessions[0].id) : "");
+
+  const visibleTranscripts = !isAllSummaryMode
+    ? transcripts.filter((t) => t.session_id === activeSessionId)
+    : transcripts;
 
   const activeTranscript =
-    transcripts.find((t) => t.id === activeTranscriptId) || transcripts[0] || null;
+    visibleTranscripts.find((t) => t.id === activeTranscriptId) ||
+    visibleTranscripts[0] ||
+    null;
 
   let parsedAnalysis: TranscriptAnalysisData | null = null;
   if (activeTranscript?.analysis_json) {
@@ -222,10 +234,14 @@ export default function FgdTranscriptAnalysisPanel({
               <Award className="w-4 h-4 text-[#B98535]" />
               <div>
                 <h3 className="text-[14px] font-semibold text-[#191919]">
-                  Peringkat Tema Paling Relevan (Triangulasi 2 Sumber)
+                  {isAllSummaryMode
+                    ? "Ringkasan Gabungan Tema Paling Relevan (Semua Sesi)"
+                    : `Peringkat Tema Sesi — ${activeSessionLabel || `Sesi #${activeSessionId}`}`}
                 </h3>
                 <p className="text-[11px] text-[#737373]">
-                  Menggabungkan frekuensi transkrip, jumlah stiker dukungan, urgensi tim, konsensus, dan sebaran lintas sesi.
+                  {isAllSummaryMode
+                    ? "Menggabungkan seluruh sesi FGD berdasarkan frekuensi transkrip, stiker dukungan, urgensi tim, konsensus, dan sebaran lintas sesi."
+                    : "Hasil analisis tema untuk sesi yang sedang dipilih. Klik kotak 'Ringkasan Gabungan' di atas untuk melihat rekap seluruh sesi."}
                 </p>
               </div>
             </div>
@@ -315,7 +331,7 @@ export default function FgdTranscriptAnalysisPanel({
         </div>
       )}
 
-      {canEdit && unlocked && sessions.length > 0 && (
+      {!isAllSummaryMode && canEdit && unlocked && sessions.length > 0 && (
         <form onSubmit={handleUploadTranscript} className="ui-card p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#EEEEEC]">
             <div className="flex items-center gap-2">
@@ -455,8 +471,8 @@ export default function FgdTranscriptAnalysisPanel({
         </form>
       )}
 
-      {/* 3. Hasil Ekstraksi Transkrip & Kandidat Tema (Khusus Internal SDM) */}
-      {canEdit && transcripts.length > 0 && (
+      {/* 3. Hasil Ekstraksi Transkrip & Kandidat Tema (Khusus Internal SDM pada mode per sesi) */}
+      {!isAllSummaryMode && canEdit && visibleTranscripts.length > 0 && (
         <div className="ui-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[#EEEEEC] flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -473,7 +489,7 @@ export default function FgdTranscriptAnalysisPanel({
                 onChange={(e) => setActiveTranscriptId(Number(e.target.value))}
                 className="ui-input px-2.5 py-1.5 text-[12px] w-auto"
               >
-                {transcripts.map((tr) => (
+                {visibleTranscripts.map((tr) => (
                   <option key={tr.id} value={tr.id}>
                     {tr.plan_code ? `${tr.plan_code} — ` : ""}Sesi #{tr.session_id} ({tr.group_name})
                   </option>

@@ -356,6 +356,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tUrgency, setTUrgency] = useState("3");
   const [tConsensus, setTConsensus] = useState("SEBAGIAN");
   const [showManualThemeForm, setShowManualThemeForm] = useState(false);
+  const [selectedThemeSession, setSelectedThemeSession] = useState<number | "ALL" | null>(
+    null
+  );
 
   // Edit tema state (khusus ADMIN / SUPER_ADMIN)
   const [editingThemeId, setEditingThemeId] = useState<number | null>(null);
@@ -437,6 +440,55 @@ export default function FgdClient({ user }: { user: ClientUser }) {
     return list;
   }, [questions, qSessionFilter, qModuleFilter, qDimFilter, qSearch]);
 
+  const activeThemeMode: number | "ALL" =
+    selectedThemeSession ?? (sessions[0]?.id ?? "ALL");
+
+  const activeThemeSessionObj =
+    activeThemeMode !== "ALL"
+      ? sessions.find((s) => s.id === activeThemeMode) || null
+      : null;
+
+  const displayedThemes = useMemo(() => {
+    if (activeThemeMode === "ALL") return themes;
+    return themes.filter((t) => t.session_id === activeThemeMode);
+  }, [themes, activeThemeMode]);
+
+  const displayedRankedThemes = useMemo<RankedThemeItem[]>(() => {
+    if (activeThemeMode === "ALL") return rankedThemes;
+    const map = new Map<string, RankedThemeItem>();
+    for (const t of displayedThemes) {
+      const existing = map.get(t.theme_category);
+      const score = Number(t.relevance_score || 0);
+      const urgency = Number(t.team_urgency_score || 3);
+      if (!existing) {
+        map.set(t.theme_category, {
+          theme_category: t.theme_category,
+          session_count: 1,
+          total_frequency: Number(t.frequency || 0),
+          total_stickers: Number(t.sticker_count || 0),
+          avg_urgency: urgency,
+          composite_score: score,
+          is_strong_theme: t.is_strong_theme === 1,
+          csi_dimensions: t.csi_dimension ? [t.csi_dimension] : [],
+          action_categories: t.action_category ? [t.action_category] : [],
+          sample_quote: t.anonymized_quote,
+        });
+      } else {
+        existing.total_frequency += Number(t.frequency || 0);
+        existing.total_stickers += Number(t.sticker_count || 0);
+        existing.composite_score = Math.max(existing.composite_score, score);
+        if (t.is_strong_theme === 1) existing.is_strong_theme = true;
+        if (t.csi_dimension && !existing.csi_dimensions.includes(t.csi_dimension)) {
+          existing.csi_dimensions.push(t.csi_dimension);
+        }
+        if (t.action_category && !existing.action_categories.includes(t.action_category)) {
+          existing.action_categories.push(t.action_category);
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.composite_score - a.composite_score);
+  }, [activeThemeMode, rankedThemes, displayedThemes]);
+
   const [selectionSeed, setSelectionSeed] = useState("sdm-cus-002-fgd");
 
   async function loadData(seedOverride?: string) {
@@ -462,6 +514,17 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       if (d.sessions?.length && !noteSessionId) {
         setNoteSessionId(String(d.sessions[0].id));
         setTSessionId(String(d.sessions[0].id));
+      }
+      if (selectedThemeSession === null) {
+        const list = (d.sessions || []) as FgdSession[];
+        if (!canEdit) {
+          setSelectedThemeSession("ALL");
+        } else {
+          const activeFirst =
+            list.find((s) => s.status !== "Selesai" && s.status !== "Dibatalkan") ||
+            list[0];
+          setSelectedThemeSession(activeFirst ? activeFirst.id : "ALL");
+        }
       }
     }
     setLoading(false);
@@ -2181,7 +2244,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 )}
               </div>
 
-              {canEdit && unlocked && sessions.length > 0 && (
+              {activeThemeMode !== "ALL" && canEdit && unlocked && sessions.length > 0 && (
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
@@ -2260,10 +2323,118 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           {/* TAB 4: Analisis Tema Kualitatif */}
           {tab === "themes" && (
             <div className="space-y-4">
+              {/* Pilihan Kotak Per Sesi & Ringkasan Gabungan */}
+              <div className="ui-card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-[#191919]">
+                      Pilih Sesi FGD atau Ringkasan Gabungan
+                    </h3>
+                    <p className="text-[11px] text-[#737373]">
+                      Klik kotak sesi untuk fokus pada satu sesi saja (sesi selesai tetap bisa dibuka kapan saja), atau pilih Ringkasan Gabungan untuk rekap seluruh sesi.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {sessions.map((s) => {
+                    const isSelected = activeThemeMode === s.id;
+                    const sThemesCount = themes.filter((t) => t.session_id === s.id).length;
+                    const hasTranscript = transcripts.some((tr) => tr.session_id === s.id);
+                    const isDone = s.status === "Selesai" || s.status === "Dibatalkan";
+
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedThemeSession(s.id);
+                          setTSessionId(String(s.id));
+                        }}
+                        className={`text-left p-3 rounded-[8px] border transition-all ${
+                          isSelected
+                            ? "border-[#191919] bg-[#191919] text-white shadow-sm"
+                            : isDone
+                            ? "border-[#E7E7E5] bg-[#F7F7F5] text-[#737373] hover:border-[#191919]"
+                            : "border-[#E7E7E5] bg-white text-[#191919] hover:border-[#191919]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-[12px] font-semibold truncate">
+                            {s.plan_code ? `${s.plan_code} — ` : ""}Sesi #{s.id}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0 ${
+                              isSelected
+                                ? "bg-white/15 text-white"
+                                : isDone
+                                ? "bg-[#E7E7E5] text-[#555555]"
+                                : "bg-[#EAF3EE] text-[#2F6F4E]"
+                            }`}
+                          >
+                            {s.status}
+                          </span>
+                        </div>
+                        <p
+                          className={`text-[11px] truncate mt-0.5 ${
+                            isSelected ? "text-white/80" : "text-[#737373]"
+                          }`}
+                        >
+                          {s.group_name} ({s.session_date})
+                        </p>
+                        <div
+                          className={`mt-2 pt-1.5 border-t flex items-center justify-between text-[10px] ${
+                            isSelected
+                              ? "border-white/15 text-white/90"
+                              : "border-[#EEEEEC] text-[#737373]"
+                          }`}
+                        >
+                          <span>{sThemesCount} tema</span>
+                          <span>
+                            {hasTranscript ? "Transkrip ✓" : "Belum ada transkrip"}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedThemeSession("ALL")}
+                    className={`text-left p-3 rounded-[8px] border transition-all ${
+                      activeThemeMode === "ALL"
+                        ? "border-[#B98535] bg-[#FAF4E8] text-[#191919] ring-1 ring-[#B98535]"
+                        : "border-[#EDE0C2] bg-[#FFFCF5] text-[#191919] hover:border-[#B98535]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[12px] font-semibold text-[#191919]">
+                        Ringkasan Gabungan
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#B98535] text-white">
+                        Semua Sesi
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#737373] mt-0.5">
+                      Gabungkan &amp; bandingkan temuan lintas sesi
+                    </p>
+                    <div className="mt-2 pt-1.5 border-t border-[#EDE0C2] flex items-center justify-between text-[10px] text-[#8E6220]">
+                      <span>{sessions.length} sesi</span>
+                      <span>{themes.length} total tema</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
               <FgdTranscriptAnalysisPanel
+                activeSessionId={activeThemeMode}
+                activeSessionLabel={
+                  activeThemeSessionObj
+                    ? `${activeThemeSessionObj.plan_code ? `${activeThemeSessionObj.plan_code} — ` : ""}Sesi #${activeThemeSessionObj.id} (${activeThemeSessionObj.group_name})`
+                    : undefined
+                }
                 sessions={sessions}
                 transcripts={transcripts}
-                rankedThemes={rankedThemes}
+                rankedThemes={displayedRankedThemes}
                 canEdit={canEdit}
                 unlocked={unlocked}
                 onRefresh={() => loadData()}
@@ -2297,7 +2468,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 }}
               />
 
-              {canEdit && unlocked && sessions.length > 0 && (
+              {activeThemeMode !== "ALL" && canEdit && unlocked && sessions.length > 0 && (
                 <div className="ui-card overflow-hidden">
                   <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#FAFAF9]">
                     <div>
@@ -2748,7 +2919,13 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 <div className="px-5 py-4 border-b border-[#EEEEEC] flex flex-wrap justify-between items-center gap-2">
                   <div>
                     <h3 className="text-[15px] font-semibold text-[#191919]">
-                      Matriks Tema &amp; Kutipan Anonim
+                      {activeThemeMode === "ALL"
+                        ? "Matriks Tema & Kutipan Anonim (Gabungan Semua Sesi)"
+                        : `Matriks Tema & Kutipan Anonim — ${
+                            activeThemeSessionObj?.plan_code
+                              ? `${activeThemeSessionObj.plan_code} — `
+                              : ""
+                          }Sesi #${activeThemeMode}`}
                     </h3>
                     <p className="text-[11px] text-[#737373] mt-0.5">
                       Satuan pelaporan: jumlah sesi &amp; jumlah stiker dukungan (tanpa persentase peserta).
@@ -2772,17 +2949,17 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EEEEEC]">
-                      {themes.length === 0 ? (
+                      {displayedThemes.length === 0 ? (
                         <tr>
                           <td
                             colSpan={isAdmin ? 5 : 4}
                             className="py-4 px-3.5 text-center text-[12px] text-[#737373]"
                           >
-                            Belum ada pengkodean tema kualitatif.
+                            Belum ada pengkodean tema kualitatif pada pilihan ini.
                           </td>
                         </tr>
                       ) : (
-                        themes.map((t) => (
+                        displayedThemes.map((t) => (
                           <tr key={t.id} className="hover:bg-[#F7F7F5] transition-colors">
                             <td className="py-2.5 px-3.5 text-[12px] font-medium text-[#191919] align-top">
                               {t.group_name}
