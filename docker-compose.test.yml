@@ -1,0 +1,14 @@
+services:
+  mysql-test:
+    image: mysql:8.4
+    container_name: tracker_kpi_mysql_test
+    environment:
+      MYSQL_ROOT_PASSWORD: test_root_password
+      MYSQL_DATABASE: tracker_kpi_test
+    ports:
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ptest_root_password"]
+      interval: 5s
+      timeout: 3s
+      retries: 15

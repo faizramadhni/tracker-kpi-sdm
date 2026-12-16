@@ -144,6 +144,8 @@ export interface ReportModelInput {
   priorityIssues: RawPriorityIssueInput[];
   decisionRequests?: RawDecisionRequestInput[];
   piiDirectory?: RawEmployeePiiInput[];
+  gatesPassedAll?: boolean;
+  hasDistinctReviewer?: boolean;
 }
 
 export interface TraceabilityMeta {
@@ -569,6 +571,18 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
     finalStatus = "Draf";
     statusBlockedReason =
       "Status Final diblokir karena laporan masih memuat data simulasi (FGD/uji sistem).";
+  }
+  if (requestedStatus === "Final" && input.gatesPassedAll === false) {
+    finalStatus = "Draf";
+    statusBlockedReason =
+      statusBlockedReason ||
+      "Status Final diblokir karena Gerbang Keputusan (A–D) belum seluruhnya terpenuhi.";
+  }
+  if (requestedStatus === "Final" && input.hasDistinctReviewer === false) {
+    finalStatus = "Draf";
+    statusBlockedReason =
+      statusBlockedReason ||
+      "Status Final diblokir karena belum ada Peninjau resmi (is_reviewer = 1) yang berbeda dari pengubah terakhir.";
   }
 
   // Survey calculations
@@ -1207,7 +1221,11 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       author: "Bidang SDM / HC Yayasan Dar el-Iman",
       reviewer: "Kepala Bidang SDM",
       hasSimulationData,
-      watermarkText: hasSimulationData ? WATERMARK_SIMULASI : null,
+      watermarkText: hasSimulationData
+        ? WATERMARK_SIMULASI
+        : statusBlockedReason
+        ? "DRAF - BELUM LOLOS GERBANG TINJAUAN"
+        : null,
       shortHash8: "",
       missingRequiredCount,
       totalRequiredCount,

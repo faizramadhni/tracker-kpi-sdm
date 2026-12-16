@@ -1,0 +1,56 @@
+# Salin berkas ini secara manual ke .github/workflows/privacy-check.yml melalui antarmuka web GitHub.
+name: Privacy & MySQL Integration Check
+
+on:
+  pull_request:
+    branches: [main]
+
+services:
+  mysql:
+    image: mysql:8.4
+    env:
+      MYSQL_ROOT_PASSWORD: test_root_password
+      MYSQL_DATABASE: tracker_kpi_test
+    ports:
+      - 3307:3306
+    options: >-
+      --health-cmd="mysqladmin ping -h localhost -ptest_root_password"
+      --health-interval=5s
+      --health-timeout=3s
+      --health-retries=15
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Check PR diff for forbidden export or data files
+        run: |
+          CHANGED=$(git diff --name-only --diff-filter=ACM origin/main...HEAD)
+          for f in $CHANGED; do
+            if echo "$f" | grep -Eqi '^[^/]+\.(pdf|docx|xlsx|csv)$|^(scratch|exports|data|uploads)/|fixtures/real/'; then
+              echo "GAGAL: Berkas terlarang ditambahkan/diubah di PR: $f"
+              exit 1
+            fi
+          done
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx tsc -p tsconfig.test.json
+      - name: Run unit, HTTP integration, and real MySQL integration tests
+        env:
+          MYSQL_TEST_HOST: 127.0.0.1
+          MYSQL_TEST_PORT: 3307
+          MYSQL_TEST_USER: root
+          MYSQL_TEST_PASSWORD: test_root_password
+          MYSQL_TEST_DATABASE: tracker_kpi_test
+        run: |
+          NODE_PATH=./node_modules node --test \
+            ./dist-test/tests/pr1-disclosure.test.js \
+            ./dist-test/tests/report-export.test.js \
+            ./dist-test/tests/http-integration.test.js \
+            ./dist-test/tests/mysql-integration.test.js

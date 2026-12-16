@@ -158,15 +158,17 @@ export default function PelaporanClient() {
         <div className="flex flex-wrap gap-2">
           <button
             onClick={handleExportPdf}
-            disabled={loading || exporting}
-            className="ui-btn-primary px-3.5 py-2 text-[12px]"
+            disabled={loading || exporting || !findingsUnlocked}
+            title={!findingsUnlocked ? "Terkunci sampai Gerbang A, B, dan D terpenuhi" : ""}
+            className="ui-btn-primary px-3.5 py-2 text-[12px] disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" strokeWidth={1.75} /> Ekspor PDF
           </button>
           <button
             onClick={handleExportDocx}
-            disabled={loading || exporting}
-            className="ui-btn-secondary px-3.5 py-2 text-[12px]"
+            disabled={loading || exporting || !findingsUnlocked}
+            title={!findingsUnlocked ? "Terkunci sampai Gerbang A, B, dan D terpenuhi" : ""}
+            className="ui-btn-secondary px-3.5 py-2 text-[12px] disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" strokeWidth={1.75} /> Ekspor DOCX
           </button>

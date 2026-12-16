@@ -104,7 +104,7 @@ export async function GET() {
       FROM fgd_qualitative_themes t
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
-      WHERE COALESCE(t.quote_approved, 0) = 1
+      WHERE COALESCE(t.quote_approved, 0) = 1 AND t.deleted_at IS NULL
     `
   );
 
@@ -296,6 +296,18 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
   if (errorResponse || !user) return errorResponse;
+
+  const gatesRows = await queryAll<{ code: string; status: string }>(
+    "SELECT code, status FROM decision_gates"
+  );
+  const gateMap: Record<string, boolean> = {};
+  for (const g of gatesRows) gateMap[g.code] = g.status === "TERPENUHI";
+  if (!(gateMap["A"] && gateMap["B"] && gateMap["D"])) {
+    return NextResponse.json(
+      { error: "Ekspor diblokir sampai Gerbang A, B, dan D terpenuhi." },
+      { status: 403 }
+    );
+  }
 
   const body = await req.json();
   const format = String(body.format || "PDF");

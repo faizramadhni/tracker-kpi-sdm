@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
          FROM fgd_qualitative_themes t
          JOIN fgd_sessions s ON t.session_id = s.id
          JOIN fgd_job_groups g ON s.group_id = g.id
+         WHERE t.deleted_at IS NULL
          ORDER BY COALESCE(t.relevance_score, 0) DESC, t.id DESC`
       );
 
@@ -105,6 +106,35 @@ export async function GET(req: NextRequest) {
         "SELECT nama, nip, email FROM employees"
       );
 
+      const gatesRows = await queryAll<{ code: string; status: string }>(
+        "SELECT code, status FROM decision_gates"
+      );
+      const gatesPassedAll =
+        ["A", "B", "C", "D"].every((c) =>
+          gatesRows.some((g) => g.code === c && g.status === "TERPENUHI")
+        );
+
+      const lastModifierRow = await queryOne<{ updated_by: number | null }>(
+        "SELECT updated_by FROM fgd_qualitative_themes WHERE deleted_at IS NULL AND updated_by IS NOT NULL ORDER BY id DESC LIMIT 1"
+      );
+      const reviewers = await queryAll<{ id: number }>(
+        "SELECT id FROM users WHERE is_active = 1 AND COALESCE(is_reviewer, 0) = 1"
+      );
+      const hasDistinctReviewer = reviewers.some(
+        (r) => r.id !== (lastModifierRow?.updated_by ?? null)
+      );
+
+      const isRealMode = settings.fgd_data_mode === "REAL";
+      const filteredSessions = isRealMode
+        ? sessions.filter((s) => Number(s.is_simulation) !== 1)
+        : sessions;
+      const simSessionIdSet = new Set(
+        sessions.filter((s) => Number(s.is_simulation) === 1).map((s) => s.id)
+      );
+      const filteredThemes = isRealMode
+        ? themes.filter((t) => Number(t.is_simulation) !== 1 && !simSessionIdSet.has(t.session_id))
+        : themes;
+
       modelInput = {
         generatedAtIso: new Date().toISOString(),
         settings,
@@ -114,13 +144,15 @@ export async function GET(req: NextRequest) {
         surveyAggregates,
         plannedSessionsTotal: Number(plannedPlans?.cnt || 0),
         plannedGroupNames: plannedGroups.map((g) => g.name),
-        sessions: sessions.map((s) => ({
+        sessions: filteredSessions.map((s) => ({
           ...s,
           has_transcript: Boolean(s.has_transcript),
         })),
-        themes,
+        themes: filteredThemes,
         priorityIssues,
         piiDirectory,
+        gatesPassedAll,
+        hasDistinctReviewer,
       };
     }
 
