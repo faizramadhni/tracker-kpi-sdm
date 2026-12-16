@@ -5,6 +5,7 @@ import {
   applyDisclosureControl,
   resolveMinCellN,
 } from "../src/lib/disclosure";
+import { anonymizeTranscriptText } from "../src/lib/fgd-transcript-analyzer";
 
 test("resolveMinCellN forces floor of 5 even when setting < 5", () => {
   const r2 = resolveMinCellN("2");
@@ -57,4 +58,26 @@ test("applyDisclosureControl removes N < 5, applies complementary suppression, a
     compRes.visible.map((r) => r.unit_name),
     ["Large"]
   );
+});
+
+test("anonymizeTranscriptText masks inactive employees, emails, phones, honorifics, and partial names", () => {
+  const raw =
+    "Ustadz Ahmad Fajar (NIP 19901234, ahmad.nonaktif@dareliman.or.id, 081234567890) berkata bahwa Fajar dan Rina perlu dukungan. Ustadzah Maryam setuju.";
+  const employees = [
+    { nip: "19901234", nama: "Ahmad Fajar", email: "ahmad.nonaktif@dareliman.or.id" },
+    { nip: "19915678", nama: "Rina Sari", email: "rina@dareliman.or.id" },
+  ];
+  const { anonymizedText, maskedCount } = anonymizeTranscriptText(raw, employees);
+  assert.ok(maskedCount >= 5);
+  for (const leak of [
+    "Ahmad Fajar",
+    "Fajar",
+    "Rina",
+    "Maryam",
+    "19901234",
+    "ahmad.nonaktif@dareliman.or.id",
+    "081234567890",
+  ]) {
+    assert.equal(anonymizedText.includes(leak), false, `Tidak boleh ada "${leak}"`);
+  }
 });

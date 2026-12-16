@@ -5,6 +5,7 @@ export type ConsensusLevel = "MAYORITAS" | "SEBAGIAN" | "TUNGGAL";
 export interface EmployeeIdentity {
   nip: string;
   nama: string;
+  email?: string | null;
 }
 
 export interface ThemeCandidateResult {
@@ -391,6 +392,36 @@ export function anonymizeTranscriptText(
   let text = rawText.trim();
   let maskedCount = 0;
 
+  // 0a. Samarkan email (umum & daftar pegawai)
+  text = text.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, () => {
+    maskedCount += 1;
+    return "[email-disamarkan]";
+  });
+  for (const emp of employees) {
+    if (emp.email && emp.email.trim().length >= 5) {
+      const re = new RegExp(escapeRegex(emp.email.trim()), "gi");
+      text = text.replace(re, () => {
+        maskedCount += 1;
+        return "[email-disamarkan]";
+      });
+    }
+  }
+
+  // 0b. Samarkan nomor telepon Indonesia (+62 / 62 / 08...)
+  text = text.replace(/(?:\+?62|0)8[1-9][0-9\-\s]{6,13}/g, () => {
+    maskedCount += 1;
+    return "[telepon-disamarkan]";
+  });
+
+  // 0c. Samarkan panggilan + nama (Ustadz/Ustadzah/Pak/Bu/Bapak/Ibu + kata)
+  text = text.replace(
+    /\b(?:Ustadz|Ustadzah|Ust\.?|Bapak|Ibu|Pak|Bu)\s+[A-Z][a-zA-Z.'-]*(?:\s+[A-Z][a-zA-Z.'-]*)?/g,
+    () => {
+      maskedCount += 1;
+      return "[Peserta]";
+    }
+  );
+
   // 1. Samarkan NIP
   const nips = Array.from(
     new Set(
@@ -428,13 +459,13 @@ export function anonymizeTranscriptText(
     }
   }
 
-  // Token nama individual yang cukup panjang (>= 5 huruf) agar panggilan nama depan/belakang juga tersamar
+  // Token nama individual (>= 4 huruf) agar panggilan nama depan/belakang/sebagian juga tersamar
   const nameTokens = new Set<string>();
   for (const fullName of fullNames) {
     const parts = fullName
       .split(/[\s.,/()-]+/)
       .map((p) => p.trim())
-      .filter((p) => p.length >= 5 && !COMMON_INDONESIAN_SKIP.has(p.toLowerCase()));
+      .filter((p) => p.length >= 4 && !COMMON_INDONESIAN_SKIP.has(p.toLowerCase()));
     for (const part of parts) {
       nameTokens.add(part);
     }

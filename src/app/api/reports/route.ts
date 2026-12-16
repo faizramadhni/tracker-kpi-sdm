@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { queryAll, queryOne, logAudit } from "@/lib/db";
 import { applyDisclosureControl, GENERIC_SUPPRESSION_MESSAGE, resolveMinCellN } from "@/lib/disclosure";
+import { sanitizePiiFromText } from "@/lib/report-model";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
@@ -103,6 +104,7 @@ export async function GET() {
       FROM fgd_qualitative_themes t
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
+      WHERE COALESCE(t.quote_approved, 0) = 1
     `
   );
 
@@ -227,7 +229,7 @@ export async function GET() {
                 themes
                   .map(
                     (t) =>
-                      `- [${t.group_name}] Tema ${t.theme_category} (frekuensi: ${t.frequency}): "${t.anonymized_quote}"`
+                      `- [${t.group_name}] Tema ${t.theme_category} (frekuensi: ${t.frequency}): "${sanitizePiiFromText(t.anonymized_quote, [])}"`
                   )
                   .join("\n")
               : ""),

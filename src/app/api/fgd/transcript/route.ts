@@ -100,9 +100,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Ambil daftar pegawai untuk penyamaran nama & NIP otomatis (aturan kerahasiaan SDM)
+    // Ambil daftar seluruh pegawai (aktif & nonaktif) untuk penyamaran nama, email & NIP otomatis
     const employees = await queryAll<EmployeeIdentity>(
-      "SELECT nip, nama FROM employees WHERE is_active = 1"
+      "SELECT nip, nama, email FROM employees"
     );
 
     const { anonymizedText, maskedCount } = anonymizeTranscriptText(
