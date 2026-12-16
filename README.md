@@ -51,3 +51,7 @@ Penyamaran otomatis (`anonymizeTranscriptText` di `src/lib/fgd-transcript-analyz
 ## Kebijakan Retensi Transkrip & Cadangan Database
 - Batas retensi transkrip (`fgd_transcripts.retention_until`) dihitung dari `system_settings.transcript_retention_days` (default `30` hari) sejak laporan berstatus **Final** disetujui. Tidak ada penghapusan otomatis; Peninjau mendapat daftar pengingat pada `/api/fgd/transcript/retention` dan SDM menandai rekaman dihapus secara manual (`mark_recording_deleted`).
 - **Perhatian Cadangan (Backup) Database**: Cadangan otomatis MySQL (snapshot harian/mingguan di EasyPanel atau dump manual) dapat menyimpan salinan teks transkrip lebih lama daripada `retention_until`. Pemilik sistem wajib menerapkan rotasi/kedaluwarsa cadangan (maksimal sesuai kebijakan retensi Yayasan) serta menghapus dump manual lama setelah masa retensi berakhir.
+
+## Hook Pra-Commit & Tes MySQL Terisolasi
+- Menjalankan `npm install` (via skrip `prepare` di `package.json`) akan mengaktifkan hook lokal di `.githooks/pre-commit` (`git config core.hooksPath .githooks`) untuk memblokir commit berkas hasil ekspor (`*.pdf`, `*.docx`, `*.xlsx`, `*.csv`) atau folder data (`data/`, `uploads/`, `exports/`, `scratch/`).
+- Untuk menjalankan tes integrasi terhadap MySQL uji terisolasi (memerlukan Docker): `docker compose -f docker-compose.test.yml up -d --wait`. Workflow CI siap salin tersedia di `docs/ci/privacy-check.yml`.
