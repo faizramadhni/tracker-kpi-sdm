@@ -675,13 +675,17 @@ async function seedDatabase(pool: Pool): Promise<void> {
   const userCount = Number(countRows[0]?.cnt ?? 0);
   if (userCount > 0) return;
 
-  // 1. Users (gunakan NIY sebagai username & kata sandi awal untuk SDM)
+  // 1. Users (tanpa kredensial bawaan di kode; gunakan SEED_INITIAL_PASSWORD atau acak per akun)
+  const cryptoMod = await import("node:crypto");
+  const initialPwd = (u: string) =>
+    process.env.SEED_INITIAL_PASSWORD ||
+    `${u}-${cryptoMod.randomBytes(12).toString("base64url")}`;
   const usersToSeed: Array<[string, string, UserRole, string, string]> = [
-    ["24041541", "Faiz Ramadhani", "SUPER_ADMIN", "Staff Bidang SDM", hashPassword("24041541")],
-    ["17041065", "Redo Pratama Harista", "ADMIN", "Kepala Bidang SDM", hashPassword("17041065")],
-    ["20021247", "Joni Herman", "ADMIN", "Kepala Bagian Recruitment dan Pengembangan", hashPassword("20021247")],
-    ["22021414", "Alfurqanul Hakim", "ADMIN", "Kepala Bagian Legal Personalia", hashPassword("22021414")],
-    ["pimpinan", "Ketua Yayasan Dar el-Iman", "PIMPINAN", "Ketua Yayasan", hashPassword("pimpinan123")],
+    ["24041541", "Faiz Ramadhani", "SUPER_ADMIN", "Staff Bidang SDM", hashPassword(initialPwd("24041541"))],
+    ["17041065", "Redo Pratama Harista", "ADMIN", "Kepala Bidang SDM", hashPassword(initialPwd("17041065"))],
+    ["20021247", "Joni Herman", "ADMIN", "Kepala Bagian Recruitment dan Pengembangan", hashPassword(initialPwd("20021247"))],
+    ["22021414", "Alfurqanul Hakim", "ADMIN", "Kepala Bagian Legal Personalia", hashPassword(initialPwd("22021414"))],
+    ["pimpinan", "Ketua Yayasan Dar el-Iman", "PIMPINAN", "Ketua Yayasan", hashPassword(initialPwd("pimpinan"))],
   ];
   for (const u of usersToSeed) {
     await pool.execute(
