@@ -85,8 +85,8 @@ test("Acceptance suite: ReportModel + PDF + DOCX + XLSX consistency & rules", as
     model.section4.byLevel.some((l) => l.name.includes("Level A-B")),
     false
   );
-  assert.equal(model.section3.suppressedUnitsCount, 1);
-  assert.equal(model.section3.suppressedLevelsCount, 1);
+  assert.equal(model.section3.hasSuppressedGroups, true);
+  assert.ok(model.section4.suppressedNote.includes("kurang dari 5"));
 
   // 5. Tidak ada frasa kausal pada tema selain DIDUKUNG_DATA
   const nonSupportedTheme = model.section5.cards.find(
