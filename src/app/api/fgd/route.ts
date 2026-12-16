@@ -10,6 +10,14 @@ import {
 import { calculateThemeRelevanceScore } from "@/lib/fgd-transcript-analyzer";
 import { sanitizePiiFromText } from "@/lib/report-model";
 import { normalizeThemeStatus, resolveThemeStatusAfterEdit } from "@/lib/fgd-governance";
+import {
+  computeCrossSessionThemeRanking,
+  isThemeCompleteForApproval,
+  normalizeThemeSourceLabel,
+  normalizeTriangulationStatus,
+  THEME_MAPPING_SUGGESTIONS,
+  type ThemeVoteRow,
+} from "@/lib/fgd-ranking";
 
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
@@ -246,6 +254,21 @@ export async function GET(req: NextRequest) {
     consensus_level: string | null;
     relevance_score: number | null;
     quote_approved?: number;
+    theme_status?: string | null;
+    mapping_status?: string | null;
+    mapped_aspect?: string | null;
+    mapped_items?: string | null;
+    mapping_confirmed_by?: string | null;
+    mapping_confirmed_at?: string | null;
+    status_triangulasi?: string | null;
+    bukti_triangulasi?: string | null;
+    situasi?: string | null;
+    perbedaan_pendapat?: string | null;
+    keyakinan?: string | null;
+    keyakinan_alasan?: string | null;
+    bukti?: string | null;
+    analysis_source?: string | null;
+    linked_survey_items?: string | null;
     group_name: string;
   }>(
     `
@@ -254,27 +277,16 @@ export async function GET(req: NextRequest) {
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
       WHERE t.deleted_at IS NULL
-      ORDER BY COALESCE(t.relevance_score, 0) DESC, t.id DESC
+      ORDER BY t.session_id ASC, t.id DESC
     `
   );
 
-  // Agregat peringkat tema paling relevan lintas sesi (aman untuk semua peran termasuk Pimpinan)
-  const themeAggMap = new Map<
-    string,
-    {
-      theme_category: string;
-      sessionIds: Set<number>;
-      total_frequency: number;
-      total_stickers: number;
-      max_relevance_score: number;
-      avg_urgency: number;
-      urgencyCount: number;
-      is_strong_theme: boolean;
-      csi_dimensions: Set<string>;
-      action_categories: Set<string>;
-      sample_quote: string;
-    }
-  >();
+  const voteRows = await queryAll<ThemeVoteRow & { plan_code?: string | null }>(
+    `SELECT v.session_id, s.plan_code, v.theme_id, v.theme_category,
+            v.cards_green, v.cards_yellow, v.cards_blue, v.stickers, v.tradeoff_votes
+     FROM fgd_theme_votes v
+     LEFT JOIN fgd_sessions s ON v.session_id = s.id`
+  );
 
   const fgdModeRow = await queryOne<{ value: string }>(
     "SELECT value FROM system_settings WHERE `key` = 'fgd_data_mode'"
@@ -288,66 +300,32 @@ export async function GET(req: NextRequest) {
         (t) => Number((t as { is_simulation?: number }).is_simulation || 0) !== 1 && !simSessionIds.has(t.session_id)
       )
     : themes;
-
-  for (const t of themesForRanking) {
-    const key = t.theme_category;
-    let entry = themeAggMap.get(key);
-    if (!entry) {
-      entry = {
-        theme_category: key,
-        sessionIds: new Set(),
-        total_frequency: 0,
-        total_stickers: 0,
-        max_relevance_score: 0,
-        avg_urgency: 0,
-        urgencyCount: 0,
-        is_strong_theme: false,
-        csi_dimensions: new Set(),
-        action_categories: new Set(),
-        sample_quote:
-          t.quote_approved === 1 && t.anonymized_quote
-            ? sanitizePiiFromText(t.anonymized_quote, [])
-            : "",
-      };
-      themeAggMap.set(key, entry);
-    }
-    if (!entry.sample_quote && t.quote_approved === 1 && t.anonymized_quote) {
-      entry.sample_quote = sanitizePiiFromText(t.anonymized_quote, []);
-    }
-    entry.sessionIds.add(t.session_id);
-    entry.total_frequency += Number(t.frequency || 0);
-    entry.total_stickers += Number(t.sticker_count || 0);
-    entry.max_relevance_score = Math.max(
-      entry.max_relevance_score,
-      Number(t.relevance_score || 0)
-    );
-    entry.avg_urgency += Number(t.team_urgency_score || 3);
-    entry.urgencyCount += 1;
-    if (t.is_strong_theme === 1) entry.is_strong_theme = true;
-    if (t.csi_dimension) entry.csi_dimensions.add(t.csi_dimension);
-    if (t.action_category) entry.action_categories.add(t.action_category);
+  const activeSessionsForRanking = isRealMode
+    ? rawSessions.filter((s) => Number(s.is_simulation) !== 1)
+    : rawSessions;
+  const sessionPlanMap: Record<number, string> = {};
+  for (const s of rawSessions) {
+    sessionPlanMap[Number(s.id)] = String(s.plan_code || `FGD-${s.id}`);
   }
 
-  const rankedThemes = Array.from(themeAggMap.values())
-    .map((e) => {
-      const sessionCount = e.sessionIds.size;
-      const avgUrgency = Number((e.avg_urgency / Math.max(1, e.urgencyCount)).toFixed(1));
-      const compositeScore =
-        e.max_relevance_score + (sessionCount > 1 ? (sessionCount - 1) * 15 : 0);
-      return {
-        theme_category: e.theme_category,
-        session_count: sessionCount,
-        total_frequency: e.total_frequency,
-        total_stickers: e.total_stickers,
-        avg_urgency: avgUrgency,
-        composite_score: compositeScore,
-        is_strong_theme: e.is_strong_theme || sessionCount >= 2,
-        csi_dimensions: Array.from(e.csi_dimensions),
-        action_categories: Array.from(e.action_categories),
-        sample_quote: e.sample_quote,
-      };
-    })
-    .sort((a, b) => b.composite_score - a.composite_score);
+  const rankedThemes = computeCrossSessionThemeRanking(
+    themesForRanking.map((t) => ({
+      id: t.id,
+      session_id: t.session_id,
+      plan_code: sessionPlanMap[t.session_id],
+      theme_category: t.theme_category,
+      frequency: t.frequency,
+      csi_dimension: t.csi_dimension,
+      mapped_aspect: t.mapped_aspect,
+      action_category: t.action_category,
+      anonymized_quote: t.quote_approved === 1 ? sanitizePiiFromText(t.anonymized_quote || "", []) : "",
+      quote_approved: t.quote_approved,
+      mapping_status: t.mapping_status,
+    })),
+    isRealMode ? voteRows.filter((v) => !simSessionIds.has(v.session_id)) : voteRows,
+    activeSessionsForRanking.length || 1,
+    sessionPlanMap
+  );
 
   // ATURAN KERAHASIAAN: Konten mentah FGD (transkrip, observasi, kartu, tema mentah, kutipan belum disetujui, catatan) hanya untuk SUPER_ADMIN dan ADMIN
   const transcripts = isAdminOrSuper
@@ -395,10 +373,22 @@ export async function GET(req: NextRequest) {
   }
 
   const safeThemes = isAdminOrSuper
-    ? themes.map((t) => ({
-        ...t,
-        theme_status: normalizeThemeStatus((t as { theme_status?: string | null }).theme_status),
-      }))
+    ? themes.map((t) => {
+        const comp = isThemeCompleteForApproval({
+          situasi: t.situasi,
+          impact_note: t.impact_note,
+          root_cause_note: t.root_cause_note,
+          proposed_solution: t.proposed_solution,
+        });
+        return {
+          ...t,
+          theme_status: normalizeThemeStatus(t.theme_status),
+          source_type: normalizeThemeSourceLabel(t.source_type),
+          mapping_status: t.mapping_status || "USULAN",
+          completeness_label: comp.label,
+          completeness_missing: comp.missingFields,
+        };
+      })
     : [];
 
   const sessionExclusions: Record<number, number[]> = {};
@@ -431,6 +421,8 @@ export async function GET(req: NextRequest) {
     notes: isAdminOrSuper ? notes : [],
     themes: safeThemes,
     rankedThemes,
+    votes: isAdminOrSuper ? voteRows : [],
+    mappingSuggestions: isAdminOrSuper ? THEME_MAPPING_SUGGESTIONS : [],
     transcripts,
     sessionExclusions,
     adminUsers,
@@ -1107,6 +1099,28 @@ export async function PATCH(req: NextRequest) {
         !statusOnlyApproval
       );
 
+      const nextSituasi = body.situasi !== undefined ? String(body.situasi || "").trim() || null : null;
+      const nextImpact = body.impact_note ? String(body.impact_note).trim() : null;
+      const nextRootCause = body.root_cause_note ? String(body.root_cause_note).trim() : null;
+      const nextSolution = body.proposed_solution ? String(body.proposed_solution).trim() : null;
+
+      if (nextThemeStatus === "DISETUJUI") {
+        const comp = isThemeCompleteForApproval({
+          situasi: nextSituasi,
+          impact_note: nextImpact,
+          root_cause_note: nextRootCause,
+          proposed_solution: nextSolution,
+        });
+        if (!comp.complete) {
+          return NextResponse.json(
+            {
+              error: `Tema berstatus "Belum digali" (${comp.missingFields.join(", ")}) tidak dapat disetujui.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       const reason = body.reason ? String(body.reason).trim() : undefined;
 
       const sessionId = Number(body.session_id);
@@ -1224,6 +1238,96 @@ export async function PATCH(req: NextRequest) {
       });
       return NextResponse.json({ ok: true, relevance_score: relevanceScore });
     }
+
+    if (body.type === "mapping_confirm") {
+      const id = Number(body.id);
+      if (!id) {
+        return NextResponse.json({ error: "ID tema tidak valid." }, { status: 400 });
+      }
+      const nextStatus = ["USULAN", "DIKONFIRMASI", "DITOLAK"].includes(
+        String(body.mapping_status || "").toUpperCase()
+      )
+        ? String(body.mapping_status).toUpperCase()
+        : "DIKONFIRMASI";
+      const mappedAspect = body.mapped_aspect ? String(body.mapped_aspect).trim() : null;
+      const mappedItems = body.mapped_items ? String(body.mapped_items).trim() : null;
+      const actionCategory = body.action_category
+        ? String(body.action_category).trim().toUpperCase()
+        : null;
+
+      await execute(
+        `UPDATE fgd_qualitative_themes
+         SET mapping_status = ?,
+             mapped_aspect = COALESCE(?, mapped_aspect),
+             mapped_items = COALESCE(?, mapped_items),
+             action_category = COALESCE(?, action_category),
+             csi_dimension = COALESCE(?, csi_dimension),
+             linked_survey_items = COALESCE(?, linked_survey_items),
+             mapping_confirmed_by = ?,
+             mapping_confirmed_at = NOW(),
+             updated_by = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [
+          nextStatus,
+          mappedAspect,
+          mappedItems,
+          actionCategory,
+          mappedAspect,
+          mappedItems,
+          user.name,
+          user.userId,
+          id,
+        ]
+      );
+
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_THEME_MAPPING",
+        entityId: id,
+        summary: `Konfirmasi pemetaan tema #${id} -> ${nextStatus} (${mappedAspect || "-"} / ${mappedItems || "-"})`,
+        newValue: {
+          mapping_status: nextStatus,
+          mapped_aspect: mappedAspect,
+          mapped_items: mappedItems,
+          action_category: actionCategory,
+        },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.type === "triangulation_update") {
+      const id = Number(body.id);
+      if (!id) {
+        return NextResponse.json({ error: "ID tema tidak valid." }, { status: 400 });
+      }
+      const nextTriStatus = normalizeTriangulationStatus(body.status_triangulasi);
+      const buktiTriangulasi = body.bukti_triangulasi
+        ? String(body.bukti_triangulasi).trim()
+        : null;
+
+      await execute(
+        `UPDATE fgd_qualitative_themes
+         SET status_triangulasi = ?, bukti_triangulasi = ?, updated_by = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [nextTriStatus, buktiTriangulasi, user.userId, id]
+      );
+
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_THEME_TRIANGULATION",
+        entityId: id,
+        summary: `Memperbarui status triangulasi manusia tema #${id} -> ${nextTriStatus || "Belum dinilai"}`,
+        newValue: { status_triangulasi: nextTriStatus, bukti_triangulasi: buktiTriangulasi },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
   } catch (err) {
     console.error("FGD PATCH error:", err);

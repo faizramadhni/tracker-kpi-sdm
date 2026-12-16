@@ -251,11 +251,11 @@ export async function POST(req: NextRequest) {
     // Sumber Primer: Otomatis sinkronkan kandidat tema dari transkrip ke fgd_qualitative_themes
     // Hapus tema otomatis sebelumnya pada sesi yang sama agar re-upload tidak menduplikasi (tema MANUAL tetap aman)
     await execute(
-      "DELETE FROM fgd_qualitative_themes WHERE session_id = ? AND source_type IN ('TRANSKRIP', 'TRIANGULASI')",
+      "DELETE FROM fgd_qualitative_themes WHERE session_id = ? AND source_type IN ('TRANSKRIP', 'TRIANGULASI', 'TRANSKRIP_OBSERVASI')",
       [sessionId]
     );
 
-    const autoSourceType = teamObservationNotes ? "TRIANGULASI" : "TRANSKRIP";
+    const autoSourceType = "TRANSKRIP_OBSERVASI";
     let autoSavedThemesCount = 0;
 
     for (const cand of analysis.theme_candidates) {
@@ -264,25 +264,20 @@ export async function POST(req: NextRequest) {
         [cand.theme_category, sessionId]
       );
       const isStrongTheme = otherSessions.length >= 1 ? 1 : 0;
-      const relevanceScore = calculateThemeRelevanceScore({
-        frequency: cand.mention_count,
-        stickerCount: 0,
-        urgencyScore: teamUrgencyScore,
-        consensusLevel: teamConsensusLevel,
-        crossSessionCount: otherSessions.length,
-      });
+      const relevanceScore = 0;
 
       const quote =
         cand.candidate_quotes[0] ||
-        `Tema "${cand.theme_category}" terdeteksi ${cand.mention_count}x dalam transkrip diskusi sesi.`;
+        `Tema "${cand.theme_category}" terdeteksi dalam transkrip diskusi sesi.`;
       const solution = cand.candidate_solutions[0] || null;
 
       await execute(
         `INSERT INTO fgd_qualitative_themes
          (session_id, theme_category, frequency, sticker_count, anonymized_quote,
           impact_note, root_cause_note, proposed_solution, action_category, is_strong_theme,
-          csi_dimension, source_type, team_urgency_score, consensus_level, relevance_score)
-         VALUES (?, ?, ?, 0, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          csi_dimension, source_type, team_urgency_score, consensus_level, relevance_score,
+          mapping_status, theme_status)
+         VALUES (?, ?, ?, 0, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'USULAN', 'DRAF')`,
         [
           sessionId,
           cand.theme_category,

@@ -461,6 +461,46 @@ const SCHEMA_STATEMENTS: string[] = [
     is_simulation TINYINT NOT NULL DEFAULT 0,
     imported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_theme_votes (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    theme_id INT NULL,
+    theme_category VARCHAR(150) NOT NULL,
+    cards_green INT NOT NULL DEFAULT 0,
+    cards_yellow INT NOT NULL DEFAULT 0,
+    cards_blue INT NOT NULL DEFAULT 0,
+    stickers INT NOT NULL DEFAULT 0,
+    tradeoff_votes INT NOT NULL DEFAULT 0,
+    entered_by VARCHAR(100) NULL,
+    entered_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_transcript_segments (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    transcript_id INT NOT NULL,
+    seq INT NOT NULL,
+    text TEXT NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_recommendations (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    jenis VARCHAR(20) NOT NULL DEFAULT 'REKOMENDASI',
+    theme_id INT NULL,
+    aspek VARCHAR(120) NULL,
+    isi TEXT NOT NULL,
+    golongan VARCHAR(20) NULL,
+    tipe VARCHAR(30) NULL,
+    bidang_terlibat VARCHAR(255) NULL,
+    indikator_awal TEXT NULL,
+    opsi_dan_risiko TEXT NULL,
+    batas_waktu VARCHAR(100) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'DRAF',
+    created_by INT NULL,
+    updated_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 async function ensureColumn(
@@ -491,6 +531,23 @@ async function ensureUniqueIndex(
   if (idxs.length === 0) {
     await pool.query(
       `ALTER TABLE \`${table}\` ADD UNIQUE INDEX \`${indexName}\` (\`${column}\`)`
+    );
+  }
+}
+
+async function ensureIndex(
+  pool: Pool,
+  table: string,
+  indexName: string,
+  column: string
+): Promise<void> {
+  const [idxs] = await pool.query<RowDataPacket[]>(
+    `SHOW INDEX FROM \`${table}\` WHERE Key_name = ?`,
+    [indexName]
+  );
+  if (idxs.length === 0) {
+    await pool.query(
+      `ALTER TABLE \`${table}\` ADD INDEX \`${indexName}\` (\`${column}\`)`
     );
   }
 }
@@ -556,6 +613,26 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureColumn(pool, "fgd_qualitative_themes", "reviewed_by", "INT NULL");
   await ensureColumn(pool, "fgd_qualitative_themes", "deleted_at", "DATETIME NULL");
   await ensureColumn(pool, "fgd_qualitative_themes", "deleted_by", "INT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "mapping_status", "VARCHAR(20) NOT NULL DEFAULT 'USULAN'");
+  await ensureColumn(pool, "fgd_qualitative_themes", "mapped_aspect", "VARCHAR(120) NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "mapped_items", "VARCHAR(255) NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "mapping_confirmed_by", "VARCHAR(100) NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "mapping_confirmed_at", "DATETIME NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "status_triangulasi", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "bukti_triangulasi", "TEXT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "situasi", "TEXT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "perbedaan_pendapat", "TEXT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "keyakinan", "VARCHAR(20) NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "keyakinan_alasan", "TEXT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "bukti", "TEXT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "analysis_source", "VARCHAR(20) NOT NULL DEFAULT 'MANUAL'");
+
+  await ensureIndex(pool, "fgd_qualitative_themes", "idx_fgd_themes_session_id", "session_id");
+  await ensureIndex(pool, "fgd_qualitative_themes", "idx_fgd_themes_category", "theme_category");
+  await ensureIndex(pool, "fgd_theme_votes", "idx_fgd_votes_session_id", "session_id");
+  await ensureIndex(pool, "fgd_theme_votes", "idx_fgd_votes_theme_id", "theme_id");
+  await ensureIndex(pool, "fgd_transcript_segments", "idx_fgd_segments_transcript_id", "transcript_id");
+  await ensureIndex(pool, "survey_aggregate_results", "idx_survey_agg_unit_id", "unit_id");
 
   await ensureColumn(pool, "priority_issues", "golongan", "VARCHAR(10) NULL");
   await ensureColumn(pool, "priority_issues", "start_date", "VARCHAR(30) NULL");

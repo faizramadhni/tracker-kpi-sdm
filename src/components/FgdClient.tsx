@@ -462,38 +462,11 @@ export default function FgdClient({ user }: { user: ClientUser }) {
 
   const displayedRankedThemes = useMemo<RankedThemeItem[]>(() => {
     if (activeThemeMode === "ALL") return rankedThemes;
-    const map = new Map<string, RankedThemeItem>();
-    for (const t of displayedThemes) {
-      const existing = map.get(t.theme_category);
-      const score = Number(t.relevance_score || 0);
-      const urgency = Number(t.team_urgency_score || 3);
-      if (!existing) {
-        map.set(t.theme_category, {
-          theme_category: t.theme_category,
-          session_count: 1,
-          total_frequency: Number(t.frequency || 0),
-          total_stickers: Number(t.sticker_count || 0),
-          avg_urgency: urgency,
-          composite_score: score,
-          is_strong_theme: t.is_strong_theme === 1,
-          csi_dimensions: t.csi_dimension ? [t.csi_dimension] : [],
-          action_categories: t.action_category ? [t.action_category] : [],
-          sample_quote: t.anonymized_quote,
-        });
-      } else {
-        existing.total_frequency += Number(t.frequency || 0);
-        existing.total_stickers += Number(t.sticker_count || 0);
-        existing.composite_score = Math.max(existing.composite_score, score);
-        if (t.is_strong_theme === 1) existing.is_strong_theme = true;
-        if (t.csi_dimension && !existing.csi_dimensions.includes(t.csi_dimension)) {
-          existing.csi_dimensions.push(t.csi_dimension);
-        }
-        if (t.action_category && !existing.action_categories.includes(t.action_category)) {
-          existing.action_categories.push(t.action_category);
-        }
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => b.composite_score - a.composite_score);
+    return rankedThemes.filter((rt) =>
+      displayedThemes.some(
+        (dt) => dt.theme_category.toLowerCase() === rt.theme_category.toLowerCase()
+      )
+    );
   }, [activeThemeMode, rankedThemes, displayedThemes]);
 
   const [selectionSeed, setSelectionSeed] = useState("sdm-cus-002-fgd");
