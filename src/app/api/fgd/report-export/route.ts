@@ -124,6 +124,17 @@ export async function GET(req: NextRequest) {
         (r) => r.id !== (lastModifierRow?.updated_by ?? null)
       );
 
+      const isRealMode = settings.fgd_data_mode === "REAL";
+      const filteredSessions = isRealMode
+        ? sessions.filter((s) => Number(s.is_simulation) !== 1)
+        : sessions;
+      const simSessionIdSet = new Set(
+        sessions.filter((s) => Number(s.is_simulation) === 1).map((s) => s.id)
+      );
+      const filteredThemes = isRealMode
+        ? themes.filter((t) => Number(t.is_simulation) !== 1 && !simSessionIdSet.has(t.session_id))
+        : themes;
+
       modelInput = {
         generatedAtIso: new Date().toISOString(),
         settings,
@@ -133,11 +144,11 @@ export async function GET(req: NextRequest) {
         surveyAggregates,
         plannedSessionsTotal: Number(plannedPlans?.cnt || 0),
         plannedGroupNames: plannedGroups.map((g) => g.name),
-        sessions: sessions.map((s) => ({
+        sessions: filteredSessions.map((s) => ({
           ...s,
           has_transcript: Boolean(s.has_transcript),
         })),
-        themes,
+        themes: filteredThemes,
         priorityIssues,
         piiDirectory,
         gatesPassedAll,

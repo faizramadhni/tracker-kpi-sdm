@@ -1933,6 +1933,34 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 </form>
               )}
 
+              {isAdmin && sessions.some((s) => Boolean((s as { is_simulation?: number }).is_simulation)) && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!confirm("Peringatan 1/2: Bersihkan seluruh sesi dan tema FGD berstatus SIMULASI?")) return;
+                      const typed = window.prompt("Konfirmasi 2/2: Ketik HAPUS SIMULASI untuk melanjutkan:");
+                      if (typed !== "HAPUS SIMULASI") return;
+                      const res = await fetch("/api/fgd", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          type: "cleanup_simulation",
+                          confirmText: typed,
+                          reason: "Pembersihan data simulasi oleh Admin SDM",
+                        }),
+                      });
+                      const d = await res.json();
+                      setMsg(res.ok ? "Data simulasi berhasil dibersihkan." : d.error || "Gagal membersihkan data simulasi.");
+                      if (res.ok) loadData();
+                    }}
+                    className="px-3 py-1.5 rounded-[7px] border border-[#EED3D3] bg-[#FEF2F2] text-[#9B2C2C] text-[12px] font-medium hover:bg-[#FDE8E8]"
+                  >
+                    Bersihkan Data Simulasi
+                  </button>
+                </div>
+              )}
+
               <div className="space-y-3">
                 {sessions.length === 0 ? (
                   <div className="ui-card p-5 text-[12px] text-[#737373]">
@@ -2147,6 +2175,16 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                       ✓ {accList.length} Peserta Di-ACC
                                     </span>
                                   )}
+                                  {Boolean((s as { is_simulation?: number }).is_simulation) && (
+                                    <span className="px-2 py-0.5 rounded bg-[#FEF2F2] text-[#9B2C2C] border border-[#EED3D3] text-[10px] font-semibold">
+                                      SIMULASI
+                                    </span>
+                                  )}
+                                  {Boolean((s as { schedule_transcript_warning?: boolean }).schedule_transcript_warning) && (
+                                    <span className="px-2 py-0.5 rounded bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] text-[10px] font-medium">
+                                      ⚠ Terjadwal tapi sudah punya transkrip
+                                    </span>
+                                  )}
                                 </div>
                                 <p className="text-[12px] text-[#737373] mt-0.5 tabular-nums">
                                   {s.session_date} ({s.session_time}, {s.duration_minutes}{" "}
@@ -2157,6 +2195,28 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                 <span className="px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EBEBE9] text-[#191919] tabular-nums">
                                   {s.status} • {s.participant_count} Peserta
                                 </span>
+                                {isAdmin && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const nextSim = !Boolean((s as { is_simulation?: number }).is_simulation);
+                                      await fetch("/api/fgd", {
+                                        method: "PATCH",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                          type: "session_simulation",
+                                          id: s.id,
+                                          is_simulation: nextSim,
+                                        }),
+                                      });
+                                      loadData();
+                                    }}
+                                    className="ui-btn-secondary px-2 py-1 text-[11px]"
+                                    title="Toggle status simulasi sesi"
+                                  >
+                                    {Boolean((s as { is_simulation?: number }).is_simulation) ? "Jadikan Nyata" : "Tandai Simulasi"}
+                                  </button>
+                                )}
                                 {canEdit && unlocked && (
                                   <>
                                     <button

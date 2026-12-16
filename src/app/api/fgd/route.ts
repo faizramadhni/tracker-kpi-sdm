@@ -191,20 +191,30 @@ export async function GET(req: NextRequest) {
 
   const rawSessions = await queryAll<Record<string, unknown>>(
     `
-      SELECT s.*, g.name as group_name
+      SELECT s.*, g.name as group_name,
+             COALESCE(s.is_simulation, 0) as is_simulation,
+             CASE WHEN trf.session_id IS NOT NULL THEN 1 ELSE 0 END as has_transcript
       FROM fgd_sessions s
       JOIN fgd_job_groups g ON s.group_id = g.id
+      LEFT JOIN (SELECT DISTINCT session_id FROM fgd_transcripts WHERE COALESCE(is_current, 1) = 1) trf
+        ON trf.session_id = s.id
       ORDER BY s.session_date ASC, s.id ASC
     `
   );
 
   // ATURAN KERAHASIAAN: Daftar/catatan peserta FGD tidak boleh dikirim ke peran PIMPINAN
   const sessions = rawSessions.map((s) => {
+    const withWarn = {
+      ...s,
+      has_transcript: Boolean(s.has_transcript),
+      schedule_transcript_warning:
+        String(s.status) === "Terjadwal" && Boolean(s.has_transcript),
+    };
     if (isPimpinan) {
-      const { participant_notes_internal: _omit, ...safeSession } = s;
+      const { participant_notes_internal: _omit, ...safeSession } = withWarn as Record<string, unknown>;
       return safeSession;
     }
-    return s;
+    return withWarn;
   });
 
   const notes = await queryAll(
@@ -264,7 +274,20 @@ export async function GET(req: NextRequest) {
     }
   >();
 
-  for (const t of themes) {
+  const fgdModeRow = await queryOne<{ value: string }>(
+    "SELECT value FROM system_settings WHERE `key` = 'fgd_data_mode'"
+  );
+  const isRealMode = fgdModeRow?.value === "REAL";
+  const simSessionIds = new Set(
+    rawSessions.filter((s) => Number(s.is_simulation) === 1).map((s) => Number(s.id))
+  );
+  const themesForRanking = isRealMode
+    ? themes.filter(
+        (t) => Number((t as { is_simulation?: number }).is_simulation || 0) !== 1 && !simSessionIds.has(t.session_id)
+      )
+    : themes;
+
+  for (const t of themesForRanking) {
     const key = t.theme_category;
     let entry = themeAggMap.get(key);
     if (!entry) {
@@ -912,6 +935,74 @@ export async function PATCH(req: NextRequest) {
         entityType: "FGD_SESSION",
         entityId: id,
         summary: `Memperbarui jadwal sesi FGD #${id}${body.plan_code ? ` (${body.plan_code})` : ""}`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.type === "session_simulation") {
+      if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+        return NextResponse.json(
+          { error: "Hanya Super Admin dan Admin yang dapat mengubah status simulasi sesi." },
+          { status: 403 }
+        );
+      }
+      const sessionId = Number(body.id || body.session_id || 0);
+      const nextSim = body.is_simulation ? 1 : 0;
+      const cur = await queryOne<{ is_simulation: number }>(
+        "SELECT COALESCE(is_simulation, 0) as is_simulation FROM fgd_sessions WHERE id = ?",
+        [sessionId]
+      );
+      if (!cur) {
+        return NextResponse.json({ error: "Sesi FGD tidak ditemukan." }, { status: 404 });
+      }
+      await execute("UPDATE fgd_sessions SET is_simulation = ? WHERE id = ?", [nextSim, sessionId]);
+      await execute(
+        "UPDATE fgd_qualitative_themes SET is_simulation = ? WHERE session_id = ? AND deleted_at IS NULL",
+        [nextSim, sessionId]
+      );
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_SESSION_SIMULATION",
+        entityId: sessionId,
+        summary: `Mengubah mode sesi FGD #${sessionId} menjadi ${nextSim ? "SIMULASI" : "NYATA"}`,
+        oldValue: { is_simulation: cur.is_simulation },
+        newValue: { is_simulation: nextSim },
+      });
+      return NextResponse.json({ ok: true, is_simulation: nextSim });
+    }
+
+    if (body.type === "cleanup_simulation") {
+      if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+        return NextResponse.json(
+          { error: "Hanya Super Admin dan Admin yang dapat membersihkan data simulasi." },
+          { status: 403 }
+        );
+      }
+      if (String(body.confirmText || "").trim() !== "HAPUS SIMULASI") {
+        return NextResponse.json(
+          { error: "Konfirmasi ganda gagal: ketik HAPUS SIMULASI." },
+          { status: 400 }
+        );
+      }
+      await execute(
+        "UPDATE fgd_qualitative_themes SET deleted_at = NOW(), deleted_by = ? WHERE COALESCE(is_simulation, 0) = 1 AND deleted_at IS NULL",
+        [user.userId]
+      );
+      await execute(
+        "UPDATE fgd_transcripts tr JOIN fgd_sessions s ON tr.session_id = s.id SET tr.is_current = 0 WHERE COALESCE(s.is_simulation, 0) = 1"
+      );
+      await execute("DELETE FROM fgd_sessions WHERE COALESCE(is_simulation, 0) = 1");
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "DELETE",
+        entityType: "FGD_SIMULATION_CLEANUP",
+        summary: "Membersihkan seluruh data sesi & tema berstatus SIMULASI",
+        reason: String(body.reason || "Pembersihan data simulasi oleh Admin"),
       });
       return NextResponse.json({ ok: true });
     }
