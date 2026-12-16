@@ -297,6 +297,18 @@ export async function POST(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
   if (errorResponse || !user) return errorResponse;
 
+  const gatesRows = await queryAll<{ code: string; status: string }>(
+    "SELECT code, status FROM decision_gates"
+  );
+  const gateMap: Record<string, boolean> = {};
+  for (const g of gatesRows) gateMap[g.code] = g.status === "TERPENUHI";
+  if (!(gateMap["A"] && gateMap["B"] && gateMap["D"])) {
+    return NextResponse.json(
+      { error: "Ekspor diblokir sampai Gerbang A, B, dan D terpenuhi." },
+      { status: 403 }
+    );
+  }
+
   const body = await req.json();
   const format = String(body.format || "PDF");
 

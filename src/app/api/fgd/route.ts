@@ -972,12 +972,30 @@ export async function PATCH(req: NextRequest) {
       if (!id) {
         return NextResponse.json({ error: "ID tema tidak valid." }, { status: 400 });
       }
-      const existing = await queryOne<{ theme_category: string }>(
-        "SELECT theme_category FROM fgd_qualitative_themes WHERE id = ?",
+      const existing = await queryOne<{
+        theme_category: string;
+        theme_status: string | null;
+      }>(
+        "SELECT theme_category, COALESCE(theme_status, 'Draf') as theme_status FROM fgd_qualitative_themes WHERE id = ? AND deleted_at IS NULL",
         [id]
       );
       if (!existing) {
         return NextResponse.json({ error: "Data tema tidak ditemukan." }, { status: 404 });
+      }
+      if (existing.theme_status === "Final") {
+        return NextResponse.json(
+          { error: "Tema berstatus Final terkunci dan tidak dapat diubah oleh peran mana pun." },
+          { status: 403 }
+        );
+      }
+
+      const VALID_THEME_STATUSES = ["Draf", "Dianalisis", "Ditinjau", "Final"];
+      let nextThemeStatus = existing.theme_status || "Dianalisis";
+      if (body.theme_status && VALID_THEME_STATUSES.includes(String(body.theme_status))) {
+        nextThemeStatus = String(body.theme_status);
+      } else if (existing.theme_status === "Ditinjau") {
+        // Edit setelah Ditinjau mengembalikan status ke Dianalisis
+        nextThemeStatus = "Dianalisis";
       }
 
       const sessionId = Number(body.session_id);
@@ -1027,7 +1045,9 @@ export async function PATCH(req: NextRequest) {
              csi_dimension = ?, team_urgency_score = ?, consensus_level = ?,
              relevance_score = ?,
              quote_approved = COALESCE(?, quote_approved),
-             linked_survey_items = COALESCE(?, linked_survey_items)
+             linked_survey_items = COALESCE(?, linked_survey_items),
+             theme_status = ?,
+             updated_by = ?
          WHERE id = ?`,
         [
           sessionId,
@@ -1048,6 +1068,8 @@ export async function PATCH(req: NextRequest) {
           body.linked_survey_items !== undefined
             ? String(body.linked_survey_items || "").trim() || null
             : null,
+          nextThemeStatus,
+          user.userId,
           id,
         ]
       );

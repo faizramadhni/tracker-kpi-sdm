@@ -105,6 +105,24 @@ export async function GET(req: NextRequest) {
         "SELECT nama, nip, email FROM employees"
       );
 
+      const gatesRows = await queryAll<{ code: string; status: string }>(
+        "SELECT code, status FROM decision_gates"
+      );
+      const gatesPassedAll =
+        ["A", "B", "C", "D"].every((c) =>
+          gatesRows.some((g) => g.code === c && g.status === "TERPENUHI")
+        );
+
+      const lastModifierRow = await queryOne<{ updated_by: number | null }>(
+        "SELECT updated_by FROM fgd_qualitative_themes WHERE deleted_at IS NULL AND updated_by IS NOT NULL ORDER BY id DESC LIMIT 1"
+      );
+      const reviewers = await queryAll<{ id: number }>(
+        "SELECT id FROM users WHERE is_active = 1 AND COALESCE(is_reviewer, 0) = 1"
+      );
+      const hasDistinctReviewer = reviewers.some(
+        (r) => r.id !== (lastModifierRow?.updated_by ?? null)
+      );
+
       modelInput = {
         generatedAtIso: new Date().toISOString(),
         settings,
@@ -121,6 +139,8 @@ export async function GET(req: NextRequest) {
         themes,
         priorityIssues,
         piiDirectory,
+        gatesPassedAll,
+        hasDistinctReviewer,
       };
     }
 

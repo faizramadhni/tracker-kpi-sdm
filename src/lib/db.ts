@@ -422,6 +422,30 @@ const SCHEMA_STATEMENTS: string[] = [
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+  `CREATE TABLE IF NOT EXISTS fgd_session_access (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    user_id INT NOT NULL,
+    role_in_session VARCHAR(30) NOT NULL CHECK (role_in_session IN ('FASILITATOR', 'NOTULEN', 'ANALIS')),
+    assigned_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_fgd_access_session_user (session_id, user_id),
+    CONSTRAINT fk_fgd_access_session FOREIGN KEY (session_id) REFERENCES fgd_sessions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_fgd_access_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS fgd_session_exclusions (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    user_id INT NOT NULL,
+    reason TEXT NOT NULL,
+    excluded_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_fgd_excl_session_user (session_id, user_id),
+    CONSTRAINT fk_fgd_excl_session FOREIGN KEY (session_id) REFERENCES fgd_sessions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_fgd_excl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
   `CREATE TABLE IF NOT EXISTS survey_import_metadata (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     round VARCHAR(10) NOT NULL,
@@ -501,11 +525,17 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureColumn(pool, "fgd_questions", "evidence_note_sdm_only", "TEXT NULL");
   await ensureUniqueIndex(pool, "fgd_questions", "uq_fgd_questions_code", "code");
 
+  await ensureColumn(pool, "users", "is_reviewer", "TINYINT NOT NULL DEFAULT 0");
+
   await ensureColumn(pool, "fgd_sessions", "plan_code", "VARCHAR(30) NULL");
   await ensureColumn(pool, "fgd_sessions", "audio_consent_all", "TINYINT NOT NULL DEFAULT 0");
   await ensureColumn(pool, "fgd_sessions", "recording_deleted_at", "VARCHAR(30) NULL");
   await ensureColumn(pool, "fgd_sessions", "is_simulation", "TINYINT NOT NULL DEFAULT 0");
   await ensureColumn(pool, "fgd_transcripts", "extra_mask_words", "TEXT NULL");
+  await ensureColumn(pool, "fgd_transcripts", "version", "INT NOT NULL DEFAULT 1");
+  await ensureColumn(pool, "fgd_transcripts", "is_current", "TINYINT NOT NULL DEFAULT 1");
+  await ensureColumn(pool, "fgd_transcripts", "retention_until", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "fgd_transcripts", "recording_deleted_at", "VARCHAR(30) NULL");
 
   await ensureColumn(pool, "fgd_qualitative_themes", "sticker_count", "INT NOT NULL DEFAULT 0");
   await ensureColumn(pool, "fgd_qualitative_themes", "impact_note", "TEXT NULL");
@@ -521,6 +551,11 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureColumn(pool, "fgd_qualitative_themes", "quote_approved", "TINYINT NOT NULL DEFAULT 0");
   await ensureColumn(pool, "fgd_qualitative_themes", "linked_survey_items", "VARCHAR(255) NULL");
   await ensureColumn(pool, "fgd_qualitative_themes", "is_simulation", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_qualitative_themes", "theme_status", "VARCHAR(20) NOT NULL DEFAULT 'Draf'");
+  await ensureColumn(pool, "fgd_qualitative_themes", "updated_by", "INT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "reviewed_by", "INT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "deleted_at", "DATETIME NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "deleted_by", "INT NULL");
 
   await ensureColumn(pool, "priority_issues", "golongan", "VARCHAR(10) NULL");
   await ensureColumn(pool, "priority_issues", "start_date", "VARCHAR(30) NULL");

@@ -8,7 +8,7 @@ export async function GET() {
   if (errorResponse) return errorResponse;
 
   const users = await queryAll(
-    "SELECT id, username, name, role, job_title, is_active, created_at FROM users ORDER BY id ASC"
+    "SELECT id, username, name, role, job_title, is_active, COALESCE(is_reviewer, 0) as is_reviewer, created_at FROM users ORDER BY id ASC"
   );
 
   return NextResponse.json({ users });
@@ -101,8 +101,9 @@ export async function PATCH(req: NextRequest) {
       role: UserRole;
       job_title: string;
       is_active: number;
+      is_reviewer: number;
     }>(
-      "SELECT id, username, name, role, job_title, is_active FROM users WHERE id = ?",
+      "SELECT id, username, name, role, job_title, is_active, COALESCE(is_reviewer, 0) as is_reviewer FROM users WHERE id = ?",
       [id]
     );
 
@@ -148,11 +149,23 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    await execute("UPDATE users SET role = ?, is_active = ? WHERE id = ?", [
-      nextRole,
-      nextActive,
-      id,
-    ]);
+    if (body.is_reviewer !== undefined && !isActualSuperAdmin) {
+      return NextResponse.json(
+        { error: "Hanya Super Admin yang dapat mengatur status Peninjau (is_reviewer)." },
+        { status: 403 }
+      );
+    }
+    const nextReviewer =
+      body.is_reviewer !== undefined
+        ? body.is_reviewer
+          ? 1
+          : 0
+        : existing.is_reviewer;
+
+    await execute(
+      "UPDATE users SET role = ?, is_active = ?, is_reviewer = ? WHERE id = ?",
+      [nextRole, nextActive, nextReviewer, id]
+    );
 
     await logAudit({
       userId: currentUser.userId,
@@ -161,9 +174,9 @@ export async function PATCH(req: NextRequest) {
       action: "UPDATE",
       entityType: "USER",
       entityId: id,
-      summary: `Mengubah akun ${existing.username} (${existing.name}): peran ${existing.role} -> ${nextRole}, status ${nextActive ? "Aktif" : "Nonaktif"}`,
-      oldValue: { role: existing.role, is_active: existing.is_active },
-      newValue: { role: nextRole, is_active: nextActive },
+      summary: `Mengubah akun ${existing.username} (${existing.name}): peran ${existing.role} -> ${nextRole}, status ${nextActive ? "Aktif" : "Nonaktif"}, peninjau ${nextReviewer}`,
+      oldValue: { role: existing.role, is_active: existing.is_active, is_reviewer: existing.is_reviewer },
+      newValue: { role: nextRole, is_active: nextActive, is_reviewer: nextReviewer },
     });
 
     return NextResponse.json({ ok: true });
