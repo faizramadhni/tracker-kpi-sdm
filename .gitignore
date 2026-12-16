@@ -15,6 +15,18 @@
 /data/*.db-wal
 /data/*.db-shm
 /data/uploads/
+/data/
+/uploads/
+/exports/
+/scratch/
+/fixtures/real/
+/tests/fixtures/real/
+
+# Berkas hasil ekspor & data di root
+/*.pdf
+/*.docx
+/*.xlsx
+/*.csv
 
 # Misc
 .DS_Store

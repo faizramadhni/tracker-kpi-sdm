@@ -39,3 +39,11 @@ Aplikasi web internal **Bidang SDM Yayasan Dar el-Iman** untuk mengelola seluruh
 2. Buka menu **11. Register & Audit Log** (`/audit-log`).
 3. Klik tombol **Tambah Pengguna**, isi `username`, `nama lengkap`, `peran`, `jabatan`, dan `kata sandi awal`, lalu klik **Simpan Pengguna**.
 4. Seluruh penambahan pengguna dan perubahan data otomatis tercatat pada tabel `audit_logs`.
+
+## Batasan Penyamaran Transkrip FGD
+Penyamaran otomatis (`anonymizeTranscriptText` di `src/lib/fgd-transcript-analyzer.ts`) menyamarkan email, nomor telepon Indonesia, NIP, panggilan bergelar (`Ustadz/Ustadzah/Ust./Bapak/Ibu/Pak/Bu + nama`), nama lengkap dari `employees` (aktif & nonaktif), token nama `>= 4` huruf, serta daftar kata tambahan per sesi (`extra_mask_words`).
+
+**Batasan yang perlu diperhatikan**:
+- Nama panggilan, inisial, atau alias di luar tabel `employees` dan `extra_mask_words` tidak dijamin 100% terdeteksi; staf SDM tetap wajib memeriksa hasil anonimisasi sebelum menyetujui kutipan (`quote_approved = 1`).
+- Kata atau panggilan `<= 3` huruf (misalnya `"Ali"`, `"Nur"`, `"Edi"`) **tidak** disamarkan bila berdiri sendiri agar tidak merusak kata umum Bahasa Indonesia, kecuali didahului gelar (`Ustadz Ali`), cocok persis dengan nama lengkap terdaftar, atau dimasukkan secara manual ke `extra_mask_words`.
+- Kata umum yang berbunyi seperti nama tidak disamarkan bila tidak terdaftar di `employees` dan tidak didahului gelar.

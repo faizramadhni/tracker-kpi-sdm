@@ -305,6 +305,10 @@ export function renderPdfReport(
       "Kelengkapan Kolom Wajib",
       `${model.meta.missingRequiredCount} dari ${model.meta.totalRequiredCount} kolom wajib belum terisi`,
     ],
+    [
+      "Sumber N Resmi",
+      `${model.section4.officialN ?? BELUM_TERSEDIA} (${model.meta.nSourceLabel})`,
+    ],
   ];
   y = cy;
   drawTable(
@@ -316,6 +320,12 @@ export function renderPdfReport(
     10
   );
 
+  if (model.meta.nMismatchWarning) {
+    drawBodyParagraph(model.meta.nMismatchWarning, {
+      badge: "PERINGATAN",
+      color: AMBER_TEXT,
+    });
+  }
   if (model.meta.statusBlockedReason) {
     drawBodyParagraph(model.meta.statusBlockedReason, {
       badge: "PERINGATAN",

@@ -280,6 +280,8 @@ export interface ReportModel {
     shortHash8: string;
     missingRequiredCount: number;
     totalRequiredCount: number;
+    nSourceLabel: string;
+    nMismatchWarning: string | null;
     sectionBadges: Record<number, DataStatusBadge>;
   };
   parameters: {
@@ -580,9 +582,39 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
 
   const totalRespondentsN =
     input.surveyMetadata?.total_respondents ??
-    input.surveyRespondedCount ??
     overallRow?.respondent_count ??
+    input.surveyRespondedCount ??
     0;
+
+  const nSourceLabel =
+    input.surveyMetadata?.total_respondents !== undefined &&
+    input.surveyMetadata?.total_respondents !== null
+      ? "survey_import_metadata (total_respondents)"
+      : overallRow?.respondent_count !== undefined
+      ? "survey_aggregate_results (baris Keseluruhan)"
+      : input.surveyRespondedCount !== null
+      ? "employees (survey_p1_filled = 1)"
+      : BELUM_TERSEDIA;
+
+  const aggNForCompare =
+    input.surveyMetadata?.total_respondents ?? overallRow?.respondent_count ?? null;
+  const empFilledNForCompare = input.surveyRespondedCount;
+  let nMismatchWarning: string | null = null;
+  if (
+    aggNForCompare !== null &&
+    empFilledNForCompare !== null &&
+    aggNForCompare !== empFilledNForCompare
+  ) {
+    nMismatchWarning = `Peringatan rekonsiliasi N (T3): sumber agregat mencatat N=${aggNForCompare} (${nSourceLabel}) sedangkan penanda employees.survey_p1_filled=1 mencatat N=${empFilledNForCompare} (selisih ${Math.abs(
+      aggNForCompare - empFilledNForCompare
+    )}).`;
+    if (requestedStatus === "Final") {
+      finalStatus = "Draf";
+      statusBlockedReason = statusBlockedReason
+        ? `${statusBlockedReason} Selain itu, terdapat selisih N antar sumber (${aggNForCompare} vs ${empFilledNForCompare}).`
+        : `Status Final diblokir karena terdapat selisih N antar sumber (${aggNForCompare} vs ${empFilledNForCompare}).`;
+    }
+  }
 
   const complete25N = input.surveyMetadata?.complete_25_count ?? null;
   const satisfiedOfficialCount =
@@ -1179,6 +1211,8 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       shortHash8: "",
       missingRequiredCount,
       totalRequiredCount,
+      nSourceLabel,
+      nMismatchWarning,
       sectionBadges,
     },
     parameters: {

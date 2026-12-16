@@ -122,6 +122,7 @@ export default function FgdTranscriptAnalysisPanel({
   const [teamConsensus, setTeamConsensus] = useState("SEBAGIAN");
   const [teamUrgency, setTeamUrgency] = useState("3");
   const [teamNotes, setTeamNotes] = useState("");
+  const [extraMaskWords, setExtraMaskWords] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [activeTranscriptId, setActiveTranscriptId] = useState<number | null>(
     transcripts[0]?.id ?? null
@@ -169,6 +170,9 @@ export default function FgdTranscriptAnalysisPanel({
       fd.append("team_consensus_level", teamConsensus);
       fd.append("team_urgency_score", teamUrgency);
       fd.append("team_observation_notes", teamNotes);
+      if (extraMaskWords.trim()) {
+        fd.append("extra_mask_words", extraMaskWords.trim());
+      }
       if (file) {
         fd.append("file", file);
       }
@@ -186,16 +190,19 @@ export default function FgdTranscriptAnalysisPanel({
         return;
       }
 
+      const bd = json.maskBreakdown || {};
+      const bdText = `email:${bd.email || 0}, telp:${bd.phone || 0}, gelar+nama:${bd.honorificName || 0}, NIP:${bd.nip || 0}, nama:${bd.fullName || 0}, sebagian:${bd.partialName || 0}, tambahan:${bd.extraWords || 0}`;
       onNotify(
         `Transkrip dianalisis (${json.analysis?.word_count || 0} kata, ${
           json.piiMaskedCount || 0
-        } identitas disamarkan). ${
+        } identitas disamarkan [${bdText}]). ${
           json.autoSavedThemesCount || 0
         } tema otomatis masuk ke Peringkat & Matriks Tema.`
       );
       setFile(null);
       setRawText("");
       setTeamNotes("");
+      setExtraMaskWords("");
       if (json.transcriptId) {
         setActiveTranscriptId(Number(json.transcriptId));
       }
@@ -482,10 +489,22 @@ export default function FgdTranscriptAnalysisPanel({
                   Catatan Observasi Lapangan Tim (Moderator / Notulis)
                 </label>
                 <textarea
-                  rows={6}
+                  rows={5}
                   value={teamNotes}
                   onChange={(e) => setTeamNotes(e.target.value)}
                   placeholder="Contoh: Peserta tampak paling emosional saat membahas beban administrasi wali kelas; mayoritas mengangguk setuju saat isu jadwal piket dibahas..."
+                  className="ui-input px-3 py-2 text-[12px] bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                  Daftar Kata/Panggilan Tambahan untuk Disamarkan (Opsional, pisahkan koma)
+                </label>
+                <input
+                  type="text"
+                  value={extraMaskWords}
+                  onChange={(e) => setExtraMaskWords(e.target.value)}
+                  placeholder="Mis. Bang Adi, Mbak Nur, Gedung A"
                   className="ui-input px-3 py-2 text-[12px] bg-white"
                 />
               </div>

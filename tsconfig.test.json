@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "outDir": "C:/Users/HRD/.gemini/antigravity/brain/ffd90e84-ec4c-4e79-b69d-96208cd49e94/scratch/test-dist"
+  },
+  "include": [
+    "tests/**/*.ts",
+    "src/lib/**/*.ts",
+    "src/app/api/**/*.ts",
+    "scripts/reconcile-t3.ts"
+  ]
+}

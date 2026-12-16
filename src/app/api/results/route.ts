@@ -86,7 +86,7 @@ export async function GET() {
     ...dUnit.visible,
     ...dLevel.visible,
     ...dUnitLevel.visible,
-  ].map((r) => ({ ...r, suppressed: false, suppression_label: null }));
+  ];
   const hasSuppressed =
     dGlobal.hasSuppressed || dUnit.hasSuppressed || dLevel.hasSuppressed || dUnitLevel.hasSuppressed;
   const suppressionNotice = hasSuppressed ? GENERIC_SUPPRESSION_MESSAGE : null;

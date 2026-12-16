@@ -257,10 +257,17 @@ export async function renderDocxReport(
           "Kelengkapan Kolom Wajib",
           `${model.meta.missingRequiredCount} dari ${model.meta.totalRequiredCount} kolom wajib belum terisi`,
         ],
+        [
+          "Sumber N Resmi",
+          `${model.section4.officialN ?? BELUM_TERSEDIA} (${model.meta.nSourceLabel})`,
+        ],
       ]
     )
   );
 
+  if (model.meta.nMismatchWarning) {
+    children.push(makeBody(model.meta.nMismatchWarning, { badge: "PERINGATAN", color: "8A5A12" }));
+  }
   if (model.meta.statusBlockedReason) {
     children.push(makeBody(model.meta.statusBlockedReason, { badge: "PERINGATAN", color: RED_HEX }));
   }
