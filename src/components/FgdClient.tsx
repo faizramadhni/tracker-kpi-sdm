@@ -584,6 +584,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
         proposed_solution: editTSolution || null,
         linked_survey_items: editTLinkedItems || null,
         quote_approved: editTQuoteApproved,
+        reason: window.prompt("Alasan perubahan tema (wajib, min. 3 karakter):") || "Pembaruan analisis tema oleh Admin SDM",
       }),
     });
     const data = await res.json();
@@ -597,9 +598,15 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   }
 
   async function handleDeleteTheme(t: FgdTheme) {
-    if (!confirm(`Hapus analisis tema "${t.theme_category}" dari ${t.group_name}?`)) return;
+    const reason = window.prompt(
+      `Alasan menghapus tema "${t.theme_category}" dari ${t.group_name} (wajib, min. 3 karakter):`
+    );
+    if (!reason || reason.trim().length < 3) return;
     setMsg("");
-    const res = await fetch(`/api/fgd?type=theme&id=${t.id}`, { method: "DELETE" });
+    const res = await fetch(
+      `/api/fgd?type=theme&id=${t.id}&reason=${encodeURIComponent(reason.trim())}`,
+      { method: "DELETE" }
+    );
     const data = await res.json();
     if (!res.ok) {
       setMsg(data.error || "Gagal menghapus analisis tema.");

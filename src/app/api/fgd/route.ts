@@ -241,6 +241,7 @@ export async function GET(req: NextRequest) {
       FROM fgd_qualitative_themes t
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
+      WHERE t.deleted_at IS NULL
       ORDER BY COALESCE(t.relevance_score, 0) DESC, t.id DESC
     `
   );
@@ -758,6 +759,14 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.type === "theme") {
+      const reason = String(body.reason || "").trim();
+      if (reason.length < 3) {
+        return NextResponse.json(
+          { error: "Alasan pengeditan tema wajib diisi (minimal 3 karakter)." },
+          { status: 400 }
+        );
+      }
+
       const sessionId = Number(body.session_id);
       const themeCategory = String(body.theme_category || "").trim();
       const frequency = Math.max(1, Number(body.frequency || 1));
@@ -1022,6 +1031,14 @@ export async function PATCH(req: NextRequest) {
         nextThemeStatus = "Dianalisis";
       }
 
+      const reason = String(body.reason || "").trim();
+      if (reason.length < 3) {
+        return NextResponse.json(
+          { error: "Alasan pengeditan tema wajib diisi (minimal 3 karakter)." },
+          { status: 400 }
+        );
+      }
+
       const sessionId = Number(body.session_id);
       const themeCategory = String(body.theme_category || "").trim();
       const frequency = Math.max(1, Number(body.frequency || 1));
@@ -1122,7 +1139,18 @@ export async function PATCH(req: NextRequest) {
         action: "UPDATE",
         entityType: "FGD_THEME",
         entityId: id,
-        summary: `Mengedit analisis tema kualitatif #${id} (${themeCategory}, ${stickerCount} stiker, skor ${relevanceScore})`,
+        summary: `Mengedit analisis tema kualitatif #${id} (${themeCategory}, status: ${nextThemeStatus})`,
+        reason,
+        oldValue: {
+          theme_category: existing.theme_category,
+          theme_status: existing.theme_status,
+        },
+        newValue: {
+          theme_category: themeCategory,
+          theme_status: nextThemeStatus,
+          action_category: actionCat,
+          csi_dimension: csiDimension,
+        },
       });
       return NextResponse.json({ ok: true, relevance_score: relevanceScore });
     }
@@ -1156,14 +1184,36 @@ export async function DELETE(req: NextRequest) {
           { status: 403 }
         );
       }
-      const existing = await queryOne<{ theme_category: string }>(
-        "SELECT theme_category FROM fgd_qualitative_themes WHERE id = ?",
+      const reason = String(searchParams.get("reason") || "").trim();
+      if (reason.length < 3) {
+        return NextResponse.json(
+          { error: "Alasan penghapusan tema wajib diisi (minimal 3 karakter)." },
+          { status: 400 }
+        );
+      }
+      const existing = await queryOne<{
+        theme_category: string;
+        theme_status: string | null;
+      }>(
+        "SELECT theme_category, COALESCE(theme_status, 'Draf') as theme_status FROM fgd_qualitative_themes WHERE id = ? AND deleted_at IS NULL",
         [id]
       );
-      await execute("DELETE FROM fgd_qualitative_themes WHERE id = ?", [id]);
+      if (!existing) {
+        return NextResponse.json({ error: "Tema tidak ditemukan." }, { status: 404 });
+      }
+      if (existing.theme_status === "Final") {
+        return NextResponse.json(
+          { error: "Tema berstatus Final tidak dapat dihapus." },
+          { status: 403 }
+        );
+      }
+      await execute(
+        "UPDATE fgd_qualitative_themes SET deleted_at = NOW(), deleted_by = ? WHERE id = ?",
+        [user.userId, id]
+      );
       if (existing?.theme_category) {
         const distinctSessions = await queryAll<{ session_id: number }>(
-          "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?)",
+          "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?) AND deleted_at IS NULL",
           [existing.theme_category]
         );
         if (distinctSessions.length < 2) {

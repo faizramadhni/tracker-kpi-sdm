@@ -104,7 +104,7 @@ export async function GET() {
       FROM fgd_qualitative_themes t
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
-      WHERE COALESCE(t.quote_approved, 0) = 1
+      WHERE COALESCE(t.quote_approved, 0) = 1 AND t.deleted_at IS NULL
     `
   );
 

@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
          FROM fgd_qualitative_themes t
          JOIN fgd_sessions s ON t.session_id = s.id
          JOIN fgd_job_groups g ON s.group_id = g.id
+         WHERE t.deleted_at IS NULL
          ORDER BY COALESCE(t.relevance_score, 0) DESC, t.id DESC`
       );
 

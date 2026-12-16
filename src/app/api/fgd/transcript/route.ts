@@ -204,60 +204,42 @@ export async function POST(req: NextRequest) {
       urgencyScore: teamUrgencyScore,
     });
 
-    const existing = await queryOne<{ id: number }>(
-      "SELECT id FROM fgd_transcripts WHERE session_id = ? ORDER BY id DESC LIMIT 1",
+    const existing = await queryOne<{ id: number; version: number }>(
+      "SELECT id, COALESCE(version, 1) as version FROM fgd_transcripts WHERE session_id = ? AND COALESCE(is_current, 1) = 1 ORDER BY id DESC LIMIT 1",
       [sessionId]
     );
 
-    let transcriptId: number;
+    const nextVersion = existing ? Number(existing.version) + 1 : 1;
     if (existing) {
       await execute(
-        `UPDATE fgd_transcripts
-         SET source_filename = ?, anonymized_text = ?, pii_masked_count = ?,
-             word_count = ?, segment_count = ?, analysis_json = ?,
-             team_observation_notes = ?, team_consensus_level = ?, team_urgency_score = ?,
-             extra_mask_words = ?, uploaded_by = ?, updated_at = NOW()
-         WHERE id = ?`,
-        [
-          sourceFilename,
-          anonymizedText,
-          maskedCount,
-          analysis.word_count,
-          analysis.segment_count,
-          JSON.stringify(analysis),
-          teamObservationNotes || null,
-          teamConsensusLevel,
-          teamUrgencyScore,
-          extraMaskWordsRaw || null,
-          user.name,
-          existing.id,
-        ]
+        "UPDATE fgd_transcripts SET is_current = 0 WHERE session_id = ?",
+        [sessionId]
       );
-      transcriptId = existing.id;
-    } else {
-      const res = await execute(
-        `INSERT INTO fgd_transcripts
-         (session_id, source_filename, anonymized_text, pii_masked_count, word_count,
-          segment_count, analysis_json, team_observation_notes, team_consensus_level,
-          team_urgency_score, extra_mask_words, uploaded_by, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-        [
-          sessionId,
-          sourceFilename,
-          anonymizedText,
-          maskedCount,
-          analysis.word_count,
-          analysis.segment_count,
-          JSON.stringify(analysis),
-          teamObservationNotes || null,
-          teamConsensusLevel,
-          teamUrgencyScore,
-          extraMaskWordsRaw || null,
-          user.name,
-        ]
-      );
-      transcriptId = Number(res.insertId);
     }
+
+    const res = await execute(
+      `INSERT INTO fgd_transcripts
+       (session_id, source_filename, anonymized_text, pii_masked_count, word_count,
+        segment_count, analysis_json, team_observation_notes, team_consensus_level,
+        team_urgency_score, extra_mask_words, version, is_current, uploaded_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, NOW())`,
+      [
+        sessionId,
+        sourceFilename,
+        anonymizedText,
+        maskedCount,
+        analysis.word_count,
+        analysis.segment_count,
+        JSON.stringify(analysis),
+        teamObservationNotes || null,
+        teamConsensusLevel,
+        teamUrgencyScore,
+        extraMaskWordsRaw || null,
+        nextVersion,
+        user.name,
+      ]
+    );
+    const transcriptId = Number(res.insertId);
 
     // Sumber Primer: Otomatis sinkronkan kandidat tema dari transkrip ke fgd_qualitative_themes
     // Hapus tema otomatis sebelumnya pada sesi yang sama agar re-upload tidak menduplikasi (tema MANUAL tetap aman)
