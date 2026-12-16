@@ -6,6 +6,7 @@ import {
   anonymizeTranscriptText,
   calculateThemeRelevanceScore,
   extractTranscriptTextFromBuffer,
+  splitTranscriptSegments,
   type EmployeeIdentity,
 } from "@/lib/fgd-transcript-analyzer";
 
@@ -247,6 +248,14 @@ export async function POST(req: NextRequest) {
       ]
     );
     const transcriptId = Number(res.insertId);
+
+    const segments = splitTranscriptSegments(anonymizedText);
+    for (const seg of segments) {
+      await execute(
+        "INSERT INTO fgd_transcript_segments (transcript_id, seq, text) VALUES (?, ?, ?)",
+        [transcriptId, seg.seq, seg.text]
+      );
+    }
 
     // Sumber Primer: Otomatis sinkronkan kandidat tema dari transkrip ke fgd_qualitative_themes
     // Hapus tema otomatis sebelumnya pada sesi yang sama agar re-upload tidak menduplikasi (tema MANUAL tetap aman)

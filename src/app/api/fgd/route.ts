@@ -9,7 +9,12 @@ import {
 } from "@/lib/fgd-selection";
 import { calculateThemeRelevanceScore } from "@/lib/fgd-transcript-analyzer";
 import { sanitizePiiFromText } from "@/lib/report-model";
-import { normalizeThemeStatus, resolveThemeStatusAfterEdit } from "@/lib/fgd-governance";
+import {
+  normalizeThemeStatus,
+  resolveThemeStatusAfterEdit,
+  parseThemeEvidence,
+  hasThemeEvidence,
+} from "@/lib/fgd-governance";
 import {
   computeCrossSessionThemeRanking,
   isThemeCompleteForApproval,
@@ -1103,6 +1108,26 @@ export async function PATCH(req: NextRequest) {
       const nextImpact = body.impact_note ? String(body.impact_note).trim() : null;
       const nextRootCause = body.root_cause_note ? String(body.root_cause_note).trim() : null;
       const nextSolution = body.proposed_solution ? String(body.proposed_solution).trim() : null;
+      const nextPerbedaan = body.perbedaan_pendapat ? String(body.perbedaan_pendapat).trim() : null;
+      const keyakinanRaw = body.keyakinan ? String(body.keyakinan).trim().toUpperCase() : null;
+      const nextKeyakinan =
+        keyakinanRaw && ["TINGGI", "SEDANG", "RENDAH"].includes(keyakinanRaw)
+          ? keyakinanRaw
+          : null;
+      const nextKeyakinanAlasan = body.keyakinan_alasan
+        ? String(body.keyakinan_alasan).trim()
+        : null;
+      const parsedEvidence = parseThemeEvidence(body.bukti);
+      const nextBuktiJson =
+        parsedEvidence.segments.length > 0 || parsedEvidence.cards.length > 0
+          ? JSON.stringify(parsedEvidence)
+          : body.bukti !== undefined
+          ? null
+          : undefined;
+      const nextAnalysisSource =
+        body.analysis_source && ["MANUAL", "AI_DRAFT"].includes(String(body.analysis_source).toUpperCase())
+          ? String(body.analysis_source).toUpperCase()
+          : undefined;
 
       if (nextThemeStatus === "DISETUJUI") {
         const comp = isThemeCompleteForApproval({
@@ -1115,6 +1140,15 @@ export async function PATCH(req: NextRequest) {
           return NextResponse.json(
             {
               error: `Tema berstatus "Belum digali" (${comp.missingFields.join(", ")}) tidak dapat disetujui.`,
+            },
+            { status: 400 }
+          );
+        }
+        if (!hasThemeEvidence(parsedEvidence)) {
+          return NextResponse.json(
+            {
+              error:
+                "Persetujuan analisis tema mensyaratkan minimal satu bukti rujukan (nomor segmen atau nomor kartu).",
             },
             { status: 400 }
           );
@@ -1165,10 +1199,15 @@ export async function PATCH(req: NextRequest) {
       await execute(
         `UPDATE fgd_qualitative_themes
          SET session_id = ?, theme_category = ?, frequency = ?, sticker_count = ?,
-             anonymized_quote = ?, impact_note = ?, root_cause_note = ?,
-             proposed_solution = ?, action_category = ?, is_strong_theme = ?,
+             anonymized_quote = ?, situasi = COALESCE(?, situasi),
+             impact_note = ?, root_cause_note = ?,
+             proposed_solution = ?, perbedaan_pendapat = COALESCE(?, perbedaan_pendapat),
+             keyakinan = COALESCE(?, keyakinan), keyakinan_alasan = COALESCE(?, keyakinan_alasan),
+             bukti = COALESCE(?, bukti),
+             analysis_source = COALESCE(?, analysis_source),
+             action_category = ?, is_strong_theme = ?,
              csi_dimension = ?, team_urgency_score = ?, consensus_level = ?,
-             relevance_score = ?,
+             relevance_score = 0,
              quote_approved = COALESCE(?, quote_approved),
              linked_survey_items = COALESCE(?, linked_survey_items),
              theme_status = ?,
@@ -1180,15 +1219,20 @@ export async function PATCH(req: NextRequest) {
           frequency,
           stickerCount,
           String(body.anonymized_quote || "").trim(),
-          body.impact_note ? String(body.impact_note).trim() : null,
-          body.root_cause_note ? String(body.root_cause_note).trim() : null,
-          body.proposed_solution ? String(body.proposed_solution).trim() : null,
+          nextSituasi,
+          nextImpact,
+          nextRootCause,
+          nextSolution,
+          nextPerbedaan,
+          nextKeyakinan,
+          nextKeyakinanAlasan,
+          nextBuktiJson ?? null,
+          nextAnalysisSource ?? null,
           actionCat && ["A", "B", "C", "D"].includes(actionCat) ? actionCat : null,
           isStrongTheme,
           csiDimension,
           teamUrgencyScore,
           consensusLevel,
-          relevanceScore,
           body.quote_approved !== undefined ? (body.quote_approved ? 1 : 0) : null,
           body.linked_survey_items !== undefined
             ? String(body.linked_survey_items || "").trim() || null

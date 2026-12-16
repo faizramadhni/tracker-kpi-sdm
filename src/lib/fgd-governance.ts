@@ -65,3 +65,39 @@ export function evaluateAdminFinalApproval(
     approvalNote: null,
   };
 }
+
+export interface ThemeEvidenceRef {
+  segments: number[];
+  cards: number[];
+}
+
+export function parseThemeEvidence(raw: unknown): ThemeEvidenceRef {
+  if (!raw) return { segments: [], cards: [] };
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { segments: [], cards: [] };
+    }
+  }
+  if (typeof parsed !== "object" || parsed === null) {
+    return { segments: [], cards: [] };
+  }
+  const obj = parsed as { segments?: unknown; cards?: unknown };
+  const toNums = (arr: unknown): number[] =>
+    Array.isArray(arr)
+      ? Array.from(
+          new Set(arr.map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0))
+        )
+      : [];
+  return {
+    segments: toNums(obj.segments),
+    cards: toNums(obj.cards),
+  };
+}
+
+export function hasThemeEvidence(raw: unknown): boolean {
+  const ev = parseThemeEvidence(raw);
+  return ev.segments.length + ev.cards.length >= 1;
+}

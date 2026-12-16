@@ -545,6 +545,17 @@ export function calculateThemeRelevanceScore(params: {
   return stickers + crossBonus;
 }
 
+export function splitTranscriptSegments(
+  anonymizedText: string
+): Array<{ seq: number; text: string }> {
+  const normalized = anonymizedText.replace(/\r\n/g, "\n").trim();
+  const rawSegments = normalized
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 15);
+  return rawSegments.map((text, idx) => ({ seq: idx + 1, text }));
+}
+
 export function analyzeFgdTranscript(
   anonymizedText: string,
   teamInput?: {
@@ -557,10 +568,7 @@ export function analyzeFgdTranscript(
   const wordCount = words.length;
 
   // Pecah menjadi segmen bermakna (berdasarkan baris atau kalimat)
-  const rawSegments = normalized
-    .split(/\n+|(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 15);
+  const rawSegments = splitTranscriptSegments(normalized).map((s) => s.text);
 
   const consensusLevel = (teamInput?.consensusLevel || "SEBAGIAN").toUpperCase();
   const urgencyScore = Math.min(5, Math.max(1, Number(teamInput?.urgencyScore || 3)));

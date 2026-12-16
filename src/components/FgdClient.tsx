@@ -15,6 +15,9 @@ import FgdTranscriptAnalysisPanel, {
   type FgdTranscriptItem,
   type RankedThemeItem,
 } from "./FgdTranscriptAnalysisPanel";
+import FgdThemeUnifiedEditorModal, {
+  type ThemeEditorItem,
+} from "./FgdThemeUnifiedEditorModal";
 import type {
   EmployeeCandidate,
   GroupRecommendationResult,
@@ -367,6 +370,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
 
   // Edit tema state (khusus ADMIN / SUPER_ADMIN)
   const [editingThemeId, setEditingThemeId] = useState<number | null>(null);
+  const [unifiedEditingTheme, setUnifiedEditingTheme] = useState<ThemeEditorItem | null>(null);
   const [editTSessionId, setEditTSessionId] = useState("");
   const [editTCat, setEditTCat] = useState(THEME_CATEGORIES[0]);
   const [editTCsiDim, setEditTCsiDim] = useState(DIMENSIONS[0]);
@@ -3174,9 +3178,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => startEditTheme(t)}
+                                    onClick={() => setUnifiedEditingTheme(t as unknown as ThemeEditorItem)}
                                     className="p-1.5 rounded-[6px] border border-[#E7E7E5] bg-white text-[#737373] hover:text-[#191919] hover:border-[#191919] transition-colors"
-                                    title="Edit analisis tema"
+                                    title="Editor terpadu analisis & bukti"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
@@ -3202,6 +3206,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           )}
         </>
       )}
+      <FgdThemeUnifiedEditorModal
+        theme={unifiedEditingTheme}
+        onClose={() => setUnifiedEditingTheme(null)}
+        onSaved={() => loadData()}
+        onNotify={(m) => setMsg(m)}
+      />
     </div>
   );
 }
