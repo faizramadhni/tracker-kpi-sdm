@@ -51,11 +51,28 @@ export interface FgdTranscriptItem {
 export interface RankedThemeItem {
   theme_category: string;
   session_count: number;
-  total_frequency: number;
-  total_stickers: number;
-  avg_urgency: number;
-  composite_score: number;
-  is_strong_theme: boolean;
+  total_sessions?: number;
+  presence_label?: string;
+  total_cards?: number;
+  cards_green?: number;
+  cards_yellow?: number;
+  cards_blue?: number;
+  mention_count?: number;
+  mention_note?: string;
+  has_all_stickers?: boolean;
+  stickers_by_session?: Array<{
+    session_id: number;
+    plan_code: string;
+    stickers: number;
+    tradeoff_votes: number;
+    cards_total: number;
+    has_sticker_data: boolean;
+    status_note: string;
+  }>;
+  ranking_status?: "FINAL" | "SEMENTARA";
+  is_priority?: boolean;
+  priority_label?: string;
+  is_strong_theme?: boolean;
   csi_dimensions: string[];
   action_categories: string[];
   sample_quote: string;
@@ -71,7 +88,7 @@ export interface AppliedThemeCandidate {
   proposed_solution: string;
   team_urgency_score: string;
   consensus_level: string;
-  source_type: "TRIANGULASI";
+  source_type: "TRANSKRIP_OBSERVASI";
 }
 
 interface SessionOption {
@@ -301,22 +318,20 @@ export default function FgdTranscriptAnalysisPanel({
                     <span className="text-[13px] font-semibold text-[#191919]">
                       #{idx + 1} {rt.theme_category}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#292929] text-white text-[11px] font-semibold tabular-nums">
-                      Skor {rt.composite_score}
+                    <span className="px-2 py-0.5 rounded bg-[#F7F7F5] text-[#191919] border border-[#E5E5E0] text-[10px] font-semibold">
+                      {rt.priority_label || (rt.is_priority ? "Prioritas" : "Saran")}
                     </span>
                   </div>
+                  <div className="text-[11px] text-[#527DA8] font-medium">
+                    {rt.presence_label || `muncul di ${rt.session_count} sesi`} • {rt.total_cards ?? 0} kartu
+                  </div>
                   <div className="flex flex-wrap gap-1">
-                    {rt.is_strong_theme && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#EAF3EE] text-[#2F6F4E] border border-[#C6E0D1] text-[10px] font-medium">
-                        Tema Kuat
-                      </span>
-                    )}
                     {rt.csi_dimensions.map((d) => (
                       <span
                         key={d}
                         className="px-1.5 py-0.5 rounded bg-[#EFF4F8] text-[#527DA8] border border-[#D2E0EC] text-[10px] font-medium"
                       >
-                        CSI: {d}
+                        Aspek: {d}
                       </span>
                     ))}
                     {rt.action_categories.map((ac) => (
@@ -328,14 +343,24 @@ export default function FgdTranscriptAnalysisPanel({
                       </span>
                     ))}
                   </div>
-                  <p className="text-[11px] text-[#737373] italic leading-relaxed">
-                    &quot;{rt.sample_quote}&quot;
-                  </p>
+                  {rt.sample_quote && (
+                    <p className="text-[11px] text-[#737373] italic leading-relaxed">
+                      &quot;{rt.sample_quote}&quot;
+                    </p>
+                  )}
+                  {rt.stickers_by_session && rt.stickers_by_session.length > 0 && (
+                    <div className="text-[10px] text-[#555] space-y-0.5 pt-1">
+                      {rt.stickers_by_session.map((ss) => (
+                        <div key={ss.session_id} className="flex justify-between">
+                          <span>{ss.plan_code}</span>
+                          <span>{ss.status_note}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="pt-2 border-t border-[#EEEEEC] flex items-center justify-between text-[11px] text-[#737373] tabular-nums">
-                  <span>{rt.session_count} sesi</span>
-                  <span>{rt.total_stickers} stiker • {rt.total_frequency}x</span>
-                  <span>Urgensi {rt.avg_urgency}/5</span>
+                <div className="pt-2 border-t border-[#EEEEEC] flex items-center justify-between text-[10px] text-[#737373] tabular-nums">
+                  <span>{rt.mention_count ?? 0} sebutan ({rt.mention_note || "tidak memengaruhi peringkat"})</span>
                 </div>
               </div>
             ))}
@@ -645,7 +670,7 @@ export default function FgdTranscriptAnalysisPanel({
                                 {cand.theme_category}
                               </span>
                               <span className="text-[11px] font-medium text-[#527DA8] bg-[#EFF4F8] border border-[#D2E0EC] px-2 py-0.5 rounded tabular-nums">
-                                {cand.mention_count}x sebutan • Skor {cand.preliminary_score}
+                                {cand.mention_count} sebutan (info sekunder)
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-1 text-[10px]">
@@ -716,7 +741,7 @@ export default function FgdTranscriptAnalysisPanel({
                                     ),
                                     consensus_level:
                                       activeTranscript.team_consensus_level || "SEBAGIAN",
-                                    source_type: "TRIANGULASI",
+                                    source_type: "TRANSKRIP_OBSERVASI",
                                   })
                                 }
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#191919] text-white text-[11px] font-medium hover:bg-[#333333] transition-colors"

@@ -4,27 +4,11 @@ import { execute, logAudit, queryAll, queryOne } from "@/lib/db";
 import { calculateRetentionUntil } from "@/lib/retention";
 
 /**
- * Daftar pengingat retensi bagi Peninjau (is_reviewer = 1) atau SUPER_ADMIN / ADMIN.
+ * Daftar pengingat retensi bagi SUPER_ADMIN / ADMIN.
  */
 export async function GET() {
-  const { user, errorResponse } = await requireApiUser();
-  if (errorResponse || !user) return errorResponse;
-
-  const userRow = await queryOne<{ is_reviewer: number }>(
-    "SELECT COALESCE(is_reviewer, 0) as is_reviewer FROM users WHERE id = ?",
-    [user.userId]
-  );
-  const isAuthorized =
-    user.role === "SUPER_ADMIN" ||
-    user.role === "ADMIN" ||
-    Number(userRow?.is_reviewer || 0) === 1;
-
-  if (!isAuthorized) {
-    return NextResponse.json(
-      { error: "Hanya Peninjau atau Admin yang dapat melihat pengingat retensi." },
-      { status: 403 }
-    );
-  }
+  const { errorResponse } = await requireApiUser(["ADMIN"]);
+  if (errorResponse) return errorResponse;
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const reminders = await queryAll(

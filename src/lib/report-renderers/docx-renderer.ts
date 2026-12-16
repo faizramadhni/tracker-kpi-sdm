@@ -5,59 +5,40 @@ import {
   Footer,
   Header,
   HeadingLevel,
-  ImageRun,
   Packer,
-  PageBreak,
   PageNumber,
   Paragraph,
-  ShadingType,
   Table,
   TableCell,
-  TableOfContents,
   TableRow,
   TextRun,
   WidthType,
 } from "docx";
-import {
-  BELUM_DIGALI,
-  BELUM_DITETAPKAN,
-  BELUM_TERSEDIA,
-  ReportModel,
-  formatNumberId,
-  formatPctId,
-} from "../report-model";
+import { ReportModel, FgdReportThemeDetail } from "../report-model";
 import { GeneratedReportCharts } from "../report-charts";
 
 const NAVY_HEX = "1B365D";
-const SLATE_HEX = "222A35";
-const MUTED_HEX = "525C6A";
-const ZEBRA_HEX = "F5F7FA";
-const BORDER_HEX = "D0D6DE";
-const RED_HEX = "9B2C2C";
-const RED_BG_HEX = "FEF2F2";
+const TEXT_HEX = "1A1A1A";
+const GRAY_HEX = "555555";
+const RULE_HEX = "CCCCCC";
 
-const DEFAULT_BORDERS = {
-  top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  bottom: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  left: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  insideVertical: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
+const HORIZONTAL_ONLY_BORDERS = {
+  top: { style: BorderStyle.SINGLE, size: 4, color: RULE_HEX },
+  bottom: { style: BorderStyle.SINGLE, size: 4, color: RULE_HEX },
+  left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+  right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+  insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: RULE_HEX },
+  insideVertical: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
 };
 
 function makeHeading1(text: string): Paragraph {
   return new Paragraph({
     heading: HeadingLevel.HEADING_1,
     keepNext: true,
-    spacing: { before: 240, after: 100 },
+    spacing: { before: 240, after: 120, line: 276 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: NAVY_HEX } },
     children: [
-      new TextRun({
-        text,
-        bold: true,
-        font: "Arial",
-        size: 28, // 14 pt
-        color: NAVY_HEX,
-      }),
+      new TextRun({ text, bold: true, font: "Arial", size: 28, color: NAVY_HEX }),
     ],
   });
 }
@@ -66,72 +47,72 @@ function makeHeading2(text: string): Paragraph {
   return new Paragraph({
     heading: HeadingLevel.HEADING_2,
     keepNext: true,
-    spacing: { before: 160, after: 80 },
+    spacing: { before: 180, after: 80, line: 276 },
+    children: [
+      new TextRun({ text, bold: true, font: "Arial", size: 24, color: NAVY_HEX }),
+    ],
+  });
+}
+
+function makePara(text: string, opts?: { italic?: boolean; muted?: boolean; bold?: boolean }): Paragraph {
+  const isMissing = text.trim().toLowerCase() === "belum tersedia";
+  return new Paragraph({
+    spacing: { after: 120, line: 276 }, // 6pt after, 1.15 line height
     children: [
       new TextRun({
         text,
-        bold: true,
         font: "Arial",
-        size: 24, // 12 pt
-        color: NAVY_HEX,
+        size: 22, // 11pt
+        bold: opts?.bold,
+        italics: opts?.italic || isMissing,
+        color: opts?.muted || isMissing ? GRAY_HEX : TEXT_HEX,
       }),
     ],
   });
 }
 
-function makeBody(text: string, opts?: { badge?: string; color?: string; italic?: boolean }): Paragraph {
-  const runs: TextRun[] = [];
-  if (opts?.badge) {
-    runs.push(
-      new TextRun({
-        text: `[${opts.badge.toUpperCase()}] `,
-        bold: true,
-        font: "Arial",
-        size: 21, // 10.5 pt
-        color: NAVY_HEX,
-      })
-    );
-  }
-  runs.push(
-    new TextRun({
-      text,
-      font: "Arial",
-      size: 21, // 10.5 pt
-      color: opts?.color || SLATE_HEX,
-      italics: opts?.italic,
-    })
-  );
+function makeLabeledPara(label: string, value: string): Paragraph {
+  const isMissing = !value || value.trim().toLowerCase() === "belum tersedia";
   return new Paragraph({
-    spacing: { after: 80 },
-    children: runs,
+    spacing: { after: 100, line: 276 },
+    children: [
+      new TextRun({ text: `${label}: `, font: "Arial", size: 22, bold: true, color: TEXT_HEX }),
+      new TextRun({
+        text: isMissing ? "belum tersedia" : value,
+        font: "Arial",
+        size: 22,
+        italics: isMissing,
+        color: isMissing ? GRAY_HEX : TEXT_HEX,
+      }),
+    ],
   });
 }
 
-function makeStyledTable(
+function makeMinimalTable(
   headers: string[],
   rows: string[][],
   rightAlignCols: number[] = []
-): Table {
+): Paragraph | Table {
+  if (rows.length === 0) return makePara("belum tersedia", { italic: true, muted: true });
+
   const headerRow = new TableRow({
     tableHeader: true,
     cantSplit: true,
     children: headers.map(
       (h, idx) =>
         new TableCell({
-          shading: { fill: NAVY_HEX, type: ShadingType.CLEAR },
+          borders: {
+            top: { style: BorderStyle.SINGLE, size: 6, color: TEXT_HEX },
+            bottom: { style: BorderStyle.SINGLE, size: 6, color: TEXT_HEX },
+            left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+            right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+          },
           children: [
             new Paragraph({
-              alignment: rightAlignCols.includes(idx)
-                ? AlignmentType.RIGHT
-                : AlignmentType.LEFT,
+              alignment: rightAlignCols.includes(idx) ? AlignmentType.RIGHT : AlignmentType.LEFT,
+              spacing: { before: 40, after: 40 },
               children: [
-                new TextRun({
-                  text: h,
-                  bold: true,
-                  font: "Arial",
-                  size: 19,
-                  color: "FFFFFF",
-                }),
+                new TextRun({ text: h, font: "Arial", size: 20, bold: true, color: TEXT_HEX }),
               ],
             }),
           ],
@@ -140,38 +121,23 @@ function makeStyledTable(
   });
 
   const dataRows = rows.map(
-    (r, rIdx) =>
+    (r) =>
       new TableRow({
         cantSplit: true,
-        children: r.map((val, cIdx) => {
-          const isUnset =
-            val.includes(BELUM_DITETAPKAN) || val.includes(BELUM_TERSEDIA);
+        children: r.map((cell, idx) => {
+          const isMissing = String(cell || "").trim().toLowerCase() === "belum tersedia";
           return new TableCell({
-            shading: isUnset
-              ? { fill: RED_BG_HEX, type: ShadingType.CLEAR }
-              : rIdx % 2 === 1
-              ? { fill: ZEBRA_HEX, type: ShadingType.CLEAR }
-              : undefined,
-            borders: isUnset
-              ? {
-                  top: { style: BorderStyle.SINGLE, size: 8, color: RED_HEX },
-                  bottom: { style: BorderStyle.SINGLE, size: 8, color: RED_HEX },
-                  left: { style: BorderStyle.SINGLE, size: 8, color: RED_HEX },
-                  right: { style: BorderStyle.SINGLE, size: 8, color: RED_HEX },
-                }
-              : undefined,
             children: [
               new Paragraph({
-                alignment: rightAlignCols.includes(cIdx)
-                  ? AlignmentType.RIGHT
-                  : AlignmentType.LEFT,
+                alignment: rightAlignCols.includes(idx) ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                spacing: { before: 40, after: 40 },
                 children: [
                   new TextRun({
-                    text: val,
-                    bold: isUnset,
+                    text: String(cell ?? ""),
                     font: "Arial",
-                    size: 18,
-                    color: isUnset ? RED_HEX : SLATE_HEX,
+                    size: 20,
+                    italics: isMissing,
+                    color: isMissing ? GRAY_HEX : TEXT_HEX,
                   }),
                 ],
               }),
@@ -183,481 +149,226 @@ function makeStyledTable(
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: DEFAULT_BORDERS,
+    borders: HORIZONTAL_ONLY_BORDERS,
     rows: [headerRow, ...dataRows],
   });
 }
 
-export async function renderDocxReport(
-  model: ReportModel,
-  charts: GeneratedReportCharts
-): Promise<Buffer> {
-  const children: Array<Paragraph | Table | TableOfContents> = [];
-
-  // ==================== SAMPUL ====================
-  if (model.meta.watermarkText) {
-    children.push(
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { after: 120 },
-        children: [
-          new TextRun({
-            text: `*** ${model.meta.watermarkText} ***`,
-            bold: true,
-            font: "Arial",
-            size: 24,
-            color: RED_HEX,
-          }),
-        ],
-      })
-    );
-  }
-
-  children.push(
+function renderThemeBlocks(t: FgdReportThemeDetail, idx: number): Paragraph[] {
+  const markers: string[] = [];
+  if (t.isDraftUnapproved) markers.push("draf, belum disetujui");
+  if (t.isMappingUnconfirmed) markers.push("pemetaan usulan");
+  const suffix = markers.length > 0 ? ` [${markers.join("; ")}]` : "";
+  const out: Paragraph[] = [
     new Paragraph({
-      spacing: { before: 200, after: 80 },
+      keepNext: true,
+      spacing: { before: 120, after: 60, line: 276 },
       children: [
         new TextRun({
-          text: `YAYASAN DAR EL-IMAN  |  KPI ${model.meta.kpiCode}`,
-          bold: true,
+          text: `${idx + 1}. ${t.themeName}${suffix}`,
           font: "Arial",
           size: 22,
-          color: NAVY_HEX,
-        }),
-      ],
-    }),
-    new Paragraph({
-      spacing: { after: 120 },
-      children: [
-        new TextRun({
-          text: model.meta.title.toUpperCase(),
           bold: true,
-          font: "Arial",
-          size: 36,
           color: NAVY_HEX,
         }),
       ],
     }),
-    makeBody(`Siklus Tahun Anggaran: ${model.meta.cycle}`, { color: MUTED_HEX }),
-    makeStyledTable(
-      ["Atribut Dokumen", "Keterangan"],
-      [
-        ["Kode KPI", model.meta.kpiCode],
-        ["Nomor Versi", model.meta.version],
-        ["Tanggal Snapshot", model.meta.snapshotDate],
-        ["Tanggal Ekspor", model.meta.generatedDate],
-        ["Status Dokumen", model.meta.status],
-        ["Penyusun", model.meta.author],
-        ["Peninjau", model.meta.reviewer],
-        [
-          "Status Data",
-          model.meta.hasSimulationData ? "SURVEI NYATA + FGD SIMULASI" : "SURVEI NYATA + FGD NYATA",
-        ],
-        [
-          "Kelengkapan Kolom Wajib",
-          `${model.meta.missingRequiredCount} dari ${model.meta.totalRequiredCount} kolom wajib belum terisi`,
-        ],
-        [
-          "Sumber N Resmi",
-          `${model.section4.officialN ?? BELUM_TERSEDIA} (${model.meta.nSourceLabel})`,
-        ],
-      ]
-    )
-  );
-
-  if (model.meta.nMismatchWarning) {
-    children.push(makeBody(model.meta.nMismatchWarning, { badge: "PERINGATAN", color: "8A5A12" }));
-  }
-  if (model.meta.statusBlockedReason) {
-    children.push(makeBody(model.meta.statusBlockedReason, { badge: "PERINGATAN", color: RED_HEX }));
-  }
-
-  // ==================== DAFTAR ISI OTOMATIS ====================
-  children.push(
-    new Paragraph({ children: [new PageBreak()] }),
-    makeHeading1("DAFTAR ISI"),
-    new TableOfContents("Daftar Isi", {
-      hyperlink: true,
-      headingStyleRange: "1-2",
-    }),
-    new Paragraph({ children: [new PageBreak()] })
-  );
-
-  // ==================== 1. RINGKASAN EKSEKUTIF ====================
-  children.push(
-    makeHeading1(`1. RINGKASAN EKSEKUTIF [${model.meta.sectionBadges[1]}]`),
-    ...(model.section1.isIndicative
-      ? [
-          makeBody(
-            `Status Capaian: INDIKATIF — Response rate valid belum memenuhi ambang minimum (${model.parameters.minResponseRateDisplay}).`,
-            { badge: "INDIKATIF", color: "8A5A12" }
-          ),
-        ]
-      : []),
-    makeStyledTable(
-      ["Metrik Utama", "Nilai & N", "Keterangan", "Sumber & Rumus"],
-      model.section1.cards.map((c) => [
-        c.label,
-        c.valueDisplay,
-        c.subtext,
-        `${c.trace.sourceTable} (${c.trace.snapshotDate}) | ${c.trace.formula}`,
-      ]),
-      [1]
+    makePara(
+      `Cakupan: ${t.presenceLabel} | Total kartu: ${t.totalCards} | Stiker per sesi: ${t.stickersPerSession} | Keyakinan: ${t.keyakinan}`,
+      { muted: true }
     ),
-    makeHeading2("Tiga Temuan Utama"),
-    ...model.section1.keyFindings.map((kf) => makeBody(kf.text, { badge: kf.badge })),
-    makeHeading2("Keputusan yang Diminta"),
-    ...(model.section1.decisionsRequested.length === 0
-      ? [makeBody("BELUM ADA KEPUTUSAN DIAJUKAN", { color: "8A5A12" })]
-      : [
-          makeStyledTable(
-            ["Keputusan", "Opsi", "Biaya", "Risiko", "Rekomendasi", "Batas Waktu"],
-            model.section1.decisionsRequested.map((d) => [
-              d.decision,
-              d.options,
-              d.cost,
-              d.risk,
-              d.recommendation,
-              d.deadline,
-            ]),
-            [2]
-          ),
-        ])
-  );
-
-  // ==================== 2. TUJUAN DAN RUANG LINGKUP ====================
-  children.push(
-    makeHeading1(`2. TUJUAN DAN RUANG LINGKUP [${model.meta.sectionBadges[2]}]`),
-    makeHeading2("Pertanyaan yang Dijawab Laporan Ini"),
-    ...model.section2.answeredQuestions.map((q) => makeBody(`• ${q}`, { badge: "Fakta" })),
-    makeHeading2("Hal yang Tidak Dijawab Laporan Ini"),
-    ...model.section2.unansweredQuestions.map((q) => makeBody(`• ${q}`, { color: MUTED_HEX }))
-  );
-
-  // ==================== 3. METODOLOGI DAN KUALITAS DATA ====================
-  children.push(
-    makeHeading1(`3. METODOLOGI DAN KUALITAS DATA [${model.meta.sectionBadges[3]}]`),
-    makeStyledTable(
-      ["Komponen Metodologi & Kualitas Data", "Nilai / Keterangan"],
-      [
-        ["Definisi Pegawai Puas", model.section3.definitionFormula],
-        ["Instrumen Survei", model.section3.instrumentDesc],
-        ["Populasi Pegawai Aktif", model.section3.populationN !== null ? formatNumberId(model.section3.populationN, 0) : BELUM_TERSEDIA],
-        ["Tanggal Snapshot", model.section3.snapshotDate],
-        ["Total Responden Survei", formatNumberId(model.section3.totalRespondentsN, 0)],
-        ["Responden 25 Butir Lengkap", model.section3.complete25N !== null ? formatNumberId(model.section3.complete25N, 0) : BELUM_TERSEDIA],
-        ["Response Rate Valid", formatPctId(model.section3.validResponseRatePct, model.section3.complete25N ?? model.section3.totalRespondentsN)],
-        ["Data Hilang (Tanpa Data Butir)", model.section3.missingItemCount !== null ? formatNumberId(model.section3.missingItemCount, 0) : BELUM_TERSEDIA],
-        ["Duplikat Terdeteksi", model.section3.duplicateCount !== null ? formatNumberId(model.section3.duplicateCount, 0) : BELUM_TERSEDIA],
-        ["Cakupan FGD", model.section3.fgdCoverageText],
-        ["Level Terwakili FGD", model.section3.representedLevels.join(", ") || BELUM_TERSEDIA],
-        ["Level Belum Terwakili FGD", model.section3.unrepresentedLevels.join(", ") || "Semua terwakili"],
-        ["Sesi Tanpa Transkrip", String(model.section3.sessionsWithoutTranscriptCount)],
-        ["Penekanan Sel Kecil", model.section3.hasSuppressedGroups ? "Aktif (kelompok N < 5 tidak ditampilkan)" : "Tidak ada"],
-      ]
-    )
-  );
-
-  // ==================== 4. HASIL SURVEI ====================
-  children.push(
-    makeHeading1(`4. HASIL SURVEI [${model.meta.sectionBadges[4]}]`),
-    makeStyledTable(
-      ["Indikator Utama Survei", "Capaian", "Keterangan"],
-      [
-        ["% Puas Resmi (CSI >= 80%)", formatPctId(model.section4.officialSatisfiedPct, model.section4.officialN), `Snapshot ${model.meta.snapshotDate}`],
-        ["Batas Bawah (Terhadap Pegawai Aktif)", formatPctId(model.section4.lowerBoundPct, model.section4.lowerBoundN), "Non-responden dihitung belum puas"],
-      ],
-      [1]
-    )
-  );
-
-  if (charts.dimensionBarChartPng) {
-    children.push(
-      new Paragraph({
-        spacing: { before: 120, after: 120 },
-        children: [
-          new ImageRun({
-            type: "png",
-            data: charts.dimensionBarChartPng,
-            transformation: { width: 520, height: 220 },
-            altText: {
-              name: "Grafik Dimensi CSI",
-              title: "Grafik Persentase Puas per Dimensi",
-              description: charts.dimensionBarAltText,
-            },
-          }),
-        ],
-      })
-    );
+  ];
+  if (t.suggestedNearestAspect) {
+    out.push(makeLabeledPara("Saran aspek terdekat", t.suggestedNearestAspect));
   }
-
-  children.push(
-    makeHeading2("Tabel Capaian per Dimensi"),
-    makeStyledTable(
-      ["Dimensi", "N", "% Puas (>= 4,0)", "Rata-rata Skor (1-5)", "Selisih ke 80 (poin)"],
-      model.section4.dimensions.map((d) => [
-        d.dimension,
-        String(d.n),
-        d.suppressed ? "Disembunyikan (N<5)" : formatPctId(d.satisfiedPct),
-        d.suppressed ? "-" : formatNumberId(d.avgScoreScale5, 2),
-        d.suppressed || d.gapToTargetPts === null
-          ? "-"
-          : `${d.gapToTargetPts > 0 ? "+" : ""}${formatNumberId(d.gapToTargetPts, 1)}`,
-      ]),
-      [1, 2, 3, 4]
-    )
-  );
-
-  if (charts.histogramChartPng) {
-    children.push(
-      new Paragraph({
-        spacing: { before: 120, after: 120 },
-        children: [
-          new ImageRun({
-            type: "png",
-            data: charts.histogramChartPng,
-            transformation: { width: 520, height: 200 },
-            altText: {
-              name: "Histogram Sebaran CSI",
-              title: "Histogram Sebaran CSI Responden",
-              description: charts.histogramAltText,
-            },
-          }),
-        ],
-      })
-    );
-  }
-
-  children.push(makeBody(model.section4.suppressedNote, { badge: "Fakta", color: MUTED_HEX }));
-
-  if (model.section4.byLevel.length > 0) {
-    children.push(
-      makeHeading2("Capaian per Level Jabatan"),
-      makeStyledTable(
-        ["Level Jabatan", "N", "% Puas", "Rata-rata CSI"],
-        model.section4.byLevel.map((g) => [
-          g.name,
-          String(g.n),
-          formatPctId(g.satisfiedPct),
-          formatPctId(g.avgCsiPct),
-        ]),
-        [1, 2, 3]
-      )
-    );
-  }
-
-  if (model.section4.byUnit.length > 0) {
-    children.push(
-      makeHeading2("Capaian per Unit Kerja"),
-      makeStyledTable(
-        ["Unit Kerja", "N", "% Puas", "Rata-rata CSI"],
-        model.section4.byUnit.map((g) => [
-          g.name,
-          String(g.n),
-          formatPctId(g.satisfiedPct),
-          formatPctId(g.avgCsiPct),
-        ]),
-        [1, 2, 3]
-      )
-    );
-  }
-
-  // ==================== 5. TEMUAN FGD PER TEMA ====================
-  children.push(makeHeading1(`5. TEMUAN FGD PER TEMA [${model.meta.sectionBadges[5]}]`));
-  if (model.section5.cards.length === 0) {
-    children.push(makeBody(BELUM_TERSEDIA));
+  out.push(makeLabeledPara("Situasi", t.situasi));
+  out.push(makeLabeledPara("Dampak", t.dampak));
+  out.push(makeLabeledPara("Akar masalah", t.akarMasalah));
+  out.push(makeLabeledPara("Perbedaan pendapat", t.perbedaanPendapat));
+  if (t.quotes.length > 0) {
+    t.quotes.forEach((q, qi) => out.push(makePara(`Kutipan ${qi + 1}: "${q}"`, { italic: true })));
   } else {
-    for (const c of model.section5.cards) {
-      children.push(
-        makeHeading2(`${c.id}. ${c.themeName}`),
-        makeStyledTable(
-          ["Aspek Tema", "Rincian"],
-          [
-            ["Dimensi & Butir Survei", `${c.dimension} (${c.linkedSurveyItems})`],
-            ["Frekuensi Sesi & Status", `Muncul di ${c.sessionsAppeared} dari ${c.totalSessions} sesi | ${c.triangulationStatus}`],
-            ["[Fakta] Situasi", c.situation],
-            ["Dampak", c.impact],
-            ["Akar Masalah", c.rootCause],
-            ["[Rekomendasi] Usulan", c.proposal],
-            ["Kutipan Disetujui", `"${c.approvedQuote}"`],
-          ]
-        )
-      );
-    }
+    out.push(makePara("Kutipan yang disetujui: belum tersedia", { italic: true, muted: true }));
   }
+  return out;
+}
 
-  // ==================== 6. TRIANGULASI ====================
-  children.push(
-    makeHeading1(`6. TRIANGULASI: PENYANDINGAN HASIL SURVEI DAN TEMUAN FGD [${model.meta.sectionBadges[6]}]`),
-    makeStyledTable(
-      ["Tema FGD", "Dimensi", "Capaian Survei", "Status Triangulasi", "Catatan Penyandingan"],
-      model.section6.rows.map((r) => [
-        r.themeName,
-        r.dimension,
-        r.dimensionSatisfiedPct !== null ? formatPctId(r.dimensionSatisfiedPct, r.dimensionN) : BELUM_TERSEDIA,
-        r.status,
-        r.notes,
+export async function renderDocxReport(
+  model: ReportModel,
+  _charts?: GeneratedReportCharts
+): Promise<Buffer> {
+  const f = model.fgdReport;
+  const statusLabel = model.meta.hasSimulationData
+    ? `SIMULASI | ${model.meta.status}`
+    : model.meta.approvalNote
+    ? `${model.meta.status} (${model.meta.approvalNote})`
+    : model.meta.status;
+
+  const children: Array<Paragraph | Table> = [
+    new Paragraph({
+      spacing: { after: 80, line: 276 },
+      children: [
+        new TextRun({ text: f.title, font: "Arial", size: 28, bold: true, color: NAVY_HEX }),
+      ],
+    }),
+    makePara(
+      `KPI: ${model.meta.kpiCode} | Siklus: ${model.meta.cycle} | Tanggal Snapshot: ${model.meta.snapshotDate} | Status: ${statusLabel}`,
+      { muted: true }
+    ),
+
+    makeHeading1("1. Ringkasan"),
+    makeLabeledPara(
+      "Cakupan FGD",
+      `${f.section1Summary.sessionCoverageText} (${f.section1Summary.totalParticipants} peserta)`
+    ),
+    makeHeading2("Temuan Utama"),
+    ...(f.section1Summary.topFindings.length === 0
+      ? [makePara("belum tersedia", { italic: true, muted: true })]
+      : f.section1Summary.topFindings.map((tf, idx) =>
+          makePara(
+            `${idx + 1}. ${tf.themeName}${tf.isDraftUnapproved ? " [draf, belum disetujui]" : ""} (${tf.presenceLabel}; keyakinan: ${tf.confidence}) — ${tf.summaryText}`
+          )
+        )),
+    makeHeading2("Keputusan yang Diminta"),
+    ...(f.section1Summary.decisionsRequested.length === 0
+      ? [makePara("belum ada keputusan diajukan", { italic: true, muted: true })]
+      : [
+          makeMinimalTable(
+            ["Keputusan", "Opsi & Risiko", "Batas Waktu"],
+            f.section1Summary.decisionsRequested.map((d) => [
+              `${d.isi}${d.isDraftUnapproved ? " [draf, belum disetujui]" : ""}`,
+              d.opsiDanRisiko,
+              d.batasWaktu,
+            ])
+          ),
+        ]),
+
+    makeHeading1("2. Dasar dan Metode"),
+    makeLabeledPara("Rujukan angka resmi survei", f.section2BasisMethod.surveyRefSetting),
+    makeLabeledPara(
+      "Sumber & Tanggal Snapshot",
+      `${f.section2BasisMethod.surveySource} (${f.section2BasisMethod.snapshotDate}); N = ${f.section2BasisMethod.nDisplay}`
+    ),
+    makeLabeledPara(
+      "Rumus & Definisi Puas",
+      `${f.section2BasisMethod.csiFormula}; ${f.section2BasisMethod.satisfiedDef}`
+    ),
+    makeHeading2("Capaian Survei Putaran 1 per Aspek"),
+    makeMinimalTable(
+      ["Aspek", "N", "% Puas (>= 4,0)", "Rata-rata Skor"],
+      f.section2BasisMethod.aspectRows.map((ar) => [
+        ar.aspek,
+        ar.nDisplay,
+        ar.satisfiedPctDisplay,
+        ar.avgScoreDisplay,
+      ]),
+      [1, 2, 3]
+    ),
+    makeLabeledPara("Metode FGD", f.section2BasisMethod.fgdMethodDesc),
+    makeHeading2("Sumber Data per Sesi"),
+    makeMinimalTable(
+      ["Kode Sesi", "Kelompok Level", "Peserta", "Sumber Data"],
+      f.section2BasisMethod.sessionDataSources.map((s) => [
+        s.code,
+        s.level,
+        String(s.participantCount),
+        s.sourcesLabel,
       ]),
       [2]
-    )
-  );
-
-  // ==================== 7. PRIORITAS ====================
-  children.push(
-    makeHeading1(`7. PRIORITAS INTERVENSI (MATRIKS 5 KRITERIA) [${model.meta.sectionBadges[7]}]`),
-    makeBody(
-      `Bobot kriteria: Dampak (${model.section7.weights.impact * 100}%), Urgensi (${model.section7.weights.urgency * 100}%), Biaya (${model.section7.weights.cost * 100}%), Risiko (${model.section7.weights.risk * 100}%), Kelayakan (${model.section7.weights.feasibility * 100}%). Maksimal 5 item berlabel "Prioritas".`,
-      { badge: "Fakta" }
     ),
-    makeStyledTable(
-      ["#", "Topik / Masalah", "Dampak", "Urgensi", "Biaya", "Risiko", "Layak", "Total", "Label"],
-      model.section7.rows.map((r) => [
-        String(r.rank),
-        r.topic,
-        String(r.impact),
-        String(r.urgency),
-        String(r.cost),
-        String(r.risk),
-        String(r.feasibility),
-        formatNumberId(r.weightedTotal, 2),
-        r.label,
-      ]),
-      [0, 2, 3, 4, 5, 6, 7]
-    )
-  );
 
-  // ==================== 8. KARTU INTERVENSI ====================
-  children.push(makeHeading1(`8. KARTU INTERVENSI [${model.meta.sectionBadges[8]}]`));
-  if (model.section8.cards.length === 0) {
-    children.push(makeBody(BELUM_TERSEDIA));
-  } else {
-    for (const ic of model.section8.cards) {
-      children.push(
-        makeHeading2(`${ic.code}: ${ic.problemStatement}`),
-        makeStyledTable(
-          ["Atribut Intervensi", "Rincian"],
-          [
-            ["Bukti Pendukung", ic.evidence],
-            ["Akar Masalah", ic.rootCause === BELUM_DIGALI ? BELUM_DIGALI : ic.rootCause],
-            ["Intervensi", ic.intervention],
-            ["Golongan (A–D)", ic.golongan],
-            ["PIC (Satu Jabatan)", ic.pic],
-            ["Tanggal Mulai", ic.startDate],
-            ["Tanggal Selesai", ic.endDate],
-            ["Dependensi", ic.dependencies],
-            ["Estimasi Anggaran", ic.estimatedBudgetDisplay],
-            ["Output", ic.output],
-            ["Indikator Hasil", ic.outcomeIndicator],
-            ["Metode Evaluasi", ic.evalMethod],
-            ["Rujukan Renstra", ic.renstraRef],
-          ]
-        )
-      );
-    }
-  }
+    makeHeading1("3. Hasil FGD per Aspek"),
+    ...f.section3ByAspect.aspects.flatMap((asp) => [
+      makeHeading2(
+        `${asp.aspectName} (N=${asp.surveyNDisplay}, % Puas=${asp.surveySatisfiedPctDisplay}, Skor=${asp.surveyAvgScoreDisplay})`
+      ),
+      ...(asp.themes.length === 0
+        ? [makePara("Belum ada tema terpetakan pada aspek ini.", { italic: true, muted: true })]
+        : asp.themes.flatMap((t, idx) => renderThemeBlocks(t, idx))),
+    ]),
+    makeHeading2("Kelompok Bahasan Lainnya"),
+    ...(f.section3ByAspect.otherTopics.length === 0
+      ? [makePara("Tidak ada tema di luar enam aspek utama.", { muted: true })]
+      : f.section3ByAspect.otherTopics.flatMap((t, idx) => renderThemeBlocks(t, idx))),
 
-  // ==================== 9. RENCANA AKSI DUA JALUR ====================
-  children.push(
-    makeHeading1(`9. RENCANA AKSI DUA JALUR [${model.meta.sectionBadges[9]}]`),
-    makeHeading2("Jalur 1: Sebelum Putaran 2"),
-    makeStyledTable(
-      ["Program", "Gol.", "PIC", "Mulai", "Selesai", "Kuartal Fiskal", "Terukur P2?", "Indikator"],
-      model.section9.track1PreP2.length > 0
-        ? model.section9.track1PreP2.map((a) => [
-            a.program,
-            a.golongan,
-            a.pic,
-            a.startDate,
-            a.endDate,
-            a.fiscalQuarter,
-            a.measurableInRound2,
-            a.indicator,
-          ])
-        : [[BELUM_TERSEDIA, BELUM_DITETAPKAN, BELUM_DITETAPKAN, BELUM_DITETAPKAN, BELUM_DITETAPKAN, BELUM_DITETAPKAN, BELUM_DITETAPKAN, BELUM_DITETAPKAN]]
-    ),
-    makeHeading2("Jalur 2: RAPB / Renstra (Baseline Tahun Berikutnya)"),
-    makeStyledTable(
-      ["Program", "Gol.", "PIC", "Kuartal Fiskal", "Anggaran", "Keterangan Baseline"],
-      model.section9.track2RapbRenstra.length > 0
-        ? model.section9.track2RapbRenstra.map((a) => [
-            a.program,
-            a.golongan,
-            a.pic,
-            a.fiscalQuarter,
-            a.budgetDisplay,
-            a.indicator,
-          ])
-        : [[BELUM_TERSEDIA, BELUM_DITETAPKAN, BELUM_DITETAPKAN, BELUM_DITETAPKAN, BELUM_DITETAPKAN, BELUM_DITETAPKAN]],
-      [4]
-    )
-  );
-
-  // ==================== 10. RISIKO, KETERBATASAN, KESIMPULAN, LAMPIRAN ====================
-  children.push(
-    makeHeading1(`10. RISIKO, KETERBATASAN, KESIMPULAN, DAN LAMPIRAN [${model.meta.sectionBadges[10]}]`),
-    makeHeading2("Risiko & Keterbatasan Otomatis"),
-    ...[...model.section10.limitations, ...model.section10.risks].map((l) =>
-      makeBody(`• ${l}`, { badge: "Fakta" })
-    ),
-    makeHeading2("Kesimpulan"),
-    ...model.section10.conclusions.map((c) => makeBody(c.text, { badge: c.badge })),
-    makeHeading2("Lampiran A: Pemetaan Tema ke Butir Survei"),
-    makeStyledTable(
-      ["Tema FGD", "Dimensi CSI", "Butir Survei Terkait"],
-      model.section10.appendices.themeToItemMapping.map((m) => [
-        m.themeName,
-        m.dimension,
-        m.linkedItems,
+    makeHeading1("4. Perbandingan Antar Kelompok"),
+    makeMinimalTable(
+      ["Tema", ...f.section4CrossGroupMatrix.sessionCodes],
+      f.section4CrossGroupMatrix.rows.map((r) => [
+        r.themeName,
+        ...r.cells.map((c) => (c.present ? `Ya (${c.stickerDisplay})` : "-")),
       ])
     ),
-    makeHeading2("Lampiran B: Daftar Sesi FGD (Kode Sesi)"),
-    makeStyledTable(
-      ["Kode Sesi", "Tanggal", "Status Sesi", "Transkrip", "Status Data"],
-      model.section10.appendices.sessionList.map((s) => [
-        s.code,
-        s.date,
-        s.status,
-        s.hasTranscript ? "Tersedia" : BELUM_TERSEDIA,
-        s.dataLabel,
-      ])
-    ),
-    makeHeading2("Lampiran C: Glosarium & Riwayat Versi"),
-    makeStyledTable(
-      ["Istilah / Versi", "Definisi / Catatan"],
+
+    makeHeading1("5. Hubungan dengan Survei"),
+    makeMinimalTable(
+      ["Status", "Tema", "Aspek", "Bukti Pembanding"],
       [
-        ...model.section10.appendices.glossary.map((g) => [g.term, g.definition]),
-        ...model.section10.appendices.versionHistory.map((v) => [
-          `${v.version} (${v.date} - ${v.status})`,
-          v.note,
-        ]),
+        ...f.section5SurveyRelation.aligned.map((x) => ["Sejalan (DIDUKUNG_DATA)", x.themeName, x.aspek, x.bukti]),
+        ...f.section5SurveyRelation.notAligned.map((x) => ["Tidak sejalan (BELUM_DIDUKUNG)", x.themeName, x.aspek, x.bukti]),
+        ...f.section5SurveyRelation.untestable.map((x) => ["Belum dapat diuji (BELUM_DAPAT_DIUJI)", x.themeName, x.aspek, x.bukti]),
       ]
-    )
-  );
+    ),
+
+    makeHeading1("6. Proses dan Observasi Tim SDM"),
+    ...(f.section6SdmObservations.available
+      ? [
+          makeMinimalTable(
+            ["Kode Sesi", "Konsensus Tim", "Status Catatan"],
+            f.section6SdmObservations.rows.map((r) => [r.sessionCode, r.consensusLevel, r.noteStatus])
+          ),
+        ]
+      : [makePara("tidak tersedia", { italic: true, muted: true })]),
+
+    makeHeading1("7. Saran Tindak Lanjut"),
+    makeMinimalTable(
+      ["Aspek", "Saran Tindak Lanjut", "Gol.", "Tipe", "Bidang Terlibat"],
+      f.section7FollowUp.recommendations.map((r) => [
+        r.aspek,
+        `${r.isi}${r.isDraftUnapproved ? " [draf, belum disetujui]" : ""}`,
+        r.golongan,
+        r.tipe,
+        r.bidangTerlibat,
+      ])
+    ),
+    makeLabeledPara("Serah Terima", f.section7FollowUp.handoverNote),
+
+    makeHeading1("8. Keterbatasan dan Lampiran"),
+    makeHeading2("Keterbatasan"),
+    ...f.section8LimitationsAppendices.limitations.map((l, idx) => makePara(`${idx + 1}. ${l}`)),
+    makeHeading2("Lampiran A: Pemetaan Tema ke Butir Survei"),
+    makeMinimalTable(
+      ["Tema", "Aspek", "Butir Survei", "Status Pemetaan"],
+      f.section8LimitationsAppendices.themeToItemMapping.map((m) => [
+        m.themeName,
+        m.aspek,
+        m.linkedItems,
+        m.mappingStatus,
+      ])
+    ),
+    makeHeading2("Lampiran B: Jejak Tinjauan"),
+    makeLabeledPara("Penyetuju", f.section8LimitationsAppendices.reviewTrail.approvers),
+    makeLabeledPara("Tanggal Persetujuan Terakhir", f.section8LimitationsAppendices.reviewTrail.lastApprovedAt),
+    makeLabeledPara(
+      "Ringkasan Draf AI",
+      `${f.section8LimitationsAppendices.reviewTrail.aiFieldsModified} diubah, ${f.section8LimitationsAppendices.reviewTrail.aiFieldsRejected} ditolak`
+    ),
+  ];
 
   const doc = new Document({
-    features: { updateFields: true },
     sections: [
       {
         properties: {
           page: {
-            size: { width: 11906, height: 16838 }, // A4
-            margin: { top: 1134, right: 1134, bottom: 1134, left: 1134 }, // 2 cm
+            margin: { top: 1417, right: 1417, bottom: 1417, left: 1417 }, // 2.5 cm
           },
         },
         headers: {
           default: new Header({
             children: [
               new Paragraph({
-                alignment: AlignmentType.RIGHT,
                 children: [
-                  new TextRun({
-                    text: `Yayasan Dar el-Iman - KPI SDM-CUS-002${
-                      model.meta.watermarkText ? `  |  ${model.meta.watermarkText}` : ""
-                    }`,
-                    font: "Arial",
-                    size: 16,
-                    color: model.meta.watermarkText ? RED_HEX : MUTED_HEX,
-                  }),
+                  new TextRun({ text: `${f.title}   |   ${statusLabel}`, font: "Arial", size: 17, color: GRAY_HEX }),
                 ],
               }),
             ],
@@ -667,17 +378,17 @@ export async function renderDocxReport(
           default: new Footer({
             children: [
               new Paragraph({
-                alignment: AlignmentType.LEFT,
+                alignment: AlignmentType.RIGHT,
                 children: [
                   new TextRun({
-                    text: `${model.meta.version} | Snapshot ${model.meta.snapshotDate} | ${model.meta.status} | Hash: ${model.meta.shortHash8}   —   Halaman `,
+                    text: `${model.meta.version} | ${model.meta.generatedDate} | ${model.meta.shortHash8}   —   Halaman `,
                     font: "Arial",
-                    size: 16,
-                    color: MUTED_HEX,
+                    size: 17,
+                    color: GRAY_HEX,
                   }),
-                  new TextRun({ children: [PageNumber.CURRENT], font: "Arial", size: 16, color: MUTED_HEX }),
-                  new TextRun({ text: " dari ", font: "Arial", size: 16, color: MUTED_HEX }),
-                  new TextRun({ children: [PageNumber.TOTAL_PAGES], font: "Arial", size: 16, color: MUTED_HEX }),
+                  new TextRun({ children: [PageNumber.CURRENT], font: "Arial", size: 17, color: GRAY_HEX }),
+                  new TextRun({ text: " dari ", font: "Arial", size: 17, color: GRAY_HEX }),
+                  new TextRun({ children: [PageNumber.TOTAL_PAGES], font: "Arial", size: 17, color: GRAY_HEX }),
                 ],
               }),
             ],
@@ -688,5 +399,6 @@ export async function renderDocxReport(
     ],
   });
 
-  return Buffer.from(await Packer.toBuffer(doc));
+  const buf = await Packer.toBuffer(doc);
+  return Buffer.from(buf);
 }

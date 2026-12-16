@@ -149,18 +149,8 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    if (body.is_reviewer !== undefined && !isActualSuperAdmin) {
-      return NextResponse.json(
-        { error: "Hanya Super Admin yang dapat mengatur status Peninjau (is_reviewer)." },
-        { status: 403 }
-      );
-    }
-    const nextReviewer =
-      body.is_reviewer !== undefined
-        ? body.is_reviewer
-          ? 1
-          : 0
-        : existing.is_reviewer;
+    // Syarat is_reviewer dinonaktifkan; kolom DB dipertahankan tanpa mengubah perilaku.
+    const nextReviewer = existing.is_reviewer;
 
     await execute(
       "UPDATE users SET role = ?, is_active = ?, is_reviewer = ? WHERE id = ?",
@@ -174,9 +164,9 @@ export async function PATCH(req: NextRequest) {
       action: "UPDATE",
       entityType: "USER",
       entityId: id,
-      summary: `Mengubah akun ${existing.username} (${existing.name}): peran ${existing.role} -> ${nextRole}, status ${nextActive ? "Aktif" : "Nonaktif"}, peninjau ${nextReviewer}`,
-      oldValue: { role: existing.role, is_active: existing.is_active, is_reviewer: existing.is_reviewer },
-      newValue: { role: nextRole, is_active: nextActive, is_reviewer: nextReviewer },
+      summary: `Mengubah akun ${existing.username} (${existing.name}): peran ${existing.role} -> ${nextRole}, status ${nextActive ? "Aktif" : "Nonaktif"}`,
+      oldValue: { role: existing.role, is_active: existing.is_active },
+      newValue: { role: nextRole, is_active: nextActive },
     });
 
     return NextResponse.json({ ok: true });

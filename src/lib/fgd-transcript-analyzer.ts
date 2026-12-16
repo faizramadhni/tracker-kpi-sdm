@@ -1,4 +1,5 @@
 import { inflateRawSync } from "node:zlib";
+import { cleanSystemGeneratedFragment } from "./fgd-ranking";
 
 export type ConsensusLevel = "MAYORITAS" | "SEBAGIAN" | "TUNGGAL";
 
@@ -538,18 +539,21 @@ export function calculateThemeRelevanceScore(params: {
   consensusLevel: string;
   crossSessionCount: number;
 }): number {
-  const freq = Math.max(0, Number(params.frequency || 0));
+  // PR3 2.1/2.4: Hapus freq * 2, team_urgency_score, dan consensusLevel dari skor/peringkat.
   const stickers = Math.max(0, Number(params.stickerCount || 0));
-  const urgency = Math.min(5, Math.max(1, Number(params.urgencyScore || 3)));
-  const consensusBonus =
-    params.consensusLevel === "MAYORITAS"
-      ? 12
-      : params.consensusLevel === "SEBAGIAN"
-      ? 6
-      : 0;
   const crossBonus = Math.max(0, Number(params.crossSessionCount || 0)) * 10;
+  return stickers + crossBonus;
+}
 
-  return freq * 2 + stickers * 4 + urgency * 5 + consensusBonus + crossBonus;
+export function splitTranscriptSegments(
+  anonymizedText: string
+): Array<{ seq: number; text: string }> {
+  const normalized = anonymizedText.replace(/\r\n/g, "\n").trim();
+  const rawSegments = normalized
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 15);
+  return rawSegments.map((text, idx) => ({ seq: idx + 1, text }));
 }
 
 export function analyzeFgdTranscript(
@@ -564,10 +568,7 @@ export function analyzeFgdTranscript(
   const wordCount = words.length;
 
   // Pecah menjadi segmen bermakna (berdasarkan baris atau kalimat)
-  const rawSegments = normalized
-    .split(/\n+|(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 15);
+  const rawSegments = splitTranscriptSegments(normalized).map((s) => s.text);
 
   const consensusLevel = (teamInput?.consensusLevel || "SEBAGIAN").toUpperCase();
   const urgencyScore = Math.min(5, Math.max(1, Number(teamInput?.urgencyScore || 3)));
@@ -612,15 +613,13 @@ export function analyzeFgdTranscript(
         .filter((s) => s.hasSolution)
         .sort((a, b) => b.hits - a.hits)
         .slice(0, 2)
-        .map((s) => (s.text.length > 500 ? `${s.text.slice(0, 497)}...` : s.text));
+        .map((s) => {
+          const trimmed = s.text.length > 500 ? `${s.text.slice(0, 497)}...` : s.text;
+          return cleanSystemGeneratedFragment(trimmed) || "";
+        })
+        .filter(Boolean);
 
-      const preliminaryScore = calculateThemeRelevanceScore({
-        frequency: mentionCount,
-        stickerCount: 0,
-        urgencyScore,
-        consensusLevel,
-        crossSessionCount: 0,
-      });
+      const preliminaryScore = 0;
 
       themeCandidates.push({
         theme_category: rule.category,
@@ -636,7 +635,7 @@ export function analyzeFgdTranscript(
     }
   }
 
-  themeCandidates.sort((a, b) => b.mention_count - a.mention_count);
+  themeCandidates.sort((a, b) => a.theme_category.localeCompare(b.theme_category, "id"));
 
   const topKeywords = Array.from(globalKeywordCounts.entries())
     .sort((a, b) => b[1] - a[1])

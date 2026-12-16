@@ -15,6 +15,7 @@ import { renderPdfReport } from "@/lib/report-renderers/pdf-renderer";
 import { renderDocxReport } from "@/lib/report-renderers/docx-renderer";
 import { renderXlsxReport } from "@/lib/report-renderers/xlsx-renderer";
 import { createEdgeCaseSimulationFixture } from "@/lib/report-fixtures";
+import { evaluateAdminFinalApproval } from "@/lib/fgd-governance";
 
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
@@ -77,10 +78,13 @@ export async function GET(req: NextRequest) {
         `SELECT s.id, s.plan_code, g.code as group_code, g.name as group_name,
                 s.session_date, s.participant_count, s.status,
                 CASE WHEN tr.id IS NOT NULL THEN 1 ELSE 0 END as has_transcript,
+                CASE WHEN nt.cnt > 0 THEN 1 ELSE 0 END as has_notulen,
+                CASE WHEN tr.team_observation_notes IS NOT NULL AND tr.team_observation_notes != '' THEN 1 ELSE 0 END as has_observation,
                 COALESCE(s.is_simulation, 0) as is_simulation
          FROM fgd_sessions s
          JOIN fgd_job_groups g ON s.group_id = g.id
-         LEFT JOIN fgd_transcripts tr ON tr.session_id = s.id
+         LEFT JOIN fgd_transcripts tr ON tr.session_id = s.id AND COALESCE(tr.is_current, 1) = 1
+         LEFT JOIN (SELECT session_id, COUNT(*) as cnt FROM fgd_notes GROUP BY session_id) nt ON nt.session_id = s.id
          ORDER BY s.id ASC`
       );
 
@@ -90,12 +94,75 @@ export async function GET(req: NextRequest) {
                 t.anonymized_quote, COALESCE(t.quote_approved, 0) as quote_approved,
                 t.impact_note, t.root_cause_note, t.proposed_solution,
                 t.action_category, t.team_urgency_score, t.consensus_level,
-                t.relevance_score, COALESCE(t.is_simulation, 0) as is_simulation
+                t.relevance_score, COALESCE(t.is_simulation, 0) as is_simulation,
+                t.theme_status, t.mapping_status, t.mapped_aspect, t.mapped_items,
+                t.status_triangulasi, t.bukti_triangulasi, t.situasi,
+                t.perbedaan_pendapat, t.keyakinan, t.keyakinan_alasan,
+                t.analysis_source, t.source_type
          FROM fgd_qualitative_themes t
          JOIN fgd_sessions s ON t.session_id = s.id
          JOIN fgd_job_groups g ON s.group_id = g.id
          WHERE t.deleted_at IS NULL
-         ORDER BY COALESCE(t.relevance_score, 0) DESC, t.id DESC`
+         ORDER BY t.session_id ASC, t.id DESC`
+      );
+
+      const themeVotes = await queryAll<{
+        session_id: number;
+        plan_code: string | null;
+        theme_category: string;
+        cards_green: number;
+        cards_yellow: number;
+        cards_blue: number;
+        stickers: number;
+        tradeoff_votes: number;
+      }>(
+        `SELECT v.session_id, s.plan_code, v.theme_category,
+                v.cards_green, v.cards_yellow, v.cards_blue, v.stickers, v.tradeoff_votes
+         FROM fgd_theme_votes v
+         LEFT JOIN fgd_sessions s ON v.session_id = s.id`
+      );
+
+      const fgdRecommendations = await queryAll<{
+        id: number;
+        jenis: string;
+        theme_id: number | null;
+        aspek: string | null;
+        isi: string;
+        golongan: string | null;
+        tipe: string | null;
+        bidang_terlibat: string | null;
+        indikator_awal: string | null;
+        opsi_dan_risiko: string | null;
+        batas_waktu: string | null;
+        status: string;
+      }>("SELECT * FROM fgd_recommendations ORDER BY id ASC");
+
+      const obsSummaryRows = await queryAll<{
+        session_id: number;
+        plan_code: string | null;
+        team_consensus_level: string | null;
+        has_notes: number;
+      }>(
+        `SELECT tr.session_id, s.plan_code, tr.team_consensus_level,
+                CASE WHEN tr.team_observation_notes IS NOT NULL AND tr.team_observation_notes != '' THEN 1 ELSE 0 END as has_notes
+         FROM fgd_transcripts tr
+         JOIN fgd_sessions s ON tr.session_id = s.id
+         WHERE COALESCE(tr.is_current, 1) = 1`
+      );
+
+      const approverRows = await queryAll<{ user_name: string; created_at: string }>(
+        `SELECT DISTINCT user_name, MAX(created_at) as created_at
+         FROM audit_logs
+         WHERE entity_type IN ('FGD_THEME', 'FGD_REPORT')
+           AND (summary LIKE '%DISETUJUI%' OR action = 'APPROVE')
+         GROUP BY user_name
+         ORDER BY created_at DESC`
+      );
+      const aiModRow = await queryOne<{ cnt: number }>(
+        "SELECT COUNT(*) as cnt FROM fgd_qualitative_themes WHERE deleted_at IS NULL AND analysis_source = 'AI_DRAFT' AND updated_by IS NOT NULL"
+      );
+      const aiRejRow = await queryOne<{ cnt: number }>(
+        "SELECT COUNT(*) as cnt FROM fgd_qualitative_themes WHERE deleted_at IS NOT NULL AND analysis_source = 'AI_DRAFT'"
       );
 
       const priorityIssues = await queryAll<RawPriorityIssueInput>(
@@ -117,11 +184,12 @@ export async function GET(req: NextRequest) {
       const lastModifierRow = await queryOne<{ updated_by: number | null }>(
         "SELECT updated_by FROM fgd_qualitative_themes WHERE deleted_at IS NULL AND updated_by IS NOT NULL ORDER BY id DESC LIMIT 1"
       );
-      const reviewers = await queryAll<{ id: number }>(
-        "SELECT id FROM users WHERE is_active = 1 AND COALESCE(is_reviewer, 0) = 1"
+      const activeAdmins = await queryAll<{ id: number }>(
+        "SELECT id FROM users WHERE is_active = 1 AND role IN ('SUPER_ADMIN', 'ADMIN')"
       );
-      const hasDistinctReviewer = reviewers.some(
-        (r) => r.id !== (lastModifierRow?.updated_by ?? null)
+      const adminApproval = evaluateAdminFinalApproval(
+        activeAdmins.map((a) => Number(a.id)),
+        lastModifierRow?.updated_by ?? null
       );
 
       const isRealMode = settings.fgd_data_mode === "REAL";
@@ -147,12 +215,33 @@ export async function GET(req: NextRequest) {
         sessions: filteredSessions.map((s) => ({
           ...s,
           has_transcript: Boolean(s.has_transcript),
+          has_notulen: Boolean((s as unknown as { has_notulen?: number }).has_notulen),
+          has_observation: Boolean((s as unknown as { has_observation?: number }).has_observation),
         })),
         themes: filteredThemes,
         priorityIssues,
         piiDirectory,
         gatesPassedAll,
-        hasDistinctReviewer,
+        hasDistinctReviewer: adminApproval.hasDistinctApprover,
+        singleAdminApproved: adminApproval.singleAdminApproved,
+        themeVotes: isRealMode
+          ? themeVotes.filter((v) => !simSessionIdSet.has(v.session_id))
+          : themeVotes,
+        fgdRecommendations,
+        teamObservationsSummary: obsSummaryRows.map((o) => ({
+          session_id: o.session_id,
+          plan_code: o.plan_code || `FGD-${o.session_id}`,
+          consensus_level: o.team_consensus_level || "belum tersedia",
+          has_notes: Boolean(o.has_notes),
+        })),
+        reviewTrail: {
+          approvers: approverRows.map((a) => a.user_name),
+          lastApprovedAt: approverRows[0]?.created_at
+            ? String(approverRows[0].created_at).slice(0, 10)
+            : null,
+          aiFieldsModified: Number(aiModRow?.cnt || 0),
+          aiFieldsRejected: Number(aiRejRow?.cnt || 0),
+        },
       };
     }
 
@@ -165,7 +254,7 @@ export async function GET(req: NextRequest) {
       userRole: user.role,
       action: "EXPORT",
       entityType: "FGD_REPORT",
-      summary: `Mengekspor Laporan Kebijakan HC/OD (format: ${format.toUpperCase()}, hash: ${model.meta.shortHash8}, status: ${model.meta.status})`,
+      summary: `Mengekspor Laporan FGD (format: ${format.toUpperCase()}, hash: ${model.meta.shortHash8}, status: ${model.meta.status}${model.meta.singleAdminApproved ? ", disetujui tanpa pemeriksa kedua" : ""})`,
     });
 
     if (format === "docx") {
@@ -175,7 +264,7 @@ export async function GET(req: NextRequest) {
           "Content-Type":
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
           "Content-Disposition":
-            'attachment; filename="Laporan_Kebijakan_HC_OD_Yayasan.docx"',
+            'attachment; filename="Laporan_Hasil_FGD_Putaran_1.docx"',
         },
       });
     }
@@ -187,7 +276,7 @@ export async function GET(req: NextRequest) {
           "Content-Type":
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           "Content-Disposition":
-            'attachment; filename="Laporan_Kebijakan_HC_OD_Yayasan.xlsx"',
+            'attachment; filename="Laporan_Hasil_FGD_Putaran_1.xlsx"',
         },
       });
     }
@@ -197,7 +286,7 @@ export async function GET(req: NextRequest) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition":
-          'attachment; filename="Laporan_Kebijakan_HC_OD_Yayasan.pdf"',
+          'attachment; filename="Laporan_Hasil_FGD_Putaran_1.pdf"',
       },
     });
   } catch (err) {

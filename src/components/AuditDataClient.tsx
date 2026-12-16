@@ -23,6 +23,23 @@ export default function AuditDataClient() {
   const [error, setError] = useState("");
   const [auditLabel, setAuditLabel] = useState("");
   const [rows, setRows] = useState<AuditRow[] | null>(null);
+  const [reconcileData, setReconcileData] = useState<Record<string, unknown> | null>(null);
+  const [reconcileErr, setReconcileErr] = useState("");
+
+  async function handleLoadReconcile() {
+    setReconcileErr("");
+    try {
+      const res = await fetch("/api/audit-data/reconcile-t3");
+      const d = await res.json();
+      if (!res.ok) {
+        setReconcileErr(d.error || "Gagal memuat rekonsiliasi T3.");
+      } else {
+        setReconcileData(d);
+      }
+    } catch {
+      setReconcileErr("Gagal terhubung ke server.");
+    }
+  }
 
   async function handleOpenAudit(e: React.FormEvent) {
     e.preventDefault();
@@ -184,6 +201,51 @@ export default function AuditDataClient() {
           </div>
         </div>
       )}
+
+      <div className="ui-card p-5 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[14px] font-semibold text-[#191919]">
+              Rekonsiliasi Baca-Saja (T3): Agregat vs Pegawai Terisi
+            </h2>
+            <p className="text-[12px] text-[#737373]">
+              Membandingkan jumlah responden baris &quot;Keseluruhan&quot; dengan jumlah pegawai aktif berstatus survey_p1_filled = 1 (tanpa nama/email).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLoadReconcile}
+            className="ui-btn-secondary px-3 py-1.5 text-[12px]"
+          >
+            Muat Rekonsiliasi T3
+          </button>
+        </div>
+        {reconcileErr && (
+          <p className="text-[12px] text-[#9B2C2C]">{reconcileErr}</p>
+        )}
+        {reconcileData && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px] bg-[#FAFAF9] p-3.5 rounded border border-[#E5E5E0]">
+            <div>
+              <span className="text-[#737373] block">Agregat &quot;Keseluruhan&quot;</span>
+              <strong className="text-[15px] text-[#191919] tabular-nums">
+                {String(reconcileData.aggregateOverallN ?? "belum tersedia")}
+              </strong>
+            </div>
+            <div>
+              <span className="text-[#737373] block">Pegawai survey_p1_filled = 1</span>
+              <strong className="text-[15px] text-[#191919] tabular-nums">
+                {String(reconcileData.employeesP1FilledCount ?? "belum tersedia")}
+              </strong>
+            </div>
+            <div>
+              <span className="text-[#737373] block">Selisih</span>
+              <strong className="text-[15px] text-[#191919] tabular-nums">
+                {String(reconcileData.difference ?? 0)}
+              </strong>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

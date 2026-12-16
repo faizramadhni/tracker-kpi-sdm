@@ -8,17 +8,7 @@ export async function GET() {
   const { errorResponse } = await requireApiUser(["SUPER_ADMIN", "ADMIN"]);
   if (errorResponse) return errorResponse;
 
-  const accessList = await queryAll(
-    `SELECT a.id, a.session_id, a.user_id, a.role_in_session, a.created_at,
-            u.name as user_name, u.username, u.role as user_role,
-            s.plan_code, g.name as group_name
-     FROM fgd_session_access a
-     JOIN users u ON a.user_id = u.id
-     JOIN fgd_sessions s ON a.session_id = s.id
-     JOIN fgd_job_groups g ON s.group_id = g.id
-     ORDER BY a.session_id ASC, a.id DESC`
-  );
-
+  // Penugasan FASILITATOR/NOTULEN/ANALIS dinonaktifkan; hanya daftar pengecualian sesi yang aktif.
   const exclusionsList = await queryAll(
     `SELECT e.id, e.session_id, e.user_id, e.reason, e.created_at,
             u.name as user_name, u.username, u.role as user_role,
@@ -31,10 +21,10 @@ export async function GET() {
   );
 
   const users = await queryAll(
-    "SELECT id, username, name, role, job_title FROM users WHERE is_active = 1 ORDER BY name ASC"
+    "SELECT id, username, name, role, job_title FROM users WHERE is_active = 1 AND role IN ('SUPER_ADMIN', 'ADMIN') ORDER BY name ASC"
   );
 
-  return NextResponse.json({ accessList, exclusionsList, users });
+  return NextResponse.json({ accessList: [], exclusionsList, users });
 }
 
 export async function POST(req: NextRequest) {
@@ -47,6 +37,39 @@ export async function POST(req: NextRequest) {
     const sessionId = Number(body.session_id || 0);
     const targetUserId = Number(body.user_id || 0);
 
+    if (type === "set_exclusions") {
+      if (!sessionId) {
+        return NextResponse.json({ error: "session_id wajib diisi." }, { status: 400 });
+      }
+      const userIds = Array.isArray(body.user_ids)
+        ? body.user_ids.map((v: unknown) => Number(v)).filter((n: number) => n > 0)
+        : [];
+      const reason = String(body.reason || "Konflik kepentingan / pengecualian sesi").trim();
+
+      await execute("DELETE FROM fgd_session_exclusions WHERE session_id = ?", [sessionId]);
+      for (const uid of userIds) {
+        await execute(
+          `INSERT INTO fgd_session_exclusions (session_id, user_id, reason, excluded_by)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE reason = VALUES(reason), excluded_by = VALUES(excluded_by)`,
+          [sessionId, uid, reason, user.userId]
+        );
+      }
+
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "UPDATE",
+        entityType: "FGD_SESSION_EXCLUSION",
+        entityId: sessionId,
+        summary: `Memperbarui daftar pengecualian sesi FGD #${sessionId} (${userIds.length} akun dikecualikan)`,
+        newValue: { session_id: sessionId, user_ids: userIds, reason },
+      });
+
+      return NextResponse.json({ ok: true, count: userIds.length });
+    }
+
     if (!sessionId || !targetUserId) {
       return NextResponse.json(
         { error: "session_id dan user_id wajib diisi." },
@@ -55,47 +78,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (type === "assign") {
-      const roleInSession = String(body.role_in_session || "").trim().toUpperCase();
-      if (!VALID_ROLES.includes(roleInSession)) {
-        return NextResponse.json(
-          { error: "Peran sesi harus FASILITATOR, NOTULEN, atau ANALIS." },
-          { status: 400 }
-        );
-      }
-
-      const excluded = await queryOne<{ id: number; reason: string }>(
-        "SELECT id, reason FROM fgd_session_exclusions WHERE session_id = ? AND user_id = ?",
-        [sessionId, targetUserId]
+      return NextResponse.json(
+        {
+          error:
+            "Penugasan peran sesi (FASILITATOR/NOTULEN/ANALIS) dinonaktifkan. Gunakan daftar pengecualian sesi.",
+        },
+        { status: 410 }
       );
-      if (excluded) {
-        return NextResponse.json(
-          {
-            error:
-              "Pengguna berada dalam daftar pengecualian sesi ini (konflik kepentingan) dan tidak dapat ditugaskan.",
-          },
-          { status: 409 }
-        );
-      }
-
-      const res = await execute(
-        `INSERT INTO fgd_session_access (session_id, user_id, role_in_session, assigned_by)
-         VALUES (?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE role_in_session = VALUES(role_in_session), assigned_by = VALUES(assigned_by)`,
-        [sessionId, targetUserId, roleInSession, user.userId]
-      );
-
-      await logAudit({
-        userId: user.userId,
-        userName: user.name,
-        userRole: user.role,
-        action: "CREATE",
-        entityType: "FGD_SESSION_ACCESS",
-        entityId: Number(res.insertId || 0),
-        summary: `Menugaskan user #${targetUserId} ke sesi FGD #${sessionId} sebagai ${roleInSession}`,
-        newValue: { session_id: sessionId, user_id: targetUserId, role_in_session: roleInSession },
-      });
-
-      return NextResponse.json({ ok: true });
     }
 
     if (type === "exclude") {
@@ -151,21 +140,26 @@ export async function DELETE(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const type = searchParams.get("type");
   const id = Number(searchParams.get("id") || 0);
-  if (!id || (type !== "access" && type !== "exclusion")) {
+  if (!id || type !== "exclusion") {
+    if (type === "access") {
+      return NextResponse.json(
+        { error: "Penugasan peran sesi (FASILITATOR/NOTULEN/ANALIS) dinonaktifkan." },
+        { status: 410 }
+      );
+    }
     return NextResponse.json({ error: "Parameter hapus tidak valid." }, { status: 400 });
   }
 
-  const table = type === "access" ? "fgd_session_access" : "fgd_session_exclusions";
-  await execute(`DELETE FROM ${table} WHERE id = ?`, [id]);
+  await execute("DELETE FROM fgd_session_exclusions WHERE id = ?", [id]);
 
   await logAudit({
     userId: user.userId,
     userName: user.name,
     userRole: user.role,
     action: "DELETE",
-    entityType: type === "access" ? "FGD_SESSION_ACCESS" : "FGD_SESSION_EXCLUSION",
+    entityType: "FGD_SESSION_EXCLUSION",
     entityId: id,
-    summary: `Menghapus entri ${type} sesi FGD #${id}`,
+    summary: `Menghapus entri pengecualian sesi FGD #${id}`,
   });
 
   return NextResponse.json({ ok: true });

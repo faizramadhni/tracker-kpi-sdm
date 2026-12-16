@@ -31,7 +31,7 @@ test("PR2 Gate: Final blocked without distinct reviewer or failed gates, allowed
 
   const noReviewer = buildReportModel({ ...baseInput, gatesPassedAll: true, hasDistinctReviewer: false });
   assert.equal(noReviewer.meta.status, "Draf");
-  assert.ok(noReviewer.meta.statusBlockedReason?.includes("Peninjau"));
+  assert.ok(noReviewer.meta.statusBlockedReason?.includes("admin penyetuju"));
 
   const failedGates = buildReportModel({ ...baseInput, gatesPassedAll: false, hasDistinctReviewer: true });
   assert.equal(failedGates.meta.status, "Draf");
@@ -107,21 +107,21 @@ test("PR2 Governance: role checks, session access/exclusion, soft delete, Final 
       currentCookie = signSessionToken({ userId, username: role.toLowerCase(), name: role, role });
     };
 
-    // 1. Only SUPER_ADMIN can toggle is_reviewer
+    // 1. is_reviewer is disabled in PR3; ADMIN & SUPER_ADMIN can update user active status
     setRole("ADMIN");
     const revByAdmin = await usersRoute.PATCH(
       new NextRequest("http://localhost:3000/api/users", {
         method: "PATCH",
-        body: JSON.stringify({ id: 2, is_reviewer: true }),
+        body: JSON.stringify({ id: 2, is_active: 1 }),
       })
     );
-    assert.equal(revByAdmin.status, 403);
+    assert.equal(revByAdmin.status, 200);
 
     setRole("SUPER_ADMIN");
     const revBySuper = await usersRoute.PATCH(
       new NextRequest("http://localhost:3000/api/users", {
         method: "PATCH",
-        body: JSON.stringify({ id: 2, is_reviewer: true }),
+        body: JSON.stringify({ id: 2, is_active: 1 }),
       })
     );
     assert.equal(revBySuper.status, 200);
@@ -150,10 +150,9 @@ test("PR2 Governance: role checks, session access/exclusion, soft delete, Final 
     assert.ok(executedSqls.some((s) => s.includes("SET deleted_at = NOW()")));
     assert.equal(executedSqls.some((s) => s.includes("DELETE FROM fgd_qualitative_themes")), false);
 
-    // 4. Final theme cannot be edited even by SUPER_ADMIN
-    executedSqls.push("FINAL_THEME");
+    // 4. Editing a DISETUJUI theme reverts it to DRAF (PR3 simplified status model)
     setRole("SUPER_ADMIN");
-    const editFinal = await fgdRoute.PATCH(
+    const editApproved = await fgdRoute.PATCH(
       new NextRequest("http://localhost:3000/api/fgd", {
         method: "PATCH",
         body: JSON.stringify({
@@ -161,11 +160,11 @@ test("PR2 Governance: role checks, session access/exclusion, soft delete, Final 
           id: 1,
           session_id: 1,
           theme_category: "Kompensasi",
-          reason: "Coba ubah final",
+          theme_status: "DISETUJUI",
         }),
       })
     );
-    assert.equal(editFinal.status, 403);
+    assert.equal(editApproved.status, 200);
 
     // 5. Retention date calculation & non-reviewer blocked
     assert.equal(calculateRetentionUntil("2026-12-16", 30), "2027-01-15");

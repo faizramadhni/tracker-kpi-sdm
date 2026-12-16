@@ -6,17 +6,14 @@ import {
   anonymizeTranscriptText,
   calculateThemeRelevanceScore,
   extractTranscriptTextFromBuffer,
+  splitTranscriptSegments,
   type EmployeeIdentity,
 } from "@/lib/fgd-transcript-analyzer";
 
 const ALLOWED_EXTENSIONS = [".txt", ".md", ".csv", ".srt", ".vtt", ".docx"];
 
 export async function GET(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   const { searchParams } = new URL(req.url);
@@ -33,24 +30,19 @@ export async function GET(req: NextRequest) {
     [sessionId, user.userId]
   );
   if (excluded) {
+    await logAudit({
+      userId: user.userId,
+      userName: user.name,
+      userRole: user.role,
+      action: "VIEW",
+      entityType: "FGD_TRANSCRIPT_DENIED",
+      entityId: sessionId,
+      summary: `Percobaan akses transkrip FGD sesi #${sessionId} ditolak (daftar pengecualian)`,
+    });
     return NextResponse.json(
       { error: "Akses ditolak: Anda masuk dalam daftar pengecualian sesi ini." },
       { status: 403 }
     );
-  }
-
-  const isSuperOrAdmin = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
-  if (!isSuperOrAdmin) {
-    const assigned = await queryOne<{ id: number; role_in_session: string }>(
-      "SELECT id, role_in_session FROM fgd_session_access WHERE session_id = ? AND user_id = ?",
-      [sessionId, user.userId]
-    );
-    if (!assigned) {
-      return NextResponse.json(
-        { error: "Akses ditolak: Anda tidak ditugaskan pada sesi FGD ini." },
-        { status: 403 }
-      );
-    }
   }
 
   const transcript = await queryOne<{
@@ -93,11 +85,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   try {
@@ -118,6 +106,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Sesi FGD tidak ditemukan." },
         { status: 404 }
+      );
+    }
+
+    const excluded = await queryOne<{ id: number }>(
+      "SELECT id FROM fgd_session_exclusions WHERE session_id = ? AND user_id = ?",
+      [sessionId, user.userId]
+    );
+    if (excluded) {
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "CREATE",
+        entityType: "FGD_TRANSCRIPT_DENIED",
+        entityId: sessionId,
+        summary: `Percobaan unggah transkrip FGD sesi #${sessionId} ditolak (daftar pengecualian)`,
+      });
+      return NextResponse.json(
+        { error: "Akses ditolak: Anda masuk dalam daftar pengecualian sesi ini." },
+        { status: 403 }
       );
     }
 
@@ -241,14 +249,22 @@ export async function POST(req: NextRequest) {
     );
     const transcriptId = Number(res.insertId);
 
+    const segments = splitTranscriptSegments(anonymizedText);
+    for (const seg of segments) {
+      await execute(
+        "INSERT INTO fgd_transcript_segments (transcript_id, seq, text) VALUES (?, ?, ?)",
+        [transcriptId, seg.seq, seg.text]
+      );
+    }
+
     // Sumber Primer: Otomatis sinkronkan kandidat tema dari transkrip ke fgd_qualitative_themes
     // Hapus tema otomatis sebelumnya pada sesi yang sama agar re-upload tidak menduplikasi (tema MANUAL tetap aman)
     await execute(
-      "DELETE FROM fgd_qualitative_themes WHERE session_id = ? AND source_type IN ('TRANSKRIP', 'TRIANGULASI')",
+      "DELETE FROM fgd_qualitative_themes WHERE session_id = ? AND source_type IN ('TRANSKRIP', 'TRIANGULASI', 'TRANSKRIP_OBSERVASI')",
       [sessionId]
     );
 
-    const autoSourceType = teamObservationNotes ? "TRIANGULASI" : "TRANSKRIP";
+    const autoSourceType = "TRANSKRIP_OBSERVASI";
     let autoSavedThemesCount = 0;
 
     for (const cand of analysis.theme_candidates) {
@@ -257,25 +273,20 @@ export async function POST(req: NextRequest) {
         [cand.theme_category, sessionId]
       );
       const isStrongTheme = otherSessions.length >= 1 ? 1 : 0;
-      const relevanceScore = calculateThemeRelevanceScore({
-        frequency: cand.mention_count,
-        stickerCount: 0,
-        urgencyScore: teamUrgencyScore,
-        consensusLevel: teamConsensusLevel,
-        crossSessionCount: otherSessions.length,
-      });
+      const relevanceScore = 0;
 
       const quote =
         cand.candidate_quotes[0] ||
-        `Tema "${cand.theme_category}" terdeteksi ${cand.mention_count}x dalam transkrip diskusi sesi.`;
+        `Tema "${cand.theme_category}" terdeteksi dalam transkrip diskusi sesi.`;
       const solution = cand.candidate_solutions[0] || null;
 
       await execute(
         `INSERT INTO fgd_qualitative_themes
          (session_id, theme_category, frequency, sticker_count, anonymized_quote,
           impact_note, root_cause_note, proposed_solution, action_category, is_strong_theme,
-          csi_dimension, source_type, team_urgency_score, consensus_level, relevance_score)
-         VALUES (?, ?, ?, 0, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          csi_dimension, source_type, team_urgency_score, consensus_level, relevance_score,
+          mapping_status, theme_status)
+         VALUES (?, ?, ?, 0, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'USULAN', 'DRAF')`,
         [
           sessionId,
           cand.theme_category,
@@ -335,11 +346,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   try {

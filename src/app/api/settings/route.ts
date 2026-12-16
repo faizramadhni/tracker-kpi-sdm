@@ -26,8 +26,12 @@ export async function PATCH(req: NextRequest) {
       "theme_mapping_approval",
       "report_version",
       "report_status",
+      "report_survey_ref",
       "fgd_data_mode",
       "transcript_retention_days",
+      "ai_draft_enabled",
+      "ai_provider",
+      "ai_model",
     ];
 
     const oldValues: Record<string, string> = {};

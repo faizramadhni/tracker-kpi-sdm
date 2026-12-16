@@ -4,6 +4,11 @@ import {
   GENERIC_SUPPRESSION_MESSAGE,
   resolveMinCellN,
 } from "./disclosure";
+import { normalizeThemeStatus } from "./fgd-governance";
+import {
+  computeCrossSessionThemeRanking,
+  normalizeTriangulationStatus,
+} from "./fgd-ranking";
 
 export type DataStatusBadge =
   | "SURVEI NYATA"
@@ -63,6 +68,8 @@ export interface RawSessionInput {
   participant_count: number;
   status: string;
   has_transcript: boolean;
+  has_notulen?: boolean;
+  has_observation?: boolean;
   is_simulation: number;
 }
 
@@ -84,6 +91,58 @@ export interface RawThemeInput {
   consensus_level: string | null;
   relevance_score: number | null;
   is_simulation: number;
+  theme_status?: string | null;
+  mapping_status?: string | null;
+  mapped_aspect?: string | null;
+  mapped_items?: string | null;
+  status_triangulasi?: string | null;
+  bukti_triangulasi?: string | null;
+  situasi?: string | null;
+  perbedaan_pendapat?: string | null;
+  keyakinan?: string | null;
+  keyakinan_alasan?: string | null;
+  analysis_source?: string | null;
+  source_type?: string | null;
+}
+
+export interface RawThemeVoteInput {
+  session_id: number;
+  plan_code?: string | null;
+  theme_category: string;
+  cards_green: number;
+  cards_yellow: number;
+  cards_blue: number;
+  stickers: number;
+  tradeoff_votes?: number;
+}
+
+export interface RawFgdRecommendationInput {
+  id: number;
+  jenis: string;
+  theme_id?: number | null;
+  aspek?: string | null;
+  isi: string;
+  golongan?: string | null;
+  tipe?: string | null;
+  bidang_terlibat?: string | null;
+  indikator_awal?: string | null;
+  opsi_dan_risiko?: string | null;
+  batas_waktu?: string | null;
+  status: string;
+}
+
+export interface RawTeamObservationSummaryInput {
+  session_id: number;
+  plan_code: string;
+  consensus_level: string;
+  has_notes: boolean;
+}
+
+export interface RawReviewTrailInput {
+  approvers: string[];
+  lastApprovedAt: string | null;
+  aiFieldsModified: number;
+  aiFieldsRejected: number;
 }
 
 export interface RawPriorityIssueInput {
@@ -146,6 +205,11 @@ export interface ReportModelInput {
   piiDirectory?: RawEmployeePiiInput[];
   gatesPassedAll?: boolean;
   hasDistinctReviewer?: boolean;
+  singleAdminApproved?: boolean;
+  themeVotes?: RawThemeVoteInput[];
+  fgdRecommendations?: RawFgdRecommendationInput[];
+  teamObservationsSummary?: RawTeamObservationSummaryInput[];
+  reviewTrail?: RawReviewTrailInput;
 }
 
 export interface TraceabilityMeta {
@@ -284,6 +348,8 @@ export interface ReportModel {
     totalRequiredCount: number;
     nSourceLabel: string;
     nMismatchWarning: string | null;
+    singleAdminApproved?: boolean;
+    approvalNote?: string | null;
     sectionBadges: Record<number, DataStatusBadge>;
   };
   parameters: {
@@ -386,6 +452,135 @@ export interface ReportModel {
         status: string;
         note: string;
       }>;
+    };
+  };
+  fgdReport: FgdReportModel;
+}
+
+export interface FgdReportThemeDetail {
+  themeName: string;
+  presenceLabel: string;
+  totalCards: number;
+  stickersPerSession: string;
+  situasi: string;
+  dampak: string;
+  akarMasalah: string;
+  perbedaanPendapat: string;
+  quotes: string[];
+  keyakinan: string;
+  isDraftUnapproved: boolean;
+  isMappingUnconfirmed: boolean;
+  suggestedNearestAspect?: string;
+}
+
+export interface FgdReportModel {
+  title: string;
+  section1Summary: {
+    sessionCoverageText: string;
+    totalParticipants: number;
+    topFindings: Array<{
+      themeName: string;
+      presenceLabel: string;
+      confidence: string;
+      summaryText: string;
+      isDraftUnapproved: boolean;
+    }>;
+    decisionsRequested: Array<{
+      isi: string;
+      opsiDanRisiko: string;
+      batasWaktu: string;
+      isDraftUnapproved: boolean;
+    }>;
+  };
+  section2BasisMethod: {
+    surveyRefSetting: string;
+    surveySource: string;
+    snapshotDate: string;
+    nDisplay: string;
+    csiFormula: string;
+    satisfiedDef: string;
+    aspectRows: Array<{
+      aspek: string;
+      nDisplay: string;
+      satisfiedPctDisplay: string;
+      avgScoreDisplay: string;
+    }>;
+    fgdMethodDesc: string;
+    sessionDataSources: Array<{
+      code: string;
+      level: string;
+      participantCount: number;
+      sourcesLabel: string;
+    }>;
+    methodLimitations: string[];
+  };
+  section3ByAspect: {
+    aspects: Array<{
+      aspectName: string;
+      surveyNDisplay: string;
+      surveySatisfiedPctDisplay: string;
+      surveyAvgScoreDisplay: string;
+      themes: FgdReportThemeDetail[];
+    }>;
+    otherTopics: FgdReportThemeDetail[];
+  };
+  section4CrossGroupMatrix: {
+    sessionCodes: string[];
+    rows: Array<{
+      themeName: string;
+      cells: Array<{ sessionCode: string; present: boolean; stickerDisplay: string }>;
+    }>;
+  };
+  section5SurveyRelation: {
+    aligned: Array<{ themeName: string; aspek: string; bukti: string }>;
+    notAligned: Array<{ themeName: string; aspek: string; bukti: string }>;
+    untestable: Array<{ themeName: string; aspek: string; bukti: string }>;
+    unassessedCount: number;
+  };
+  section6SdmObservations: {
+    available: boolean;
+    rows: Array<{ sessionCode: string; consensusLevel: string; noteStatus: string }>;
+  };
+  section7FollowUp: {
+    recommendations: Array<{
+      aspek: string;
+      isi: string;
+      golongan: string;
+      tipe: string;
+      bidangTerlibat: string;
+      indikatorAwal: string;
+      isDraftUnapproved: boolean;
+    }>;
+    decisions: Array<{
+      isi: string;
+      opsiDanRisiko: string;
+      batasWaktu: string;
+      isDraftUnapproved: boolean;
+    }>;
+    additionalDataNeeded: string[];
+    handoverNote: string;
+  };
+  section8LimitationsAppendices: {
+    limitations: string[];
+    themeToItemMapping: Array<{
+      themeName: string;
+      aspek: string;
+      linkedItems: string;
+      mappingStatus: string;
+    }>;
+    sessionList: Array<{
+      code: string;
+      level: string;
+      participantCount: number;
+      sourcesLabel: string;
+    }>;
+    glossary: Array<{ term: string; definition: string }>;
+    reviewTrail: {
+      approvers: string;
+      lastApprovedAt: string;
+      aiFieldsModified: number;
+      aiFieldsRejected: number;
+      singleAdminNote: string | null;
     };
   };
 }
@@ -582,7 +777,7 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
     finalStatus = "Draf";
     statusBlockedReason =
       statusBlockedReason ||
-      "Status Final diblokir karena belum ada Peninjau resmi (is_reviewer = 1) yang berbeda dari pengubah terakhir.";
+      "Status Final diblokir karena belum ada admin penyetuju aktif yang berbeda dari pengubah terakhir.";
   }
 
   // Survey calculations
@@ -1207,6 +1402,19 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
     10: hasSimulationData ? "DRAF" : "SURVEI NYATA",
   };
 
+  const fgdReport = buildFgdReportSection({
+    input,
+    finalStatus,
+    singleAdminApproved: Boolean(input.singleAdminApproved),
+    piiDirectory: input.piiDirectory || [],
+    officialN,
+    snapshotDisplay: snapshotDateDisplay,
+    dimensionsTable: dimensions,
+    plannedTotal: input.plannedSessionsTotal || input.sessions.length,
+    totalParticipants: input.sessions.reduce((acc, sess) => acc + Number(sess.participant_count || 0), 0),
+    autoLimitations: limitations,
+  });
+
   const modelWithoutHash = {
     meta: {
       title: "Laporan Kebijakan HC/OD & Hasil Kepuasan Pegawai",
@@ -1231,6 +1439,11 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       totalRequiredCount,
       nSourceLabel,
       nMismatchWarning,
+      singleAdminApproved: Boolean(input.singleAdminApproved),
+      approvalNote:
+        finalStatus === "Final" && input.singleAdminApproved
+          ? "disetujui tanpa pemeriksa kedua"
+          : null,
       sectionBadges,
     },
     parameters: {
@@ -1392,6 +1605,7 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
         ],
       },
     },
+    fgdReport,
   };
 
   const hash8 = createHash("sha256")
@@ -1401,4 +1615,376 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
   modelWithoutHash.meta.shortHash8 = hash8;
 
   return modelWithoutHash;
+}
+
+const SIX_ASPECTS = [
+  "Organisasi",
+  "Pekerjaan",
+  "Pengembangan Diri & Karir",
+  "Lingkungan Kerja",
+  "Benefit & Kompensasi",
+  "Komitmen & Nilai",
+] as const;
+
+function matchSixAspect(rawAspect: string | null | undefined): string | null {
+  const val = String(rawAspect || "").trim().toLowerCase();
+  if (!val) return null;
+  for (const aspect of SIX_ASPECTS) {
+    if (val === aspect.toLowerCase() || val.includes(aspect.toLowerCase())) {
+      return aspect;
+    }
+  }
+  return null;
+}
+
+function suggestNearestAspect(themeCategory: string, rawAspect: string | null | undefined): string {
+  const text = `${themeCategory} ${rawAspect || ""}`.toLowerCase();
+  if (text.includes("beban") || text.includes("tugas") || text.includes("proyektor") || text.includes("aplikasi")) {
+    return "Pekerjaan";
+  }
+  if (text.includes("kembang") || text.includes("pelatihan") || text.includes("karir") || text.includes("bimbing")) {
+    return "Pengembangan Diri & Karir";
+  }
+  if (text.includes("ruang") || text.includes("fasilitas") || text.includes("sop") || text.includes("lingkungan")) {
+    return "Lingkungan Kerja";
+  }
+  if (text.includes("gaji") || text.includes("lembur") || text.includes("kompensasi") || text.includes("tunjangan")) {
+    return "Benefit & Kompensasi";
+  }
+  if (text.includes("budaya") || text.includes("nilai") || text.includes("komitmen")) {
+    return "Komitmen & Nilai";
+  }
+  return "Organisasi";
+}
+
+function buildFgdReportSection(params: {
+  input: ReportModelInput;
+  finalStatus: ReportLifecycleStatus;
+  singleAdminApproved: boolean;
+  piiDirectory: RawEmployeePiiInput[];
+  officialN: number | null;
+  snapshotDisplay: string;
+  dimensionsTable: DimensionSurveyRow[];
+  plannedTotal: number;
+  totalParticipants: number;
+  autoLimitations: string[];
+}): FgdReportModel {
+  const { input, finalStatus, singleAdminApproved, piiDirectory } = params;
+  const isFinal = finalStatus === "Final";
+
+  // Filter tema sesuai status laporan:
+  // Final hanya memuat DISETUJUI & bukan USULAN; Draf memuat semuanya dengan penanda.
+  const eligibleThemes = input.themes.filter((t) => {
+    const tStatus = normalizeThemeStatus(t.theme_status);
+    const mStatus = String(t.mapping_status || "USULAN").toUpperCase();
+    if (isFinal) {
+      return tStatus === "DISETUJUI" && mStatus !== "USULAN" && mStatus !== "DITOLAK";
+    }
+    return true;
+  });
+
+  const sessionPlanMap: Record<number, string> = {};
+  for (const sess of input.sessions) {
+    sessionPlanMap[sess.id] = sess.plan_code || `FGD-${sess.id}`;
+  }
+
+  const votes = input.themeVotes || [];
+  const ranked = computeCrossSessionThemeRanking(
+    eligibleThemes.map((t) => ({
+      id: t.id,
+      session_id: t.session_id,
+      plan_code: sessionPlanMap[t.session_id] || t.plan_code,
+      theme_category: t.theme_category,
+      frequency: 0,
+      csi_dimension: t.csi_dimension,
+      mapped_aspect: t.mapped_aspect,
+      action_category: t.action_category,
+      anonymized_quote:
+        t.quote_approved === 1 && t.anonymized_quote
+          ? sanitizePiiFromText(t.anonymized_quote, piiDirectory)
+          : "",
+      quote_approved: t.quote_approved,
+      mapping_status: t.mapping_status,
+    })),
+    votes.map((v) => ({ ...v, tradeoff_votes: Number(v.tradeoff_votes || 0) })),
+    Math.max(1, input.sessions.length),
+    sessionPlanMap
+  );
+
+  // Build grouped detail per theme_category
+  const themesByCat = new Map<string, RawThemeInput[]>();
+  for (const t of eligibleThemes) {
+    const key = t.theme_category.trim().toLowerCase();
+    const list = themesByCat.get(key) || [];
+    list.push(t);
+    themesByCat.set(key, list);
+  }
+
+  const toThemeDetail = (r: (typeof ranked)[number]): FgdReportThemeDetail => {
+    const rows = themesByCat.get(r.theme_category.trim().toLowerCase()) || [];
+    const first = rows[0];
+    const approvedQuotes: string[] = [];
+    for (const row of rows) {
+      if (row.quote_approved === 1 && row.anonymized_quote) {
+        const cleaned = limitToTwoSentences(
+          sanitizePiiFromText(row.anonymized_quote, piiDirectory)
+        );
+        if (cleaned && !approvedQuotes.includes(cleaned) && approvedQuotes.length < 2) {
+          approvedQuotes.push(cleaned);
+        }
+      }
+    }
+    const isDraftUnapproved = rows.some(
+      (row) => normalizeThemeStatus(row.theme_status) !== "DISETUJUI"
+    );
+    const isMappingUnconfirmed = rows.some(
+      (row) => String(row.mapping_status || "USULAN").toUpperCase() === "USULAN"
+    );
+    const stickersStr = r.stickers_by_session
+      .map((s) => `${s.plan_code}: ${s.status_note}`)
+      .join("; ");
+
+    return {
+      themeName: r.theme_category,
+      presenceLabel: r.presence_label,
+      totalCards: r.total_cards,
+      stickersPerSession: stickersStr || "belum tersedia",
+      situasi:
+        rows.map((x) => x.situasi?.trim()).find(Boolean) || "belum tersedia",
+      dampak:
+        rows.map((x) => x.impact_note?.trim()).find(Boolean) || "belum tersedia",
+      akarMasalah:
+        rows.map((x) => x.root_cause_note?.trim()).find(Boolean) || "belum tersedia",
+      perbedaanPendapat:
+        rows.map((x) => x.perbedaan_pendapat?.trim()).find(Boolean) ||
+        "tidak ada catatan perbedaan pendapat",
+      quotes: approvedQuotes,
+      keyakinan:
+        rows.map((x) => x.keyakinan?.trim()).find(Boolean) || "belum tersedia",
+      isDraftUnapproved,
+      isMappingUnconfirmed,
+      suggestedNearestAspect: !matchSixAspect(first?.mapped_aspect || first?.csi_dimension)
+        ? suggestNearestAspect(r.theme_category, first?.mapped_aspect || first?.csi_dimension)
+        : undefined,
+    };
+  };
+
+  // Section 3: 6 aspek + Kelompok Bahasan Lainnya
+  const aspectBuckets = new Map<string, FgdReportThemeDetail[]>();
+  for (const asp of SIX_ASPECTS) aspectBuckets.set(asp, []);
+  const otherTopics: FgdReportThemeDetail[] = [];
+
+  for (const r of ranked) {
+    const rows = themesByCat.get(r.theme_category.trim().toLowerCase()) || [];
+    const rawAspect = rows[0]?.mapped_aspect || rows[0]?.csi_dimension || r.csi_dimensions[0];
+    const matched = matchSixAspect(rawAspect);
+    const detail = toThemeDetail(r);
+    if (matched) {
+      const arr = aspectBuckets.get(matched)!;
+      if (arr.length < 5) arr.push(detail);
+    } else {
+      otherTopics.push(detail);
+    }
+  }
+
+  const aspectRows = SIX_ASPECTS.map((aspectName) => {
+    const dim = params.dimensionsTable.find(
+      (d) => d.dimension.toLowerCase() === aspectName.toLowerCase()
+    );
+    return {
+      aspek: aspectName,
+      nDisplay: dim ? formatNumberId(dim.n, 0) : "belum tersedia",
+      satisfiedPctDisplay:
+        dim && dim.satisfiedPct !== null ? formatPctId(dim.satisfiedPct, 1) : "belum tersedia",
+      avgScoreDisplay:
+        dim && dim.avgScoreScale5 !== null ? formatNumberId(dim.avgScoreScale5, 2) : "belum tersedia",
+    };
+  });
+
+  // Section 4: Matriks Tema x Sesi
+  const sessionCodes = input.sessions.map((s) => s.plan_code || `FGD-${s.id}`);
+  const matrixRows = ranked.map((r) => ({
+    themeName: r.theme_category,
+    cells: input.sessions.map((sess) => {
+      const code = sess.plan_code || `FGD-${sess.id}`;
+      const st = r.stickers_by_session.find((x) => x.session_id === sess.id);
+      return {
+        sessionCode: code,
+        present: Boolean(st),
+        stickerDisplay: st ? st.status_note : "-",
+      };
+    }),
+  }));
+
+  // Section 5: Hubungan dengan Survei (hanya status_triangulasi manusia)
+  const aligned: Array<{ themeName: string; aspek: string; bukti: string }> = [];
+  const notAligned: Array<{ themeName: string; aspek: string; bukti: string }> = [];
+  const untestable: Array<{ themeName: string; aspek: string; bukti: string }> = [];
+  let unassessedCount = 0;
+
+  for (const t of eligibleThemes) {
+    const st = normalizeTriangulationStatus(t.status_triangulasi);
+    const aspek = t.mapped_aspect || t.csi_dimension || "belum tersedia";
+    const bukti = t.bukti_triangulasi?.trim() || "belum tersedia";
+    if (st === "DIDUKUNG_DATA") aligned.push({ themeName: t.theme_category, aspek, bukti });
+    else if (st === "BELUM_DIDUKUNG") notAligned.push({ themeName: t.theme_category, aspek, bukti });
+    else if (st === "BELUM_DAPAT_DIUJI") untestable.push({ themeName: t.theme_category, aspek, bukti });
+    else unassessedCount += 1;
+  }
+
+  // Section 6: Observasi Tim SDM
+  const obsList = input.teamObservationsSummary || [];
+  const obsAvailable = obsList.some((o) => o.has_notes);
+  const obsLimitations = obsAvailable
+    ? []
+    : ["Catatan proses & observasi tim SDM belum tersedia untuk sesi FGD."];
+
+  // Section 7: Saran Tindak Lanjut & Keputusan
+  const rawRecs = input.fgdRecommendations || [];
+  const eligibleRecs = rawRecs.filter((r) =>
+    isFinal ? String(r.status).toUpperCase() === "DISETUJUI" : true
+  );
+  const recommendations = eligibleRecs
+    .filter((r) => String(r.jenis).toUpperCase() !== "KEPUTUSAN")
+    .map((r) => ({
+      aspek: r.aspek || "Umum",
+      isi: r.isi,
+      golongan: r.golongan || "belum tersedia",
+      tipe: r.tipe || "belum tersedia",
+      bidangTerlibat: r.bidang_terlibat || "belum tersedia",
+      indikatorAwal: r.indikator_awal || "belum tersedia",
+      isDraftUnapproved: String(r.status).toUpperCase() !== "DISETUJUI",
+    }));
+  const decisions = eligibleRecs
+    .filter((r) => String(r.jenis).toUpperCase() === "KEPUTUSAN")
+    .map((r) => ({
+      isi: r.isi,
+      opsiDanRisiko: r.opsi_dan_risiko || "belum tersedia",
+      batasWaktu: r.batas_waktu || "belum tersedia",
+      isDraftUnapproved: String(r.status).toUpperCase() !== "DISETUJUI",
+    }));
+
+  const surveyRefSetting =
+    input.settings.report_survey_ref && !isUnsetParam(input.settings.report_survey_ref)
+      ? input.settings.report_survey_ref.trim()
+      : "belum ditetapkan";
+
+  const sessionDataSources = input.sessions.map((sess) => {
+    const sources: string[] = [];
+    if (sess.has_transcript) sources.push("Transkrip");
+    if (sess.has_notulen) sources.push("Notulen manual");
+    if (sess.has_observation) sources.push("Observasi tim");
+    return {
+      code: sess.plan_code || `FGD-${sess.id}`,
+      level: sess.group_name,
+      participantCount: sess.participant_count,
+      sourcesLabel: sources.length > 0 ? sources.join(", ") : "belum tersedia",
+    };
+  });
+
+  const additionalDataNeeded: string[] = [];
+  if (surveyRefSetting === "belum ditetapkan") {
+    additionalDataNeeded.push("Rujukan angka resmi survei (setting report_survey_ref) belum ditetapkan.");
+  }
+  if (ranked.some((r) => !r.has_all_stickers)) {
+    additionalDataNeeded.push("Kelengkapan data stiker Format D2 pada seluruh sesi FGD.");
+  }
+  if (unassessedCount > 0) {
+    additionalDataNeeded.push(`Penilaian triangulasi manusia untuk ${unassessedCount} tema.`);
+  }
+
+  return {
+    title: "Laporan Hasil FGD Kepuasan Kerja - Pendalaman Survei Putaran 1",
+    section1Summary: {
+      sessionCoverageText: `${input.sessions.length} dari ${Math.max(params.plannedTotal, input.sessions.length)} sesi terencana`,
+      totalParticipants: params.totalParticipants,
+      topFindings: ranked.slice(0, 5).map((r) => {
+        const d = toThemeDetail(r);
+        return {
+          themeName: d.themeName,
+          presenceLabel: d.presenceLabel,
+          confidence: d.keyakinan,
+          summaryText: d.situasi !== "belum tersedia" ? d.situasi : d.dampak,
+          isDraftUnapproved: d.isDraftUnapproved,
+        };
+      }),
+      decisionsRequested: decisions,
+    },
+    section2BasisMethod: {
+      surveyRefSetting,
+      surveySource: input.surveyMetadata?.source_label || "survey_aggregate_results",
+      snapshotDate: params.snapshotDisplay,
+      nDisplay: params.officialN !== null ? formatNumberId(params.officialN, 0) : "belum tersedia",
+      csiFormula: "CSI = (rata-rata skor Q1–Q25 / 5) x 100",
+      satisfiedDef: "Proporsi responden dengan jumlah skor Q1–Q25 >= 100 (CSI >= 80%)",
+      aspectRows,
+      fgdMethodDesc:
+        "Diskusi kelompok terarah (FGD) per kelompok level jabatan menggunakan kartu hijau/kuning/biru dan pemungutan suara stiker (Format D2 IK).",
+      sessionDataSources,
+      methodLimitations: [...params.autoLimitations, ...obsLimitations],
+    },
+    section3ByAspect: {
+      aspects: aspectRows.map((ar) => ({
+        aspectName: ar.aspek,
+        surveyNDisplay: ar.nDisplay,
+        surveySatisfiedPctDisplay: ar.satisfiedPctDisplay,
+        surveyAvgScoreDisplay: ar.avgScoreDisplay,
+        themes: aspectBuckets.get(ar.aspek) || [],
+      })),
+      otherTopics,
+    },
+    section4CrossGroupMatrix: {
+      sessionCodes,
+      rows: matrixRows,
+    },
+    section5SurveyRelation: {
+      aligned,
+      notAligned,
+      untestable,
+      unassessedCount,
+    },
+    section6SdmObservations: {
+      available: obsAvailable,
+      rows: obsList.map((o) => ({
+        sessionCode: o.plan_code,
+        consensusLevel: o.consensus_level || "belum tersedia",
+        noteStatus: o.has_notes ? "Tersedia (ringkasan proses)" : "Tidak tersedia",
+      })),
+    },
+    section7FollowUp: {
+      recommendations,
+      decisions,
+      additionalDataNeeded,
+      handoverNote:
+        "Dokumen ini merupakan hasil FGD pendalaman Survei Putaran 1 dan diserahterimakan sebagai masukan penyusunan dokumen rencana intervensi (Intervention Plan).",
+    },
+    section8LimitationsAppendices: {
+      limitations: [...params.autoLimitations, ...obsLimitations],
+      themeToItemMapping: eligibleThemes.map((t) => ({
+        themeName: t.theme_category,
+        aspek: t.mapped_aspect || t.csi_dimension || "belum tersedia",
+        linkedItems: t.mapped_items || t.linked_survey_items || "belum tersedia",
+        mappingStatus: String(t.mapping_status || "USULAN"),
+      })),
+      sessionList: sessionDataSources,
+      glossary: [
+        { term: "CSI", definition: "Customer/Employee Satisfaction Index skala 0–100." },
+        { term: "Format D2", definition: "Rekapitulasi kartu hijau/kuning/biru dan stiker per sesi FGD." },
+        { term: "DIDUKUNG_DATA", definition: "Temuan FGD dinilai sejalan dengan data survei oleh peninjau manusia." },
+      ],
+      reviewTrail: {
+        approvers:
+          input.reviewTrail && input.reviewTrail.approvers.length > 0
+            ? input.reviewTrail.approvers.join(", ")
+            : "belum tersedia",
+        lastApprovedAt: input.reviewTrail?.lastApprovedAt || "belum tersedia",
+        aiFieldsModified: input.reviewTrail?.aiFieldsModified || 0,
+        aiFieldsRejected: input.reviewTrail?.aiFieldsRejected || 0,
+        singleAdminNote:
+          finalStatus === "Final" && singleAdminApproved
+            ? "disetujui tanpa pemeriksa kedua"
+            : null,
+      },
+    },
+  };
 }

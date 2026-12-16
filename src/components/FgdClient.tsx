@@ -15,6 +15,9 @@ import FgdTranscriptAnalysisPanel, {
   type FgdTranscriptItem,
   type RankedThemeItem,
 } from "./FgdTranscriptAnalysisPanel";
+import FgdThemeUnifiedEditorModal, {
+  type ThemeEditorItem,
+} from "./FgdThemeUnifiedEditorModal";
 import type {
   EmployeeCandidate,
   GroupRecommendationResult,
@@ -311,6 +314,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [editLog, setEditLog] = useState("");
   const [editInternal, setEditInternal] = useState("");
   const [editStatus, setEditStatus] = useState("Terjadwal");
+  const [sessionExclusions, setSessionExclusions] = useState<Record<number, number[]>>({});
+  const [adminUsers, setAdminUsers] = useState<Array<{ id: number; name: string; username: string; role: string }>>([]);
+  const [editExcludedUserIds, setEditExcludedUserIds] = useState<number[]>([]);
 
   // Filter Bank Pertanyaan
   const [qSessionFilter, setQSessionFilter] = useState("ALL");
@@ -354,7 +360,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tRootCause, setTRootCause] = useState("");
   const [tSolution, setTSolution] = useState("");
   const [tCsiDim, setTCsiDim] = useState(DIMENSIONS[0]);
-  const [tSourceType, setTSourceType] = useState<"MANUAL" | "TRANSKRIP" | "TRIANGULASI">("MANUAL");
+  const [tSourceType, setTSourceType] = useState<"MANUAL" | "TRANSKRIP" | "TRIANGULASI" | "TRANSKRIP_OBSERVASI" | "KODE_A_PRIORI" | "PESERTA">("MANUAL");
   const [tUrgency, setTUrgency] = useState("3");
   const [tConsensus, setTConsensus] = useState("SEBAGIAN");
   const [showManualThemeForm, setShowManualThemeForm] = useState(false);
@@ -364,6 +370,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
 
   // Edit tema state (khusus ADMIN / SUPER_ADMIN)
   const [editingThemeId, setEditingThemeId] = useState<number | null>(null);
+  const [unifiedEditingTheme, setUnifiedEditingTheme] = useState<ThemeEditorItem | null>(null);
   const [editTSessionId, setEditTSessionId] = useState("");
   const [editTCat, setEditTCat] = useState(THEME_CATEGORIES[0]);
   const [editTCsiDim, setEditTCsiDim] = useState(DIMENSIONS[0]);
@@ -379,7 +386,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [editTLinkedItems, setEditTLinkedItems] = useState("");
   const [editTQuoteApproved, setEditTQuoteApproved] = useState(false);
 
-  const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
+  const canEdit = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
 
   const forbiddenMatches = useMemo(() => {
@@ -459,38 +466,11 @@ export default function FgdClient({ user }: { user: ClientUser }) {
 
   const displayedRankedThemes = useMemo<RankedThemeItem[]>(() => {
     if (activeThemeMode === "ALL") return rankedThemes;
-    const map = new Map<string, RankedThemeItem>();
-    for (const t of displayedThemes) {
-      const existing = map.get(t.theme_category);
-      const score = Number(t.relevance_score || 0);
-      const urgency = Number(t.team_urgency_score || 3);
-      if (!existing) {
-        map.set(t.theme_category, {
-          theme_category: t.theme_category,
-          session_count: 1,
-          total_frequency: Number(t.frequency || 0),
-          total_stickers: Number(t.sticker_count || 0),
-          avg_urgency: urgency,
-          composite_score: score,
-          is_strong_theme: t.is_strong_theme === 1,
-          csi_dimensions: t.csi_dimension ? [t.csi_dimension] : [],
-          action_categories: t.action_category ? [t.action_category] : [],
-          sample_quote: t.anonymized_quote,
-        });
-      } else {
-        existing.total_frequency += Number(t.frequency || 0);
-        existing.total_stickers += Number(t.sticker_count || 0);
-        existing.composite_score = Math.max(existing.composite_score, score);
-        if (t.is_strong_theme === 1) existing.is_strong_theme = true;
-        if (t.csi_dimension && !existing.csi_dimensions.includes(t.csi_dimension)) {
-          existing.csi_dimensions.push(t.csi_dimension);
-        }
-        if (t.action_category && !existing.action_categories.includes(t.action_category)) {
-          existing.action_categories.push(t.action_category);
-        }
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => b.composite_score - a.composite_score);
+    return rankedThemes.filter((rt) =>
+      displayedThemes.some(
+        (dt) => dt.theme_category.toLowerCase() === rt.theme_category.toLowerCase()
+      )
+    );
   }, [activeThemeMode, rankedThemes, displayedThemes]);
 
   const [selectionSeed, setSelectionSeed] = useState("sdm-cus-002-fgd");
@@ -514,6 +494,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       setThemes(d.themes || []);
       setRankedThemes(d.rankedThemes || []);
       setTranscripts(d.transcripts || []);
+      setSessionExclusions(d.sessionExclusions || {});
+      setAdminUsers(d.adminUsers || []);
       if (d.groups?.length && !sGroupId) setSGroupId(String(d.groups[0].id));
       if (d.sessions?.length && !noteSessionId) {
         setNoteSessionId(String(d.sessions[0].id));
@@ -696,6 +678,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
     setEditLog(s.logistics_needs || "");
     setEditInternal(s.participant_notes_internal || "");
     setEditStatus(s.status || "Terjadwal");
+    setEditExcludedUserIds(sessionExclusions[s.id] || []);
   }
 
   async function handleSaveEditSession(e: React.FormEvent) {
@@ -727,6 +710,16 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       setMsg(data.error || "Gagal memperbarui jadwal sesi.");
       return;
     }
+    await fetch("/api/fgd/session-access", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "set_exclusions",
+        session_id: editingSessionId,
+        user_ids: editExcludedUserIds,
+        reason: "Konflik kepentingan / pengecualian sesi",
+      }),
+    });
     setEditingSessionId(null);
     setMsg("Jadwal sesi FGD berhasil diperbarui.");
     loadData();
@@ -2141,6 +2134,41 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                 className="ui-input w-full px-3 py-2 text-[12px]"
                               />
                             </div>
+                            {adminUsers.length > 0 && (
+                              <div className="sm:col-span-3">
+                                <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                  Daftar Pengecualian Sesi (opsional — kosong berarti semua Admin dapat mengakses)
+                                </label>
+                                <div className="flex flex-wrap gap-2 p-2 border border-[#EEEEEC] rounded bg-[#FAFAF9]">
+                                  {adminUsers.map((au) => {
+                                    const checked = editExcludedUserIds.includes(au.id);
+                                    return (
+                                      <label
+                                        key={au.id}
+                                        className="inline-flex items-center gap-1.5 text-[11px] text-[#333] cursor-pointer px-2 py-1 rounded bg-white border border-[#E5E5E0]"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={(e) => {
+                                            if (e.target.checked) {
+                                              setEditExcludedUserIds((prev) =>
+                                                prev.includes(au.id) ? prev : [...prev, au.id]
+                                              );
+                                            } else {
+                                              setEditExcludedUserIds((prev) =>
+                                                prev.filter((uid) => uid !== au.id)
+                                              );
+                                            }
+                                          }}
+                                        />
+                                        <span>{au.name} ({au.username})</span>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                             <div className="sm:col-span-3 flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
                               <button
                                 type="button"
@@ -3150,9 +3178,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => startEditTheme(t)}
+                                    onClick={() => setUnifiedEditingTheme(t as unknown as ThemeEditorItem)}
                                     className="p-1.5 rounded-[6px] border border-[#E7E7E5] bg-white text-[#737373] hover:text-[#191919] hover:border-[#191919] transition-colors"
-                                    title="Edit analisis tema"
+                                    title="Editor terpadu analisis & bukti"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
@@ -3178,6 +3206,12 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           )}
         </>
       )}
+      <FgdThemeUnifiedEditorModal
+        theme={unifiedEditingTheme}
+        onClose={() => setUnifiedEditingTheme(null)}
+        onSaved={() => loadData()}
+        onNotify={(m) => setMsg(m)}
+      />
     </div>
   );
 }
