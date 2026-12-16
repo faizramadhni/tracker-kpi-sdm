@@ -65,6 +65,7 @@ const NAV_ITEMS = [
   { href: "/anggaran", label: "9. Anggaran", shortLabel: "Anggaran", icon: Wallet, visitor: false, group: "Tata Kelola" },
   { href: "/pelaporan", label: "10. Pelaporan", shortLabel: "Pelaporan", icon: FileText, visitor: true, group: "Tata Kelola" },
   { href: "/audit-log", label: "11. Register & Audit Log", shortLabel: "Register & Audit Log", icon: History, visitor: false, group: "Tata Kelola" },
+  { href: "/audit-data", label: "12. Audit Data (Admin)", shortLabel: "Audit Data", icon: ShieldAlert, visitor: false, adminOnly: true, group: "Tata Kelola" },
 ];
 
 export default function AppShell({
@@ -122,10 +123,12 @@ export default function AppShell({
   }
 
   const badge = ROLE_BADGE[user.role];
-  const visibleNavItems =
-    user.role === "VISITOR"
-      ? NAV_ITEMS.filter((item) => item.visitor)
-      : NAV_ITEMS;
+  const isAdminRole = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (user.role === "VISITOR" && !item.visitor) return false;
+    if ((item as { adminOnly?: boolean }).adminOnly && !isAdminRole) return false;
+    return true;
+  });
   const isVisitorRestrictedRoute =
     user.role === "VISITOR" &&
     NAV_ITEMS.some((item) => !item.visitor && item.href === pathname);

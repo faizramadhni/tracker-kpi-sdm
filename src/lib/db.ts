@@ -505,6 +505,7 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureColumn(pool, "fgd_sessions", "audio_consent_all", "TINYINT NOT NULL DEFAULT 0");
   await ensureColumn(pool, "fgd_sessions", "recording_deleted_at", "VARCHAR(30) NULL");
   await ensureColumn(pool, "fgd_sessions", "is_simulation", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_transcripts", "extra_mask_words", "TEXT NULL");
 
   await ensureColumn(pool, "fgd_qualitative_themes", "sticker_count", "INT NOT NULL DEFAULT 0");
   await ensureColumn(pool, "fgd_qualitative_themes", "impact_note", "TEXT NULL");
@@ -833,7 +834,7 @@ export async function logAudit(params: {
   userId: number | null;
   userName: string;
   userRole: string;
-  action: "CREATE" | "UPDATE" | "DELETE" | "APPROVE" | "LOGIN" | "EXPORT";
+  action: "CREATE" | "UPDATE" | "DELETE" | "APPROVE" | "LOGIN" | "EXPORT" | "VIEW" | "AUDIT_VIEW";
   entityType: string;
   entityId?: string | number | null;
   summary: string;

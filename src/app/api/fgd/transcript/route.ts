@@ -59,6 +59,13 @@ export async function POST(req: NextRequest) {
       5,
       Math.max(1, Number(formData.get("team_urgency_score") || 3))
     );
+    const extraMaskWordsRaw = String(formData.get("extra_mask_words") || "").trim();
+    const extraMaskWords = extraMaskWordsRaw
+      ? extraMaskWordsRaw
+          .split(/[\n,;]+/)
+          .map((w) => w.trim())
+          .filter(Boolean)
+      : [];
 
     let extractedText = rawTextInput;
     let sourceFilename = "Input Teks Langsung";
@@ -100,14 +107,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Ambil daftar pegawai untuk penyamaran nama & NIP otomatis (aturan kerahasiaan SDM)
+    // Ambil daftar seluruh pegawai (aktif & nonaktif) untuk penyamaran nama, email & NIP otomatis
     const employees = await queryAll<EmployeeIdentity>(
-      "SELECT nip, nama FROM employees WHERE is_active = 1"
+      "SELECT nip, nama, email FROM employees"
     );
 
-    const { anonymizedText, maskedCount } = anonymizeTranscriptText(
+    const { anonymizedText, maskedCount, maskBreakdown } = anonymizeTranscriptText(
       extractedText,
-      employees
+      employees,
+      extraMaskWords
     );
 
     const analysis = analyzeFgdTranscript(anonymizedText, {
@@ -127,7 +135,7 @@ export async function POST(req: NextRequest) {
          SET source_filename = ?, anonymized_text = ?, pii_masked_count = ?,
              word_count = ?, segment_count = ?, analysis_json = ?,
              team_observation_notes = ?, team_consensus_level = ?, team_urgency_score = ?,
-             uploaded_by = ?, updated_at = NOW()
+             extra_mask_words = ?, uploaded_by = ?, updated_at = NOW()
          WHERE id = ?`,
         [
           sourceFilename,
@@ -139,6 +147,7 @@ export async function POST(req: NextRequest) {
           teamObservationNotes || null,
           teamConsensusLevel,
           teamUrgencyScore,
+          extraMaskWordsRaw || null,
           user.name,
           existing.id,
         ]
@@ -149,8 +158,8 @@ export async function POST(req: NextRequest) {
         `INSERT INTO fgd_transcripts
          (session_id, source_filename, anonymized_text, pii_masked_count, word_count,
           segment_count, analysis_json, team_observation_notes, team_consensus_level,
-          team_urgency_score, uploaded_by, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+          team_urgency_score, extra_mask_words, uploaded_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
         [
           sessionId,
           sourceFilename,
@@ -162,6 +171,7 @@ export async function POST(req: NextRequest) {
           teamObservationNotes || null,
           teamConsensusLevel,
           teamUrgencyScore,
+          extraMaskWordsRaw || null,
           user.name,
         ]
       );
@@ -243,6 +253,7 @@ export async function POST(req: NextRequest) {
       transcriptId,
       sourceFilename,
       piiMaskedCount: maskedCount,
+      maskBreakdown,
       autoSavedThemesCount,
       analysis,
     });

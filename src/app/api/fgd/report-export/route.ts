@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
       );
 
       const piiDirectory = await queryAll<RawEmployeePiiInput>(
-        "SELECT nama, nip, email FROM employees WHERE is_active = 1"
+        "SELECT nama, nip, email FROM employees"
       );
 
       modelInput = {
@@ -112,7 +112,7 @@ export async function GET(req: NextRequest) {
         surveyRespondedCount,
         surveyMetadata: surveyMetadata ?? null,
         surveyAggregates,
-        plannedSessionsTotal: Math.max(7, Number(plannedPlans?.cnt || 7)),
+        plannedSessionsTotal: Number(plannedPlans?.cnt || 0),
         plannedGroupNames: plannedGroups.map((g) => g.name),
         sessions: sessions.map((s) => ({
           ...s,

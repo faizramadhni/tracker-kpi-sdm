@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { execute, queryAll, queryOne, logAudit } from "@/lib/db";
+import {
+  applyDisclosureControl,
+  GENERIC_SUPPRESSION_MESSAGE,
+  resolveMinCellN,
+} from "@/lib/disclosure";
 
 export async function GET() {
-  const { errorResponse } = await requireApiUser();
-  if (errorResponse) return errorResponse;
+  const { user, errorResponse } = await requireApiUser();
+  if (errorResponse || !user) return errorResponse;
 
   const units = await queryAll<{
     id: number;
@@ -47,12 +52,50 @@ export async function GET() {
   );
 
   const settingsRows = await queryAll<{ key: string; value: string }>(
-    "SELECT `key`, value FROM system_settings WHERE `key` IN ('target_response_rate', 'survey_close_date')"
+    "SELECT `key`, value FROM system_settings WHERE `key` IN ('target_response_rate', 'survey_close_date', 'min_respondent_threshold')"
   );
   const settings: Record<string, string> = {};
   for (const r of settingsRows) settings[r.key] = r.value;
 
-  return NextResponse.json({ units, nudgeLogs, settings });
+  const isSdmRole = ["SUPER_ADMIN", "ADMIN", "KOORDINATOR", "STAF_SDM"].includes(
+    user.role
+  );
+  const { minCellN } = resolveMinCellN(settings.min_respondent_threshold);
+
+  let visibleUnits = units;
+  let suppressionNotice: string | null = null;
+
+  if (isSdmRole) {
+    await logAudit({
+      userId: user.userId,
+      userName: user.name,
+      userRole: user.role,
+      action: "VIEW",
+      entityType: "SURVEY_MONITORING",
+      summary: `Mengakses data monitoring partisipasi survei per unit (${units.length} unit)`,
+    });
+  } else {
+    const wrapped = units.map((u) => ({
+      ...u,
+      respondent_count: Math.min(Number(u.invited_count || 0), Number(u.responded_count || 0)),
+    }));
+    const dRes = applyDisclosureControl(wrapped, {
+      minCellN,
+      hasComparisonTotal: false,
+      suppressExtremeUnder10: false,
+    });
+    visibleUnits = dRes.visible.map(({ respondent_count: _rc, ...rest }) => rest);
+    if (dRes.hasSuppressed) {
+      suppressionNotice = GENERIC_SUPPRESSION_MESSAGE;
+    }
+  }
+
+  return NextResponse.json({
+    units: visibleUnits,
+    nudgeLogs: isSdmRole ? nudgeLogs : [],
+    settings,
+    suppressionNotice,
+  });
 }
 
 export async function POST(req: NextRequest) {

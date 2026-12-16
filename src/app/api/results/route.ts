@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { execute, queryAll, logAudit } from "@/lib/db";
+import { applyDisclosureControl, GENERIC_SUPPRESSION_MESSAGE, resolveMinCellN } from "@/lib/disclosure";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
@@ -18,7 +19,7 @@ export async function GET() {
   const settings: Record<string, string> = {};
   for (const s of settingsRows) settings[s.key] = s.value;
 
-  const threshold = Number(settings.min_respondent_threshold || 5);
+  const { minCellN: threshold } = resolveMinCellN(settings.min_respondent_threshold);
   const gatesUnlocked = Boolean(gates["A"] && gates["B"] && gates["D"]);
 
   // Jika Gerbang A belum selesai, wajib kembalikan status terkunci
@@ -69,23 +70,26 @@ export async function GET() {
     `
   );
 
-  // Terapkan aturan kerahasiaan ambang n minimum per unit/level
-  const results = rawResults.map((r) => {
-    const isUnitOrLevel = Boolean(r.unit_id || r.job_level);
-    if (isUnitOrLevel && r.respondent_count < threshold) {
-      return {
-        ...r,
-        suppressed: true,
-        avg_csi: null,
-        satisfied_pct: null,
-        enps_promoter_pct: null,
-        enps_passive_pct: null,
-        enps_detractor_pct: null,
-        suppression_label: "Data tidak ditampilkan (n kecil)",
-      };
-    }
-    return { ...r, suppressed: false, suppression_label: null };
-  });
+  // Terapkan aturan kerahasiaan terpusat: hapus sel N < min_cell_n dari data di server
+  const globalRows = rawResults.filter((r) => !r.unit_id && !r.job_level);
+  const unitRows = rawResults.filter((r) => Boolean(r.unit_id) && !r.job_level);
+  const levelRows = rawResults.filter((r) => !r.unit_id && Boolean(r.job_level));
+  const unitLevelRows = rawResults.filter((r) => Boolean(r.unit_id) && Boolean(r.job_level));
+
+  const dGlobal = applyDisclosureControl(globalRows, { minCellN: threshold, hasComparisonTotal: false });
+  const dUnit = applyDisclosureControl(unitRows, { minCellN: threshold, hasComparisonTotal: dGlobal.visible.length > 0 });
+  const dLevel = applyDisclosureControl(levelRows, { minCellN: threshold, hasComparisonTotal: dGlobal.visible.length > 0 });
+  const dUnitLevel = applyDisclosureControl(unitLevelRows, { minCellN: threshold, hasComparisonTotal: dGlobal.visible.length > 0 });
+
+  const results = [
+    ...dGlobal.visible,
+    ...dUnit.visible,
+    ...dLevel.visible,
+    ...dUnitLevel.visible,
+  ];
+  const hasSuppressed =
+    dGlobal.hasSuppressed || dUnit.hasSuppressed || dLevel.hasSuppressed || dUnitLevel.hasSuppressed;
+  const suppressionNotice = hasSuppressed ? GENERIC_SUPPRESSION_MESSAGE : null;
 
   const issues = await queryAll<Record<string, unknown>>(
     "SELECT * FROM priority_issues ORDER BY id DESC"
@@ -117,6 +121,7 @@ export async function GET() {
     locked: false,
     gates,
     threshold,
+    suppressionNotice,
     settings,
     results,
     issues: issuesWithLinks,

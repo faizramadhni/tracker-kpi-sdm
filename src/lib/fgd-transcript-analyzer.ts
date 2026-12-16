@@ -5,6 +5,7 @@ export type ConsensusLevel = "MAYORITAS" | "SEBAGIAN" | "TUNGGAL";
 export interface EmployeeIdentity {
   nip: string;
   nama: string;
+  email?: string | null;
 }
 
 export interface ThemeCandidateResult {
@@ -381,15 +382,85 @@ export function extractTranscriptTextFromBuffer(filename: string, buffer: Buffer
   return text.replace(/\r\n/g, "\n").trim();
 }
 
+export interface MaskBreakdown {
+  email: number;
+  phone: number;
+  extraWords: number;
+  honorificName: number;
+  nip: number;
+  fullName: number;
+  partialName: number;
+}
+
 /**
- * Menyamarkan NIP dan nama pegawai sebelum teks transkrip disimpan atau dianalisis.
+ * Menyamarkan identitas pribadi (PII) pada teks transkrip sebelum disimpan atau dianalisis.
+ *
+ * BATASAN PENYAMARAN OTOMATIS:
+ * 1. Hanya mengandalkan pencocokan pola (email, telepon, NIP, gelar+nama) dan daftar `employees` + `extraMaskWords`;
+ *    nama panggilan/inisial/alias di luar daftar tersebut tidak dijamin 100% terdeteksi (verifikasi manual tetap wajib).
+ * 2. Nama/panggilan <= 3 huruf (mis. "Ali", "Nur", "Edi") TIDAK disamarkan sebagai kata berdiri sendiri untuk
+ *    menghindari salah samaran pada kata umum; kata <= 3 huruf hanya disamarkan bila didahului gelar
+ *    (Ustadz/Ustadzah/Ust./Bapak/Ibu/Pak/Bu), cocok persis dengan nama lengkap terdaftar, atau dimasukkan di `extraMaskWords`.
+ * 3. Kata biasa yang berbunyi seperti nama (mis. "cahaya", "indah") tidak disamarkan kecuali terdaftar sebagai nama
+ *    lengkap/token >= 4 huruf di `employees` atau didahului gelar.
  */
 export function anonymizeTranscriptText(
   rawText: string,
-  employees: EmployeeIdentity[]
-): { anonymizedText: string; maskedCount: number } {
+  employees: EmployeeIdentity[],
+  extraMaskWords: string[] = []
+): { anonymizedText: string; maskedCount: number; maskBreakdown: MaskBreakdown } {
   let text = rawText.trim();
-  let maskedCount = 0;
+  const maskBreakdown: MaskBreakdown = {
+    email: 0,
+    phone: 0,
+    extraWords: 0,
+    honorificName: 0,
+    nip: 0,
+    fullName: 0,
+    partialName: 0,
+  };
+
+  // 0a. Samarkan email (umum & daftar pegawai)
+  text = text.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, () => {
+    maskBreakdown.email += 1;
+    return "[email-disamarkan]";
+  });
+  for (const emp of employees) {
+    if (emp.email && emp.email.trim().length >= 5) {
+      const re = new RegExp(escapeRegex(emp.email.trim()), "gi");
+      text = text.replace(re, () => {
+        maskBreakdown.email += 1;
+        return "[email-disamarkan]";
+      });
+    }
+  }
+
+  // 0b. Samarkan nomor telepon Indonesia (+62 / 62 / 08...)
+  text = text.replace(/(?:\+?62|0)8[1-9][0-9\-\s]{6,13}/g, () => {
+    maskBreakdown.phone += 1;
+    return "[telepon-disamarkan]";
+  });
+
+  // 0c. Samarkan daftar kata tambahan per sesi (diisi manual oleh SDM)
+  const cleanExtra = Array.from(
+    new Set(extraMaskWords.map((w) => w.trim()).filter((w) => w.length >= 2))
+  ).sort((a, b) => b.length - a.length);
+  for (const word of cleanExtra) {
+    const re = new RegExp(`\\b${escapeRegex(word)}\\b`, "gi");
+    text = text.replace(re, () => {
+      maskBreakdown.extraWords += 1;
+      return "[Kata-Disamarkan]";
+    });
+  }
+
+  // 0d. Samarkan panggilan + nama (termasuk nama <= 3 huruf setelah gelar, mis. "Ustadz Ali")
+  text = text.replace(
+    /\b(?:Ustadz|Ustadzah|Ust\.?|Bapak|Ibu|Pak|Bu)\s+[A-Z][a-zA-Z.'-]*(?:\s+[A-Z][a-zA-Z.'-]*)?/g,
+    () => {
+      maskBreakdown.honorificName += 1;
+      return "[Peserta]";
+    }
+  );
 
   // 1. Samarkan NIP
   const nips = Array.from(
@@ -403,38 +474,38 @@ export function anonymizeTranscriptText(
   for (const nip of nips) {
     const re = new RegExp(`\\b${escapeRegex(nip)}\\b`, "gi");
     text = text.replace(re, () => {
-      maskedCount += 1;
+      maskBreakdown.nip += 1;
       return "[NIP-Disamarkan]";
     });
   }
 
-  // 2. Samarkan nama lengkap & token nama unik (>= 4 huruf, bukan kata umum)
+  // 2. Samarkan nama lengkap terdaftar
   const fullNames = Array.from(
     new Set(
       employees
         .map((e) => e.nama?.trim())
-        .filter((n): n is string => Boolean(n && n.length >= 4))
+        .filter((n): n is string => Boolean(n && n.length >= 2))
     )
   ).sort((a, b) => b.length - a.length);
 
   for (const fullName of fullNames) {
     const cleanName = fullName.replace(/^(ust\.?|ustadz|ustadzah|bpk\.?|ibu|dr\.?|h\.?|hj\.?)\s+/i, "").trim();
-    if (cleanName.length >= 4) {
-      const fullRe = new RegExp(`\\b${escapeRegex(cleanName)}\\b`, "gi");
+    if (cleanName.length >= 2) {
+      const fullRe = new RegExp(`\\b${escapeRegex(cleanName)}\\b`, cleanName.length <= 3 ? "g" : "gi");
       text = text.replace(fullRe, () => {
-        maskedCount += 1;
+        maskBreakdown.fullName += 1;
         return "[Peserta]";
       });
     }
   }
 
-  // Token nama individual yang cukup panjang (>= 5 huruf) agar panggilan nama depan/belakang juga tersamar
+  // 3. Token nama individual (>= 4 huruf saja; <= 3 huruf tidak disamarkan tanpa gelar)
   const nameTokens = new Set<string>();
   for (const fullName of fullNames) {
     const parts = fullName
       .split(/[\s.,/()-]+/)
       .map((p) => p.trim())
-      .filter((p) => p.length >= 5 && !COMMON_INDONESIAN_SKIP.has(p.toLowerCase()));
+      .filter((p) => p.length >= 4 && !COMMON_INDONESIAN_SKIP.has(p.toLowerCase()));
     for (const part of parts) {
       nameTokens.add(part);
     }
@@ -443,12 +514,21 @@ export function anonymizeTranscriptText(
   for (const token of Array.from(nameTokens).sort((a, b) => b.length - a.length)) {
     const tokenRe = new RegExp(`\\b${escapeRegex(token)}\\b`, "gi");
     text = text.replace(tokenRe, () => {
-      maskedCount += 1;
+      maskBreakdown.partialName += 1;
       return "[Peserta]";
     });
   }
 
-  return { anonymizedText: text, maskedCount };
+  const maskedCount =
+    maskBreakdown.email +
+    maskBreakdown.phone +
+    maskBreakdown.extraWords +
+    maskBreakdown.honorificName +
+    maskBreakdown.nip +
+    maskBreakdown.fullName +
+    maskBreakdown.partialName;
+
+  return { anonymizedText: text, maskedCount, maskBreakdown };
 }
 
 export function calculateThemeRelevanceScore(params: {

@@ -8,6 +8,7 @@ import {
   type UnitSatisfactionTier,
 } from "@/lib/fgd-selection";
 import { calculateThemeRelevanceScore } from "@/lib/fgd-transcript-analyzer";
+import { sanitizePiiFromText } from "@/lib/report-model";
 
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
@@ -142,17 +143,8 @@ export async function GET(req: NextRequest) {
       : allEmployees.filter((emp) =>
           mappedLower.has(String(emp.job_level).trim().toLowerCase())
         );
-    const recommendations = isPimpinan
-      ? null
-      : buildStratifiedGroupRecommendations({
-          candidates,
-          groupCode: g.code ?? null,
-          fgdPolicy: g.fgd_policy ?? null,
-          sessionCodesRaw: g.session_codes ?? null,
-          targetParticipants: Number(g.target_participants || 10),
-          unitMetaById,
-          seed: selectionSeed,
-        });
+    // T6: Keluaran rekomendasi peserta berbasis strata kepuasan unit dinonaktifkan untuk semua peran (kode dipertahankan)
+    const recommendations = null;
     return {
       ...g,
       mapped_levels: mapped,
@@ -241,6 +233,7 @@ export async function GET(req: NextRequest) {
     team_urgency_score: number | null;
     consensus_level: string | null;
     relevance_score: number | null;
+    quote_approved?: number;
     group_name: string;
   }>(
     `
@@ -285,9 +278,15 @@ export async function GET(req: NextRequest) {
         is_strong_theme: false,
         csi_dimensions: new Set(),
         action_categories: new Set(),
-        sample_quote: t.anonymized_quote,
+        sample_quote:
+          t.quote_approved === 1 && t.anonymized_quote
+            ? sanitizePiiFromText(t.anonymized_quote, [])
+            : "",
       };
       themeAggMap.set(key, entry);
+    }
+    if (!entry.sample_quote && t.quote_approved === 1 && t.anonymized_quote) {
+      entry.sample_quote = sanitizePiiFromText(t.anonymized_quote, []);
     }
     entry.sessionIds.add(t.session_id);
     entry.total_frequency += Number(t.frequency || 0);
@@ -365,6 +364,16 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const safeThemes = isPimpinan
+    ? themes.map((t) => ({
+        ...t,
+        anonymized_quote:
+          t.quote_approved === 1 && t.anonymized_quote
+            ? sanitizePiiFromText(t.anonymized_quote, [])
+            : "",
+      }))
+    : themes;
+
   return NextResponse.json({
     fgdExecutionUnlocked: Boolean(gates["C"] && gates["D"]),
     gates,
@@ -377,7 +386,7 @@ export async function GET(req: NextRequest) {
     questions,
     sessions,
     notes,
-    themes,
+    themes: safeThemes,
     rankedThemes,
     transcripts,
   });

@@ -387,7 +387,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
             </label>
             <input
               type="number"
-              min={1}
+              min={5}
               disabled={!isAdmin}
               value={settings.min_respondent_threshold || "5"}
               onChange={(e) =>
@@ -398,6 +398,13 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
               }
               className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
             />
+            {settings.min_respondent_threshold !== undefined &&
+              settings.min_respondent_threshold !== "" &&
+              Number(settings.min_respondent_threshold) < 5 && (
+                <p className="text-[11px] text-[#B94A48] mt-1 font-medium">
+                  Peringatan: Pengaturan di bawah 5 ({settings.min_respondent_threshold}) tidak berlaku. Sistem memaksa batas bawah minimum n = 5.
+                </p>
+              )}
           </div>
 
           <div>

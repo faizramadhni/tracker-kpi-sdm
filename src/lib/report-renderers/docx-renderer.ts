@@ -257,10 +257,17 @@ export async function renderDocxReport(
           "Kelengkapan Kolom Wajib",
           `${model.meta.missingRequiredCount} dari ${model.meta.totalRequiredCount} kolom wajib belum terisi`,
         ],
+        [
+          "Sumber N Resmi",
+          `${model.section4.officialN ?? BELUM_TERSEDIA} (${model.meta.nSourceLabel})`,
+        ],
       ]
     )
   );
 
+  if (model.meta.nMismatchWarning) {
+    children.push(makeBody(model.meta.nMismatchWarning, { badge: "PERINGATAN", color: "8A5A12" }));
+  }
   if (model.meta.statusBlockedReason) {
     children.push(makeBody(model.meta.statusBlockedReason, { badge: "PERINGATAN", color: RED_HEX }));
   }
@@ -346,7 +353,7 @@ export async function renderDocxReport(
         ["Level Terwakili FGD", model.section3.representedLevels.join(", ") || BELUM_TERSEDIA],
         ["Level Belum Terwakili FGD", model.section3.unrepresentedLevels.join(", ") || "Semua terwakili"],
         ["Sesi Tanpa Transkrip", String(model.section3.sessionsWithoutTranscriptCount)],
-        [`Sel Disembunyikan (N < ${model.parameters.minNPerCell})`, `${model.section3.suppressedUnitsCount} unit, ${model.section3.suppressedLevelsCount} level`],
+        ["Penekanan Sel Kecil", model.section3.hasSuppressedGroups ? "Aktif (kelompok N < 5 tidak ditampilkan)" : "Tidak ada"],
       ]
     )
   );

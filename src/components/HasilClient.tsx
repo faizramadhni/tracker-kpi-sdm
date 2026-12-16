@@ -97,6 +97,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
   const [locked, setLocked] = useState(true);
   const [lockMessage, setLockMessage] = useState("");
   const [threshold, setThreshold] = useState(5);
+  const [suppressionNotice, setSuppressionNotice] = useState<string | null>(null);
   const [results, setResults] = useState<AggregateRow[]>([]);
   const [issues, setIssues] = useState<IssueRow[]>([]);
   const [units, setUnits] = useState<Array<{ id: number; name: string }>>([]);
@@ -146,6 +147,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
       setLocked(Boolean(data.locked));
       setLockMessage(data.lockMessage || "");
       setThreshold(data.threshold || 5);
+      setSuppressionNotice(data.suppressionNotice || null);
       setResults(data.results || []);
       setIssues(data.issues || []);
       setUnits(data.units || []);
@@ -537,6 +539,9 @@ export default function HasilClient({ user }: { user: ClientUser }) {
           <h2 className="text-[16px] font-semibold text-[#191919]">
             Skor Agregat per Unit / Level (Ambang Kerahasiaan n ≥ {threshold})
           </h2>
+          {suppressionNotice && (
+            <p className="text-[12px] text-[#B98535] mt-1">{suppressionNotice}</p>
+          )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] text-left">

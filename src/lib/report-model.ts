@@ -1,4 +1,9 @@
 import { createHash } from "node:crypto";
+import {
+  applyDisclosureControl,
+  GENERIC_SUPPRESSION_MESSAGE,
+  resolveMinCellN,
+} from "./disclosure";
 
 export type DataStatusBadge =
   | "SURVEI NYATA"
@@ -275,6 +280,8 @@ export interface ReportModel {
     shortHash8: string;
     missingRequiredCount: number;
     totalRequiredCount: number;
+    nSourceLabel: string;
+    nMismatchWarning: string | null;
     sectionBadges: Record<number, DataStatusBadge>;
   };
   parameters: {
@@ -315,8 +322,7 @@ export interface ReportModel {
     representedLevels: string[];
     unrepresentedLevels: string[];
     sessionsWithoutTranscriptCount: number;
-    suppressedUnitsCount: number;
-    suppressedLevelsCount: number;
+    hasSuppressedGroups: boolean;
     limitations: string[];
   };
   section4: {
@@ -517,7 +523,7 @@ export function limitToTwoSentences(text: string): string {
 
 export function buildReportModel(input: ReportModelInput): ReportModel {
   const s = input.settings || {};
-  const minN = Math.max(1, Number(s.min_respondent_threshold || 5));
+  const { minCellN: minN } = resolveMinCellN(s.min_respondent_threshold);
   const targetPct = Number(s.satisfaction_target_pct || 80);
 
   const minRespRateRaw = s.min_response_rate_pct;
@@ -576,9 +582,39 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
 
   const totalRespondentsN =
     input.surveyMetadata?.total_respondents ??
-    input.surveyRespondedCount ??
     overallRow?.respondent_count ??
+    input.surveyRespondedCount ??
     0;
+
+  const nSourceLabel =
+    input.surveyMetadata?.total_respondents !== undefined &&
+    input.surveyMetadata?.total_respondents !== null
+      ? "survey_import_metadata (total_respondents)"
+      : overallRow?.respondent_count !== undefined
+      ? "survey_aggregate_results (baris Keseluruhan)"
+      : input.surveyRespondedCount !== null
+      ? "employees (survey_p1_filled = 1)"
+      : BELUM_TERSEDIA;
+
+  const aggNForCompare =
+    input.surveyMetadata?.total_respondents ?? overallRow?.respondent_count ?? null;
+  const empFilledNForCompare = input.surveyRespondedCount;
+  let nMismatchWarning: string | null = null;
+  if (
+    aggNForCompare !== null &&
+    empFilledNForCompare !== null &&
+    aggNForCompare !== empFilledNForCompare
+  ) {
+    nMismatchWarning = `Peringatan rekonsiliasi N (T3): sumber agregat mencatat N=${aggNForCompare} (${nSourceLabel}) sedangkan penanda employees.survey_p1_filled=1 mencatat N=${empFilledNForCompare} (selisih ${Math.abs(
+      aggNForCompare - empFilledNForCompare
+    )}).`;
+    if (requestedStatus === "Final") {
+      finalStatus = "Draf";
+      statusBlockedReason = statusBlockedReason
+        ? `${statusBlockedReason} Selain itu, terdapat selisih N antar sumber (${aggNForCompare} vs ${empFilledNForCompare}).`
+        : `Status Final diblokir karena terdapat selisih N antar sumber (${aggNForCompare} vs ${empFilledNForCompare}).`;
+    }
+  }
 
   const complete25N = input.surveyMetadata?.complete_25_count ?? null;
   const satisfiedOfficialCount =
@@ -629,11 +665,14 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
         r.dimension.toLowerCase()
       )
   );
-  const dimensions: DimensionSurveyRow[] = dimRowsRaw.map((r) => {
+  const dDims = applyDisclosureControl(dimRowsRaw, {
+    minCellN: minN,
+    hasComparisonTotal: false,
+  });
+  const dimensions: DimensionSurveyRow[] = dDims.visible.map((r) => {
     const n = Number(r.respondent_count || 0);
-    const suppressed = n < minN;
-    const sat = !suppressed && r.satisfied_pct !== null ? Number(r.satisfied_pct) : null;
-    const avgCsi = !suppressed && r.avg_csi !== null ? Number(r.avg_csi) : null;
+    const sat = r.satisfied_pct !== null ? Number(r.satisfied_pct) : null;
+    const avgCsi = r.avg_csi !== null ? Number(r.avg_csi) : null;
     const avgScale5 = avgCsi !== null ? Number(((avgCsi / 100) * 5).toFixed(2)) : null;
     const gap = sat !== null ? Number((sat - targetPct).toFixed(1)) : null;
     return {
@@ -643,46 +682,58 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       avgScoreScale5: avgScale5,
       avgCsiPct: avgCsi,
       gapToTargetPts: gap,
-      suppressed,
+      suppressed: false,
     };
   });
 
-  // Units & Levels (suppressed if n < minN)
+  // Units, Levels, and Unit x Level via centralized applyDisclosureControl()
+  const hasOverallTotal = officialSatisfiedPct !== null;
   const unitRowsRaw = p1Rows.filter((r) => r.unit_id !== null && !r.job_level);
-  let suppressedUnitsCount = 0;
-  const byUnit: GroupSurveyRow[] = [];
-  for (const r of unitRowsRaw) {
-    const n = Number(r.respondent_count || 0);
-    if (n < minN) {
-      suppressedUnitsCount += 1;
-      continue;
-    }
-    byUnit.push({
-      name: r.unit_name || `Unit #${r.unit_id}`,
-      n,
+  const dUnits = applyDisclosureControl(unitRowsRaw, {
+    minCellN: minN,
+    hasComparisonTotal: hasOverallTotal,
+  });
+  const byUnit: GroupSurveyRow[] = dUnits.visible.map((r) => ({
+    name: r.unit_name || `Unit #${r.unit_id}`,
+    n: Number(r.respondent_count || 0),
+    satisfiedPct: r.satisfied_pct !== null ? Number(r.satisfied_pct) : null,
+    avgCsiPct: r.avg_csi !== null ? Number(r.avg_csi) : null,
+    suppressed: false,
+  }));
+
+  const levelRowsRaw = p1Rows.filter((r) => Boolean(r.job_level) && !r.unit_id);
+  const dLevels = applyDisclosureControl(levelRowsRaw, {
+    minCellN: minN,
+    hasComparisonTotal: hasOverallTotal,
+  });
+  const byLevel: GroupSurveyRow[] = dLevels.visible.map((r) => ({
+    name: r.job_level || BELUM_TERSEDIA,
+    n: Number(r.respondent_count || 0),
+    satisfiedPct: r.satisfied_pct !== null ? Number(r.satisfied_pct) : null,
+    avgCsiPct: r.avg_csi !== null ? Number(r.avg_csi) : null,
+    suppressed: false,
+  }));
+
+  const unitLevelRowsRaw = p1Rows.filter((r) => r.unit_id !== null && Boolean(r.job_level));
+  const dUnitLevels = applyDisclosureControl(unitLevelRowsRaw, {
+    minCellN: minN,
+    hasComparisonTotal: hasOverallTotal,
+  });
+  for (const r of dUnitLevels.visible) {
+    byLevel.push({
+      name: `${r.unit_name || `Unit #${r.unit_id}`} - ${r.job_level}`,
+      n: Number(r.respondent_count || 0),
       satisfiedPct: r.satisfied_pct !== null ? Number(r.satisfied_pct) : null,
       avgCsiPct: r.avg_csi !== null ? Number(r.avg_csi) : null,
       suppressed: false,
     });
   }
 
-  const levelRowsRaw = p1Rows.filter((r) => Boolean(r.job_level) && !r.unit_id);
-  let suppressedLevelsCount = 0;
-  const byLevel: GroupSurveyRow[] = [];
-  for (const r of levelRowsRaw) {
-    const n = Number(r.respondent_count || 0);
-    if (n < minN) {
-      suppressedLevelsCount += 1;
-      continue;
-    }
-    byLevel.push({
-      name: r.job_level || BELUM_TERSEDIA,
-      n,
-      satisfiedPct: r.satisfied_pct !== null ? Number(r.satisfied_pct) : null,
-      avgCsiPct: r.avg_csi !== null ? Number(r.avg_csi) : null,
-      suppressed: false,
-    });
-  }
+  const hasSuppressedGroups =
+    dDims.hasSuppressed ||
+    dUnits.hasSuppressed ||
+    dLevels.hasSuppressed ||
+    dUnitLevels.hasSuppressed;
 
   // Histogram
   let histogram: HistogramBin[] = [];
@@ -1012,10 +1063,8 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       `Terdapat ${formatNumberId(missingItemCount, 0)} responden tanpa data butir Q1–Q25 lengkap sehingga memengaruhi analisis per dimensi.`
     );
   }
-  if (suppressedUnitsCount > 0 || suppressedLevelsCount > 0) {
-    limitations.push(
-      `Sebanyak ${suppressedUnitsCount} unit dan ${suppressedLevelsCount} level jabatan dengan N < ${minN} disembunyikan untuk menjaga kerahasiaan responden.`
-    );
+  if (hasSuppressedGroups) {
+    limitations.push(GENERIC_SUPPRESSION_MESSAGE);
   }
   if (sessionsWithoutTranscriptCount > 0) {
     limitations.push(
@@ -1162,6 +1211,8 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       shortHash8: "",
       missingRequiredCount,
       totalRequiredCount,
+      nSourceLabel,
+      nMismatchWarning,
       sectionBadges,
     },
     parameters: {
@@ -1225,8 +1276,7 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       representedLevels,
       unrepresentedLevels,
       sessionsWithoutTranscriptCount,
-      suppressedUnitsCount,
-      suppressedLevelsCount,
+      hasSuppressedGroups,
       limitations,
     },
     section4: {
@@ -1239,7 +1289,9 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       exactThresholdCount: input.surveyMetadata?.exact_threshold_count ?? null,
       byLevel,
       byUnit,
-      suppressedNote: `Sel unit atau level jabatan dengan responden < ${minN} disembunyikan untuk menjaga anonimitas (${suppressedUnitsCount} unit dan ${suppressedLevelsCount} level disembunyikan).`,
+      suppressedNote: hasSuppressedGroups
+        ? GENERIC_SUPPRESSION_MESSAGE
+        : "Seluruh kelompok memenuhi ambang minimum N >= 5.",
     },
     section5: {
       cards: themeCards,

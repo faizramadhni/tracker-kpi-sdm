@@ -52,8 +52,8 @@ interface DashboardData {
     respondents: number;
     activeEmployees: number;
     responseRatePct: number;
-    avgCsiPct: number;
-    csiGe80Pct: number;
+    avgCsiPct: number | null;
+    csiGe80Pct: number | null;
   };
 }
 
@@ -86,9 +86,9 @@ export default function DashboardClient() {
   const gateAOk = gates.some((g) => g.code === "A" && g.status === "TERPENUHI");
   const gateDOk = gates.some((g) => g.code === "D" && g.status === "TERPENUHI");
   const isBaselineFinal = gateAOk && gateDOk;
-  const csiThreshold = settings?.kpi_csi_threshold || "80";
-  const targetPct = settings?.kpi_target_pct || "80";
-  const surveyCloseDate = settings?.survey_close_date || "9 Des 2026";
+  const csiThreshold = settings?.kpi_csi_threshold || "belum ditetapkan";
+  const targetPct = settings?.satisfaction_target_pct || settings?.kpi_target_pct || "belum ditetapkan";
+  const surveyCloseDate = settings?.survey_close_date || "belum ditetapkan";
   const satisfiedDefLabel = settings.kpi_satisfied_definition
     ? settings.kpi_satisfied_definition === "PROPORTION"
       ? `Proporsi CSI ≥ ${csiThreshold}`
@@ -340,7 +340,9 @@ export default function DashboardClient() {
               </span>
             </div>
             <p className="text-[22px] font-semibold text-[#191919] mt-1.5 tabular-nums">
-              {provisionalBaseline.csiGe80Pct.toFixed(1)}%
+              {provisionalBaseline.csiGe80Pct !== null
+                ? `${provisionalBaseline.csiGe80Pct.toFixed(1)}%`
+                : "belum tersedia"}
             </p>
             <p className="text-[12px] text-[#737373] mt-1">
               Standar puas ditetapkan CSI ≥ {csiThreshold}
@@ -368,9 +370,11 @@ export default function DashboardClient() {
             <p>
               <strong className="text-[#191919] font-medium">Makna &amp; Tindak Lanjut:</strong> Tingkat partisipasi{" "}
               <strong className="text-[#191919]">{provisionalBaseline.responseRatePct}%</strong>{" "}
-              {provisionalBaseline.responseRatePct >= Number(targetPct)
-                ? `sudah melampaui target minimal ${targetPct}%, sehingga hasil survei sangat representatif.`
-                : `masih di bawah target minimal ${targetPct}%, sehingga perlu pengingat ke unit yang partisipasinya rendah.`}{" "}
+              {Number.isFinite(Number(targetPct))
+                ? provisionalBaseline.responseRatePct >= Number(targetPct)
+                  ? `sudah melampaui target minimal ${targetPct}%, sehingga hasil survei sangat representatif.`
+                  : `masih di bawah target minimal ${targetPct}%, sehingga perlu pengingat ke unit yang partisipasinya rendah.`
+                : "target response rate belum ditetapkan."}{" "}
               Sisa{" "}
               <strong className="text-[#191919]">
                 {provisionalBaseline.activeEmployees - provisionalBaseline.respondents}{" "}
@@ -388,7 +392,7 @@ export default function DashboardClient() {
           </div>
         )}
 
-        {activeBaselineInfo === "csi" && (
+        {activeBaselineInfo === "csi" && provisionalBaseline.csiGe80Pct !== null && (
           <div className="mt-4 rounded-[8px] border border-[#E7E7E5] bg-[#F7F7F5] p-4 text-[12px] text-[#737373] space-y-1.5 leading-relaxed">
             <p className="font-semibold text-[#191919]">
               Penjelasan Hasil CSI ≥ {csiThreshold} ({provisionalBaseline.csiGe80Pct.toFixed(1)}%)
