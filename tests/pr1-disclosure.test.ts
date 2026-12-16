@@ -6,6 +6,12 @@ import {
   resolveMinCellN,
 } from "../src/lib/disclosure";
 import { anonymizeTranscriptText } from "../src/lib/fgd-transcript-analyzer";
+import { buildReportModel } from "../src/lib/report-model";
+import { generateReportCharts } from "../src/lib/report-charts";
+import { renderPdfReport } from "../src/lib/report-renderers/pdf-renderer";
+import { renderDocxReport } from "../src/lib/report-renderers/docx-renderer";
+import { renderXlsxReport } from "../src/lib/report-renderers/xlsx-renderer";
+import ExcelJS from "exceljs";
 
 test("resolveMinCellN forces floor of 5 even when setting < 5", () => {
   const r2 = resolveMinCellN("2");
@@ -79,5 +85,73 @@ test("anonymizeTranscriptText masks inactive employees, emails, phones, honorifi
     "081234567890",
   ]) {
     assert.equal(anonymizedText.includes(leak), false, `Tidak boleh ada "${leak}"`);
+  }
+});
+
+test("PR1 Acceptance: 23-unit reference (18 visible, 5 suppressed: 2,2,3,4,4) + unit x level + XLSX/PDF leak check", async () => {
+  const units23 = [
+    ...Array.from({ length: 18 }, (_, i) => ({
+      round: "P1",
+      unit_id: i + 1,
+      unit_name: `Unit Besar ${i + 1}`,
+      job_level: null,
+      dimension: "Ringkasan CSI Unit",
+      respondent_count: 10 + i,
+      avg_csi: 78.0,
+      satisfied_pct: 55.0,
+    })),
+    { round: "P1", unit_id: 19, unit_name: "Unit Kecil A", job_level: null, dimension: "Ringkasan CSI Unit", respondent_count: 2, avg_csi: 80.0, satisfied_pct: 50.0 },
+    { round: "P1", unit_id: 20, unit_name: "Unit Kecil B", job_level: null, dimension: "Ringkasan CSI Unit", respondent_count: 2, avg_csi: 80.0, satisfied_pct: 50.0 },
+    { round: "P1", unit_id: 21, unit_name: "Unit Kecil C", job_level: null, dimension: "Ringkasan CSI Unit", respondent_count: 3, avg_csi: 80.0, satisfied_pct: 50.0 },
+    { round: "P1", unit_id: 22, unit_name: "Unit Kecil D", job_level: null, dimension: "Ringkasan CSI Unit", respondent_count: 4, avg_csi: 80.0, satisfied_pct: 50.0 },
+    { round: "P1", unit_id: 23, unit_name: "Unit Kecil E", job_level: null, dimension: "Ringkasan CSI Unit", respondent_count: 4, avg_csi: 80.0, satisfied_pct: 50.0 },
+    // Kombinasi unit x level dengan N = 3 -> harus ditekan
+    { round: "P1", unit_id: 1, unit_name: "Unit Besar 1", job_level: "Level A-B", dimension: "Ringkasan", respondent_count: 3, avg_csi: 90.0, satisfied_pct: 100.0 },
+  ];
+
+  const model = buildReportModel({
+    generatedAtIso: "2026-12-16T08:00:00+07:00",
+    settings: {
+      min_respondent_threshold: "2",
+      satisfaction_target_pct: "80",
+    },
+    activeEmployeesCount: 513,
+    surveyRespondedCount: 445,
+    surveyMetadata: null,
+    surveyAggregates: [
+      { round: "P1", unit_id: null, job_level: null, dimension: "Keseluruhan", respondent_count: 445, avg_csi: 78.4, satisfied_pct: 54.2 },
+      ...units23,
+    ],
+    plannedSessionsTotal: 7,
+    plannedGroupNames: [],
+    sessions: [],
+    themes: [],
+    priorityIssues: [],
+  });
+
+  assert.equal(model.parameters.minNPerCell, 5);
+  assert.equal(model.section4.byUnit.length, 18);
+  assert.equal(model.section4.byLevel.some((l) => l.name.includes("Unit Besar 1 - Level A-B")), false);
+  assert.equal(model.section4.suppressedNote, GENERIC_SUPPRESSION_MESSAGE);
+
+  const charts = generateReportCharts(model);
+  const pdfBuf = renderPdfReport(model, charts);
+  const docxBuf = await renderDocxReport(model, charts);
+  const xlsxBuf = await renderXlsxReport(model);
+
+  const pdfLatin = pdfBuf.toString("latin1");
+  for (const hiddenName of ["Unit Kecil A", "Unit Kecil B", "Unit Kecil C", "Unit Kecil D", "Unit Kecil E"]) {
+    assert.equal(pdfLatin.includes(hiddenName), false, `PDF tidak boleh memuat "${hiddenName}"`);
+  }
+  assert.ok(docxBuf.length > 5000);
+
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(xlsxBuf as unknown as ArrayBuffer);
+  for (const ws of wb.worksheets) {
+    assert.equal(ws.state, "visible");
+    const flatText = ws.getSheetValues().flat().map((v) => String(v ?? "")).join(" ");
+    for (const hiddenName of ["Unit Kecil A", "Unit Kecil B", "Unit Kecil C", "Unit Kecil D", "Unit Kecil E"]) {
+      assert.equal(flatText.includes(hiddenName), false, `XLSX sheet ${ws.name} tidak boleh memuat "${hiddenName}"`);
+    }
   }
 });

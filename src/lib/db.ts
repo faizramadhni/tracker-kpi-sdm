@@ -833,7 +833,7 @@ export async function logAudit(params: {
   userId: number | null;
   userName: string;
   userRole: string;
-  action: "CREATE" | "UPDATE" | "DELETE" | "APPROVE" | "LOGIN" | "EXPORT";
+  action: "CREATE" | "UPDATE" | "DELETE" | "APPROVE" | "LOGIN" | "EXPORT" | "VIEW" | "AUDIT_VIEW";
   entityType: string;
   entityId?: string | number | null;
   summary: string;
