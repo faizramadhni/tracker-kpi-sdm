@@ -318,12 +318,15 @@ export default function FgdTranscriptAnalysisPanel({
                     <span className="text-[13px] font-semibold text-[#191919]">
                       #{idx + 1} {rt.theme_category}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#F7F7F5] text-[#191919] border border-[#E5E5E0] text-[10px] font-semibold">
-                      {rt.priority_label || (rt.is_priority ? "Prioritas" : "Saran")}
-                    </span>
+                    {rt.is_priority && (
+                      <span className="px-2 py-0.5 rounded bg-[#EAF3EE] text-[#2F6F4E] border border-[#C6E0D1] text-[10px] font-semibold">
+                        Prioritas
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-[#527DA8] font-medium">
-                    {rt.presence_label || `muncul di ${rt.session_count} sesi`} • {rt.total_cards ?? 0} kartu
+                    {rt.presence_label || `muncul di ${rt.session_count} sesi`}
+                    {(rt.total_cards ?? 0) > 0 ? ` • ${rt.total_cards} kartu` : ""}
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {rt.csi_dimensions.map((d) => (
@@ -334,33 +337,12 @@ export default function FgdTranscriptAnalysisPanel({
                         Aspek: {d}
                       </span>
                     ))}
-                    {rt.action_categories.map((ac) => (
-                      <span
-                        key={ac}
-                        className="px-1.5 py-0.5 rounded bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] text-[10px] font-medium"
-                      >
-                        Gol. {ac}
-                      </span>
-                    ))}
                   </div>
                   {rt.sample_quote && (
                     <p className="text-[11px] text-[#737373] italic leading-relaxed">
                       &quot;{rt.sample_quote}&quot;
                     </p>
                   )}
-                  {rt.stickers_by_session && rt.stickers_by_session.length > 0 && (
-                    <div className="text-[10px] text-[#555] space-y-0.5 pt-1">
-                      {rt.stickers_by_session.map((ss) => (
-                        <div key={ss.session_id} className="flex justify-between">
-                          <span>{ss.plan_code}</span>
-                          <span>{ss.status_note}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="pt-2 border-t border-[#EEEEEC] flex items-center justify-between text-[10px] text-[#737373] tabular-nums">
-                  <span>{rt.mention_count ?? 0} sebutan ({rt.mention_note || "tidak memengaruhi peringkat"})</span>
                 </div>
               </div>
             ))}

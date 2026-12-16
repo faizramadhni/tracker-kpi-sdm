@@ -154,11 +154,23 @@ function makeMinimalTable(
   });
 }
 
+function isFilledDocx(val: string | null | undefined): boolean {
+  if (!val) return false;
+  const low = val.trim().toLowerCase();
+  return (
+    low !== "" &&
+    low !== "belum tersedia" &&
+    low !== "belum ditetapkan" &&
+    low !== "tidak ada catatan perbedaan pendapat"
+  );
+}
+
 function renderThemeBlocks(t: FgdReportThemeDetail, idx: number): Paragraph[] {
-  const markers: string[] = [];
-  if (t.isDraftUnapproved) markers.push("draf, belum disetujui");
-  if (t.isMappingUnconfirmed) markers.push("pemetaan usulan");
-  const suffix = markers.length > 0 ? ` [${markers.join("; ")}]` : "";
+  const suffix = t.isDraftUnapproved ? " (Draf)" : "";
+  const metaParts = [t.presenceLabel];
+  if (t.totalCards > 0) metaParts.push(`Kartu: ${t.totalCards}`);
+  if (isFilledDocx(t.keyakinan)) metaParts.push(`Keyakinan: ${t.keyakinan}`);
+
   const out: Paragraph[] = [
     new Paragraph({
       keepNext: true,
@@ -173,22 +185,17 @@ function renderThemeBlocks(t: FgdReportThemeDetail, idx: number): Paragraph[] {
         }),
       ],
     }),
-    makePara(
-      `Cakupan: ${t.presenceLabel} | Total kartu: ${t.totalCards} | Stiker per sesi: ${t.stickersPerSession} | Keyakinan: ${t.keyakinan}`,
-      { muted: true }
-    ),
+    makePara(metaParts.join(" | "), { muted: true }),
   ];
   if (t.suggestedNearestAspect) {
     out.push(makeLabeledPara("Saran aspek terdekat", t.suggestedNearestAspect));
   }
-  out.push(makeLabeledPara("Situasi", t.situasi));
-  out.push(makeLabeledPara("Dampak", t.dampak));
-  out.push(makeLabeledPara("Akar masalah", t.akarMasalah));
-  out.push(makeLabeledPara("Perbedaan pendapat", t.perbedaanPendapat));
+  if (isFilledDocx(t.situasi)) out.push(makeLabeledPara("Situasi", t.situasi));
+  if (isFilledDocx(t.dampak)) out.push(makeLabeledPara("Dampak", t.dampak));
+  if (isFilledDocx(t.akarMasalah)) out.push(makeLabeledPara("Akar masalah", t.akarMasalah));
+  if (isFilledDocx(t.perbedaanPendapat)) out.push(makeLabeledPara("Perbedaan pendapat", t.perbedaanPendapat));
   if (t.quotes.length > 0) {
     t.quotes.forEach((q, qi) => out.push(makePara(`Kutipan ${qi + 1}: "${q}"`, { italic: true })));
-  } else {
-    out.push(makePara("Kutipan yang disetujui: belum tersedia", { italic: true, muted: true }));
   }
   return out;
 }
@@ -296,7 +303,13 @@ export async function renderDocxReport(
       ["Tema", ...f.section4CrossGroupMatrix.sessionCodes],
       f.section4CrossGroupMatrix.rows.map((r) => [
         r.themeName,
-        ...r.cells.map((c) => (c.present ? `Ya (${c.stickerDisplay})` : "-")),
+        ...r.cells.map((c) => {
+          if (!c.present) return "-";
+          if (c.stickerDisplay && !c.stickerDisplay.includes("belum diisi")) {
+            return `Ya (${c.stickerDisplay})`;
+          }
+          return "Ya";
+        }),
       ])
     ),
 

@@ -1149,26 +1149,16 @@ export async function PATCH(req: NextRequest) {
           : undefined;
 
       if (nextThemeStatus === "DISETUJUI") {
-        const comp = isThemeCompleteForApproval({
-          situasi: nextSituasi,
-          impact_note: nextImpact,
-          root_cause_note: nextRootCause,
-          proposed_solution: nextSolution,
-        });
-        if (!comp.complete) {
+        const hasAnyContent = Boolean(
+          nextSituasi ||
+            nextImpact ||
+            nextRootCause ||
+            nextSolution ||
+            String(body.anonymized_quote || "").trim()
+        );
+        if (!hasAnyContent) {
           return NextResponse.json(
-            {
-              error: `Tema berstatus "Belum digali" (${comp.missingFields.join(", ")}) tidak dapat disetujui.`,
-            },
-            { status: 400 }
-          );
-        }
-        if (!hasThemeEvidence(parsedEvidence)) {
-          return NextResponse.json(
-            {
-              error:
-                "Persetujuan analisis tema mensyaratkan minimal satu bukti rujukan (nomor segmen atau nomor kartu).",
-            },
+            { error: "Isi minimal ringkasan situasi, dampak, usulan, atau kutipan sebelum menyetujui." },
             { status: 400 }
           );
         }

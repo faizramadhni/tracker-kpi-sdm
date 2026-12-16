@@ -66,15 +66,12 @@ export default function FgdThemeUnifiedEditorModal({
   const [solution, setSolution] = useState("");
   const [perbedaan, setPerbedaan] = useState("");
   const [keyakinan, setKeyakinan] = useState("SEDANG");
-  const [keyakinanAlasan, setKeyakinanAlasan] = useState("");
   const [segRefs, setSegRefs] = useState<number[]>([]);
-  const [cardRefsInput, setCardRefsInput] = useState("");
   const [quote, setQuote] = useState("");
   const [quoteApproved, setQuoteApproved] = useState(false);
-  const [actionCat, setActionCat] = useState("");
   const [mappedAspect, setMappedAspect] = useState("");
   const [mappedItems, setMappedItems] = useState("");
-  const [mappingStatus, setMappingStatus] = useState("USULAN");
+  const [mappingStatus, setMappingStatus] = useState("DIKONFIRMASI");
   const [triStatus, setTriStatus] = useState("");
   const [triBukti, setTriBukti] = useState("");
   const [themeStatus, setThemeStatus] = useState("DRAF");
@@ -90,13 +87,11 @@ export default function FgdThemeUnifiedEditorModal({
     setSolution(theme.proposed_solution || "");
     setPerbedaan(theme.perbedaan_pendapat || "");
     setKeyakinan(theme.keyakinan || "SEDANG");
-    setKeyakinanAlasan(theme.keyakinan_alasan || "");
     setQuote(theme.anonymized_quote || "");
     setQuoteApproved(Number(theme.quote_approved || 0) === 1);
-    setActionCat(theme.action_category || "");
     setMappedAspect(theme.mapped_aspect || theme.csi_dimension || "");
     setMappedItems(theme.mapped_items || theme.linked_survey_items || "");
-    setMappingStatus(theme.mapping_status || "USULAN");
+    setMappingStatus(theme.mapping_status || "DIKONFIRMASI");
     setTriStatus(theme.status_triangulasi || "");
     setTriBukti(theme.bukti_triangulasi || "");
     setThemeStatus(theme.theme_status === "DISETUJUI" ? "DISETUJUI" : "DRAF");
@@ -105,12 +100,8 @@ export default function FgdThemeUnifiedEditorModal({
     try {
       const parsed = theme.bukti ? JSON.parse(theme.bukti) : null;
       setSegRefs(Array.isArray(parsed?.segments) ? parsed.segments : []);
-      setCardRefsInput(
-        Array.isArray(parsed?.cards) ? parsed.cards.join(", ") : ""
-      );
     } catch {
       setSegRefs([]);
-      setCardRefsInput("");
     }
 
     fetch(`/api/fgd/segments?session_id=${theme.session_id}`)
@@ -131,11 +122,8 @@ export default function FgdThemeUnifiedEditorModal({
     if (!theme) return;
     setSaving(true);
     setErrMsg("");
-    const cards = cardRefsInput
-      .split(/[\s,;]+/)
-      .map((s) => Number(s.trim()))
-      .filter((n) => Number.isFinite(n) && n > 0);
     const targetStatus = approveNow ? "DISETUJUI" : themeStatus;
+    const finalMappingStatus = approveNow ? "DIKONFIRMASI" : mappingStatus;
 
     try {
       const res = await fetch("/api/fgd", {
@@ -156,9 +144,8 @@ export default function FgdThemeUnifiedEditorModal({
           proposed_solution: solution,
           perbedaan_pendapat: perbedaan,
           keyakinan,
-          keyakinan_alasan: keyakinanAlasan,
-          bukti: { segments: segRefs, cards },
-          action_category: actionCat || null,
+          bukti: { segments: segRefs, cards: [] },
+          action_category: theme.action_category || null,
           csi_dimension: mappedAspect || null,
           linked_survey_items: mappedItems || null,
           theme_status: targetStatus,
@@ -167,36 +154,39 @@ export default function FgdThemeUnifiedEditorModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrMsg(data.error || "Gagal menyimpan analisis tema.");
+        setErrMsg(data.error || "Gagal menyimpan ringkasan tema.");
         setSaving(false);
         return;
       }
 
-      // Simpan pemetaan & triangulasi manusia
       await fetch("/api/fgd", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "mapping_confirm",
           id: theme.id,
-          mapping_status: mappingStatus,
+          mapping_status: finalMappingStatus,
           mapped_aspect: mappedAspect || null,
           mapped_items: mappedItems || null,
-          action_category: actionCat || null,
-        }),
-      });
-      await fetch("/api/fgd", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "triangulation_update",
-          id: theme.id,
-          status_triangulasi: triStatus || null,
-          bukti_triangulasi: triBukti || null,
         }),
       });
 
-      onNotify(`Analisis tema "${theme.theme_category}" disimpan (${targetStatus}).`);
+      if (triStatus || triBukti) {
+        await fetch("/api/fgd", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "triangulation_update",
+            id: theme.id,
+            status_triangulasi: triStatus || null,
+            bukti_triangulasi: triBukti || null,
+          }),
+        });
+      }
+
+      onNotify(
+        `Tema "${theme.theme_category}" disimpan (${targetStatus === "DISETUJUI" ? "Siap Laporan" : "Draf"}).`
+      );
       await onSaved();
       onClose();
     } catch {
@@ -208,14 +198,14 @@ export default function FgdThemeUnifiedEditorModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl border border-[#E5E5E0] w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-xl border border-[#E5E5E0] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[#EEEEEC] flex items-center justify-between bg-[#FAFAF9]">
           <div>
             <h3 className="text-[15px] font-semibold text-[#191919]">
-              Editor Analisis Tema: {theme.theme_category}
+              Rapikan Ringkasan Tema: {theme.theme_category}
             </h3>
             <p className="text-[11px] text-[#737373]">
-              Sumber: {theme.analysis_source || "MANUAL"} • Status: {themeStatus} • Pemetaan: {mappingStatus}
+              Isi poin yang ada saja — bagian yang kosong tidak akan memblokir persetujuan.
             </p>
           </div>
           <button
@@ -228,7 +218,6 @@ export default function FgdThemeUnifiedEditorModal({
         </div>
 
         <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#EEEEEC]">
-          {/* Form Editor Kiri */}
           <div className="lg:col-span-7 p-5 space-y-3 text-[12px]">
             {errMsg && (
               <div className="p-2.5 rounded bg-[#FDF2F2] border border-[#F2C6C6] text-[#9E2A2B] text-[12px]">
@@ -236,203 +225,172 @@ export default function FgdThemeUnifiedEditorModal({
               </div>
             )}
 
+            <div>
+              <label className="block font-medium text-[#191919] mb-1">
+                1. Apa Masalah / Situasinya?
+              </label>
+              <textarea
+                rows={2}
+                value={situasi}
+                onChange={(e) => setSituasi(e.target.value)}
+                className="ui-input w-full px-2.5 py-1.5"
+                placeholder="Tulis singkat kondisi yang dirasakan peserta..."
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-medium text-[#555] mb-1">Situasi *</label>
-                <textarea
-                  rows={2}
-                  value={situasi}
-                  onChange={(e) => setSituasi(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                  placeholder="Gambaran situasi yang muncul di sesi..."
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-[#555] mb-1">Dampak *</label>
+                <label className="block font-medium text-[#191919] mb-1">
+                  2. Dampak yang Dirasakan (Opsional)
+                </label>
                 <textarea
                   rows={2}
                   value={impact}
                   onChange={(e) => setImpact(e.target.value)}
                   className="ui-input w-full px-2.5 py-1.5"
-                  placeholder="Dampak terhadap kinerja/pegawai..."
+                  placeholder="Misal: waktu mengajar tersita..."
                 />
               </div>
               <div>
-                <label className="block font-medium text-[#555] mb-1">Akar Masalah *</label>
+                <label className="block font-medium text-[#191919] mb-1">
+                  3. Perkiraan Akar Masalah (Opsional)
+                </label>
                 <textarea
                   rows={2}
                   value={rootCause}
                   onChange={(e) => setRootCause(e.target.value)}
                   className="ui-input w-full px-2.5 py-1.5"
-                  placeholder="Akar masalah yang teridentifikasi..."
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-[#555] mb-1">Usulan Solusi *</label>
-                <textarea
-                  rows={2}
-                  value={solution}
-                  onChange={(e) => setSolution(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                  placeholder="Usulan tindak lanjut..."
+                  placeholder="Misal: format laporan belum seragam..."
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-medium text-[#555] mb-1">Perbedaan Pendapat (jika ada)</label>
-              <input
-                type="text"
-                value={perbedaan}
-                onChange={(e) => setPerbedaan(e.target.value)}
+              <label className="block font-medium text-[#191919] mb-1">
+                4. Usulan Tindak Lanjut
+              </label>
+              <textarea
+                rows={2}
+                value={solution}
+                onChange={(e) => setSolution(e.target.value)}
                 className="ui-input w-full px-2.5 py-1.5"
-                placeholder="Catatan perbedaan pandangan antar peserta..."
+                placeholder="Saran perbaikan dari peserta atau tim SDM..."
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-medium text-[#555] mb-1">Keyakinan</label>
-                <select
-                  value={keyakinan}
-                  onChange={(e) => setKeyakinan(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                >
-                  <option value="TINGGI">TINGGI</option>
-                  <option value="SEDANG">SEDANG</option>
-                  <option value="RENDAH">RENDAH</option>
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block font-medium text-[#555] mb-1">Alasan Keyakinan</label>
-                <input
-                  type="text"
-                  value={keyakinanAlasan}
-                  onChange={(e) => setKeyakinanAlasan(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                  placeholder="Misal: didukung 4 segmen konsisten tanpa bantahan..."
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded bg-[#FAFAF9] border border-[#EEEEEC]">
-              <div>
-                <label className="block font-medium text-[#555] mb-1">
-                  Bukti Segmen Terpilih ({segRefs.length})
-                </label>
-                <div className="text-[11px] text-[#191919]">
-                  {segRefs.length > 0 ? segRefs.map((s) => `#${s}`).join(", ") : "Belum dipilih (klik di panel kanan)"}
-                </div>
-              </div>
-              <div>
-                <label className="block font-medium text-[#555] mb-1">
-                  Nomor Kartu Bukti (pisahkan koma)
-                </label>
-                <input
-                  type="text"
-                  value={cardRefsInput}
-                  onChange={(e) => setCardRefsInput(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                  placeholder="Contoh: 1, 4, 7"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-medium text-[#555] mb-1">Aspek Survei</label>
-                <select
-                  value={mappedAspect}
-                  onChange={(e) => setMappedAspect(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                >
-                  <option value="">-- Pilih Aspek --</option>
-                  {ASPECT_OPTIONS.map((a) => (
-                    <option key={a} value={a}>{a}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-medium text-[#555] mb-1">Butir Survei (mis. Q5-Q10)</label>
-                <input
-                  type="text"
-                  value={mappedItems}
-                  onChange={(e) => setMappedItems(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-[#555] mb-1">Status Pemetaan</label>
-                <select
-                  value={mappingStatus}
-                  onChange={(e) => setMappingStatus(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                >
-                  <option value="USULAN">USULAN</option>
-                  <option value="DIKONFIRMASI">DIKONFIRMASI</option>
-                  <option value="DITOLAK">DITOLAK</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-medium text-[#555] mb-1">Triangulasi (Manusia)</label>
-                <select
-                  value={triStatus}
-                  onChange={(e) => setTriStatus(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                >
-                  <option value="">Belum dinilai</option>
-                  <option value="DIDUKUNG_DATA">DIDUKUNG_DATA</option>
-                  <option value="BELUM_DIDUKUNG">BELUM_DIDUKUNG</option>
-                  <option value="BELUM_DAPAT_DIUJI">BELUM_DAPAT_DIUJI</option>
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block font-medium text-[#555] mb-1">Bukti Triangulasi</label>
-                <input
-                  type="text"
-                  value={triBukti}
-                  onChange={(e) => setTriBukti(e.target.value)}
-                  className="ui-input w-full px-2.5 py-1.5"
-                  placeholder="Rujukan angka survei pembanding..."
-                />
-              </div>
-            </div>
-
             <div>
-              <label className="block font-medium text-[#555] mb-1">Kutipan Anonim (maks 2 kalimat)</label>
+              <label className="block font-medium text-[#191919] mb-1">
+                5. Kutipan Anonim untuk Laporan (Maks 2 kalimat)
+              </label>
               <textarea
                 rows={2}
                 value={quote}
                 onChange={(e) => setQuote(e.target.value)}
                 className="ui-input w-full px-2.5 py-1.5"
               />
-              <label className="inline-flex items-center gap-2 mt-1 text-[11px] cursor-pointer">
+              <label className="inline-flex items-center gap-2 mt-1.5 text-[11px] cursor-pointer text-[#191919]">
                 <input
                   type="checkbox"
                   checked={quoteApproved}
                   onChange={(e) => setQuoteApproved(e.target.checked)}
                 />
-                <span>Setujui kutipan ini untuk dapat tampil di laporan ekspor (quote_approved)</span>
+                <span>Tampilkan kutipan ini di laporan Pimpinan</span>
               </label>
             </div>
+
+            <details className="p-3 rounded bg-[#FAFAF9] border border-[#EEEEEC]">
+              <summary className="cursor-pointer font-medium text-[#527DA8] text-[12px]">
+                Pengaturan Tambahan (Opsional: Aspek Survei, Kesesuaian Data, Catatan Perbedaan)
+              </summary>
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#555] mb-1">Aspek Survei Terkait</label>
+                    <select
+                      value={mappedAspect}
+                      onChange={(e) => setMappedAspect(e.target.value)}
+                      className="ui-input w-full px-2.5 py-1.5"
+                    >
+                      <option value="">-- Pilih Aspek --</option>
+                      {ASPECT_OPTIONS.map((a) => (
+                        <option key={a} value={a}>{a}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-[#555] mb-1">Kesesuaian dengan Survei</label>
+                    <select
+                      value={triStatus}
+                      onChange={(e) => setTriStatus(e.target.value)}
+                      className="ui-input w-full px-2.5 py-1.5"
+                    >
+                      <option value="">Belum dinilai</option>
+                      <option value="DIDUKUNG_DATA">Sejalan dengan hasil survei</option>
+                      <option value="BELUM_DIDUKUNG">Berbeda dengan hasil survei</option>
+                      <option value="BELUM_DAPAT_DIUJI">Perlu pendalaman lagi</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#555] mb-1">Tingkat Keyakinan</label>
+                    <select
+                      value={keyakinan}
+                      onChange={(e) => setKeyakinan(e.target.value)}
+                      className="ui-input w-full px-2.5 py-1.5"
+                    >
+                      <option value="TINGGI">Tinggi (muncul berulang/konsisten)</option>
+                      <option value="SEDANG">Sedang</option>
+                      <option value="RENDAH">Rendah (masukan awal)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-[#555] mb-1">Butir Survei (mis. Q5-Q10)</label>
+                    <input
+                      type="text"
+                      value={mappedItems}
+                      onChange={(e) => setMappedItems(e.target.value)}
+                      className="ui-input w-full px-2.5 py-1.5"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-medium text-[#555] mb-1">Perbedaan Pendapat Antar Peserta</label>
+                  <input
+                    type="text"
+                    value={perbedaan}
+                    onChange={(e) => setPerbedaan(e.target.value)}
+                    className="ui-input w-full px-2.5 py-1.5"
+                    placeholder="Kosongkan jika semua peserta sependapat..."
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#555] mb-1">Catatan Pembanding Survei</label>
+                  <input
+                    type="text"
+                    value={triBukti}
+                    onChange={(e) => setTriBukti(e.target.value)}
+                    className="ui-input w-full px-2.5 py-1.5"
+                    placeholder="Contoh: Skor survei aspek ini 49,1%..."
+                  />
+                </div>
+              </div>
+            </details>
           </div>
 
-          {/* Panel Bukti Kanan */}
+          {/* Panel Referensi Transkrip (Kanan) */}
           <div className="lg:col-span-5 p-4 bg-[#FAFAF9] space-y-2">
             <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#191919]">
               <FileText className="w-4 h-4 text-[#527DA8]" />
-              <span>Panel Bukti: Segmen Transkrip Tersamarkan</span>
+              <span>Potongan Transkrip Sesi Ini (Referensi)</span>
             </div>
             <p className="text-[11px] text-[#737373]">
-              Klik segmen untuk melampirkan sebagai bukti. Persetujuan (DISETUJUI) mensyaratkan minimal 1 bukti segmen atau kartu.
+              Klik potongan jika ingin menandai sumbernya ({segRefs.length} ditandai).
             </p>
-            <div className="space-y-1.5 max-h-[56vh] overflow-y-auto pr-1">
+            <div className="space-y-1.5 max-h-[54vh] overflow-y-auto pr-1">
               {segments.length === 0 ? (
                 <div className="text-[11px] text-[#737373] italic p-3 bg-white rounded border border-[#E5E5E0]">
-                  Belum ada segmen transkrip tersimpan untuk sesi ini.
+                  Belum ada potongan transkrip untuk sesi ini.
                 </div>
               ) : (
                 segments.map((seg) => {
@@ -448,9 +406,7 @@ export default function FgdThemeUnifiedEditorModal({
                           : "bg-white border-[#E5E5E0] text-[#4A4A4A] hover:border-[#BBB]"
                       }`}
                     >
-                      <span className="font-semibold text-[#527DA8] mr-1.5">
-                        [Segmen #{seg.seq}]
-                      </span>
+                      <span className="font-semibold text-[#527DA8] mr-1.5">#{seg.seq}</span>
                       <span>{seg.text}</span>
                     </button>
                   );
@@ -475,7 +431,7 @@ export default function FgdThemeUnifiedEditorModal({
               onClick={() => handleSave(false)}
               className="ui-btn-secondary px-3.5 py-1.5 text-[12px]"
             >
-              {saving ? "Menyimpan..." : "Simpan sebagai DRAF"}
+              {saving ? "Menyimpan..." : "Simpan Draf"}
             </button>
             <button
               type="button"
@@ -484,7 +440,7 @@ export default function FgdThemeUnifiedEditorModal({
               className="ui-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px]"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Setujui (DISETUJUI)</span>
+              <span>Simpan &amp; Siap Laporan</span>
             </button>
           </div>
         </div>

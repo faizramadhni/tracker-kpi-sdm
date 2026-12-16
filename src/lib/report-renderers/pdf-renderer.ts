@@ -286,13 +286,13 @@ class MinimalPdfBuilder {
       this.doc.text(statusLabel, PAGE_W - MARGIN, HEADER_Y, { align: "right" });
       this.drawThinRule(HEADER_Y + 6, RULE_GRAY);
 
-      // Footer: version, date, hash left; Halaman X dari Y right
+      // Footer: version & date left; Halaman X dari Y right
       this.drawThinRule(FOOTER_Y - 12, RULE_GRAY);
       this.doc.setFont(this.fontFamily, "normal");
       this.doc.setFontSize(8.5);
       this.doc.setTextColor(...TEXT_GRAY);
       this.doc.text(
-        `${m.meta.version} | ${m.meta.generatedDate} | ${m.meta.shortHash8}`,
+        `${m.meta.version} | ${m.meta.generatedDate}`,
         MARGIN,
         FOOTER_Y
       );
@@ -303,13 +303,21 @@ class MinimalPdfBuilder {
   }
 }
 
-function renderThemeDetail(b: MinimalPdfBuilder, t: FgdReportThemeDetail, index: number) {
-  const markers: string[] = [];
-  if (t.isDraftUnapproved) markers.push("draf, belum disetujui");
-  if (t.isMappingUnconfirmed) markers.push("pemetaan usulan");
-  const markerSuffix = markers.length > 0 ? ` [${markers.join("; ")}]` : "";
+function isFilled(val: string | null | undefined): boolean {
+  if (!val) return false;
+  const low = val.trim().toLowerCase();
+  return (
+    low !== "" &&
+    low !== "belum tersedia" &&
+    low !== "belum ditetapkan" &&
+    low !== "tidak ada catatan perbedaan pendapat"
+  );
+}
 
-  b.ensureSpace(90);
+function renderThemeDetail(b: MinimalPdfBuilder, t: FgdReportThemeDetail, index: number) {
+  const markerSuffix = t.isDraftUnapproved ? " (Draf)" : "";
+
+  b.ensureSpace(70);
   b.doc.setFont(b.fontFamily, "bold");
   b.doc.setFontSize(11);
   b.doc.setTextColor(...NAVY);
@@ -321,23 +329,22 @@ function renderThemeDetail(b: MinimalPdfBuilder, t: FgdReportThemeDetail, index:
   }
   b.y += 2;
 
-  b.addParagraph(
-    `Cakupan: ${t.presenceLabel} | Total kartu: ${t.totalCards} | Stiker per sesi: ${t.stickersPerSession} | Keyakinan: ${t.keyakinan}`,
-    { muted: true }
-  );
+  const metaParts = [t.presenceLabel];
+  if (t.totalCards > 0) metaParts.push(`Kartu: ${t.totalCards}`);
+  if (isFilled(t.keyakinan)) metaParts.push(`Keyakinan: ${t.keyakinan}`);
+  b.addParagraph(metaParts.join(" | "), { muted: true });
+
   if (t.suggestedNearestAspect) {
     b.addLabeledField("Saran aspek terdekat", t.suggestedNearestAspect);
   }
-  b.addLabeledField("Situasi", t.situasi);
-  b.addLabeledField("Dampak", t.dampak);
-  b.addLabeledField("Akar masalah", t.akarMasalah);
-  b.addLabeledField("Perbedaan pendapat", t.perbedaanPendapat);
+  if (isFilled(t.situasi)) b.addLabeledField("Situasi", t.situasi);
+  if (isFilled(t.dampak)) b.addLabeledField("Dampak", t.dampak);
+  if (isFilled(t.akarMasalah)) b.addLabeledField("Akar masalah", t.akarMasalah);
+  if (isFilled(t.perbedaanPendapat)) b.addLabeledField("Perbedaan pendapat", t.perbedaanPendapat);
   if (t.quotes.length > 0) {
     t.quotes.forEach((q, qi) => {
       b.addParagraph(`Kutipan ${qi + 1}: "${q}"`, { italic: true, indent: 10 });
     });
-  } else {
-    b.addParagraph("Kutipan yang disetujui: belum tersedia", { italic: true, muted: true, indent: 10 });
   }
   b.y += 4;
 }
@@ -375,9 +382,10 @@ export function renderPdfReport(
     b.addParagraph("belum tersedia", { italic: true, muted: true });
   } else {
     f.section1Summary.topFindings.forEach((tf, idx) => {
-      const flag = tf.isDraftUnapproved ? " [draf, belum disetujui]" : "";
+      const flag = tf.isDraftUnapproved ? " (Draf)" : "";
+      const summaryPart = isFilled(tf.summaryText) ? ` — ${tf.summaryText}` : "";
       b.addParagraph(
-        `${idx + 1}. ${tf.themeName}${flag} (${tf.presenceLabel}; keyakinan: ${tf.confidence}) — ${tf.summaryText}`
+        `${idx + 1}. ${tf.themeName}${flag} (${tf.presenceLabel})${summaryPart}`
       );
     });
   }
@@ -448,10 +456,8 @@ export function renderPdfReport(
       asp.themes.forEach((t, idx) => renderThemeDetail(b, t, idx));
     }
   }
-  b.addSubHeading("Kelompok Bahasan Lainnya");
-  if (f.section3ByAspect.otherTopics.length === 0) {
-    b.addParagraph("Tidak ada tema di luar enam aspek utama.", { muted: true });
-  } else {
+  if (f.section3ByAspect.otherTopics.length > 0) {
+    b.addSubHeading("Kelompok Bahasan Lainnya");
     f.section3ByAspect.otherTopics.forEach((t, idx) => renderThemeDetail(b, t, idx));
   }
 
@@ -473,7 +479,13 @@ export function renderPdfReport(
       ],
       f.section4CrossGroupMatrix.rows.map((r) => [
         r.themeName,
-        ...r.cells.map((c) => (c.present ? `Ya (${c.stickerDisplay})` : "-")),
+        ...r.cells.map((c) => {
+          if (!c.present) return "-";
+          if (c.stickerDisplay && !c.stickerDisplay.includes("belum diisi")) {
+            return `Ya (${c.stickerDisplay})`;
+          }
+          return "Ya";
+        }),
       ])
     );
   }
@@ -486,7 +498,7 @@ export function renderPdfReport(
     ...f.section5SurveyRelation.untestable.map((x) => ["Belum dapat diuji (BELUM_DAPAT_DIUJI)", x.themeName, x.aspek, x.bukti]),
   ];
   if (triRows.length === 0) {
-    b.addParagraph("belum tersedia", { italic: true, muted: true });
+    b.addParagraph("Penilaian kesesuaian dengan hasil survei belum diisi.", { italic: true, muted: true });
   } else {
     b.addTable(
       [
@@ -497,9 +509,6 @@ export function renderPdfReport(
       ],
       triRows
     );
-  }
-  if (f.section5SurveyRelation.unassessedCount > 0) {
-    b.addParagraph(`Catatan: ${f.section5SurveyRelation.unassessedCount} tema belum dinilai triangulasinya oleh peninjau manusia.`, { muted: true });
   }
 
   // 6. Proses dan Observasi Tim SDM

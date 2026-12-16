@@ -277,24 +277,29 @@ export async function POST(req: NextRequest) {
 
       const quote =
         cand.candidate_quotes[0] ||
-        `Tema "${cand.theme_category}" terdeteksi dalam transkrip diskusi sesi.`;
+        `Tema "${cand.theme_category}" dibahas dalam diskusi sesi.`;
       const solution = cand.candidate_solutions[0] || null;
+      const autoSituasi = cand.candidate_quotes[0] || null;
+      const autoBukti = JSON.stringify({ segments: [1], cards: [] });
 
       await execute(
         `INSERT INTO fgd_qualitative_themes
          (session_id, theme_category, frequency, sticker_count, anonymized_quote,
-          impact_note, root_cause_note, proposed_solution, action_category, is_strong_theme,
-          csi_dimension, source_type, team_urgency_score, consensus_level, relevance_score,
+          situasi, impact_note, root_cause_note, proposed_solution, bukti, action_category, is_strong_theme,
+          csi_dimension, mapped_aspect, source_type, team_urgency_score, consensus_level, relevance_score,
           mapping_status, theme_status)
-         VALUES (?, ?, ?, 0, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'USULAN', 'DRAF')`,
+         VALUES (?, ?, ?, 0, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USULAN', 'DRAF')`,
         [
           sessionId,
           cand.theme_category,
           Math.max(1, cand.mention_count),
           quote,
+          autoSituasi,
           solution,
+          autoBukti,
           cand.suggested_action_category,
           isStrongTheme,
+          cand.csi_dimension,
           cand.csi_dimension,
           autoSourceType,
           teamUrgencyScore,
