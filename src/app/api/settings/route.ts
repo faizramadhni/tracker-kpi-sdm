@@ -27,6 +27,7 @@ export async function PATCH(req: NextRequest) {
       "report_version",
       "report_status",
       "fgd_data_mode",
+      "transcript_retention_days",
     ];
 
     const oldValues: Record<string, string> = {};
