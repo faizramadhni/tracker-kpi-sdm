@@ -12,6 +12,7 @@ export interface EmployeeIdentity {
 export interface ThemeCandidateResult {
   theme_category: string;
   csi_dimension: string;
+  suggested_survey_items: string | null;
   suggested_action_category: "A" | "B" | "C" | "D";
   mention_count: number;
   segment_count: number;
@@ -32,6 +33,7 @@ export interface TranscriptAnalysisResult {
 interface ThemeRule {
   category: string;
   csiDimension: string;
+  suggestedSurveyItems: string | null;
   defaultAction: "A" | "B" | "C" | "D";
   keywords: string[];
 }
@@ -40,6 +42,7 @@ const THEME_RULES: ThemeRule[] = [
   {
     category: "Kompensasi",
     csiDimension: "Benefit & Kompensasi",
+    suggestedSurveyItems: "Q20-Q22",
     defaultAction: "C",
     keywords: [
       "gaji",
@@ -65,6 +68,7 @@ const THEME_RULES: ThemeRule[] = [
   {
     category: "Beban Kerja",
     csiDimension: "Pekerjaan",
+    suggestedSurveyItems: "Q5-Q10",
     defaultAction: "A",
     keywords: [
       "beban kerja",
@@ -92,6 +96,7 @@ const THEME_RULES: ThemeRule[] = [
   {
     category: "Atasan",
     csiDimension: "Organisasi",
+    suggestedSurveyItems: null, // Dipilih manusia per tema (Q2/Q14/Q18)
     defaultAction: "B",
     keywords: [
       "atasan",
@@ -119,6 +124,7 @@ const THEME_RULES: ThemeRule[] = [
   {
     category: "Fasilitas",
     csiDimension: "Lingkungan Kerja",
+    suggestedSurveyItems: "Q8, Q19",
     defaultAction: "C",
     keywords: [
       "fasilitas",
@@ -150,6 +156,7 @@ const THEME_RULES: ThemeRule[] = [
   {
     category: "Pengembangan",
     csiDimension: "Pengembangan Diri & Karir",
+    suggestedSurveyItems: "Q11-Q15",
     defaultAction: "B",
     keywords: [
       "pelatihan",
@@ -177,6 +184,7 @@ const THEME_RULES: ThemeRule[] = [
   {
     category: "Budaya",
     csiDimension: "Komitmen & Nilai Perusahaan",
+    suggestedSurveyItems: "Q23-Q25",
     defaultAction: "B",
     keywords: [
       "budaya",
@@ -624,6 +632,7 @@ export function analyzeFgdTranscript(
       themeCandidates.push({
         theme_category: rule.category,
         csi_dimension: rule.csiDimension,
+        suggested_survey_items: rule.suggestedSurveyItems,
         suggested_action_category: rule.defaultAction,
         mention_count: mentionCount,
         segment_count: matchedSegments.length,

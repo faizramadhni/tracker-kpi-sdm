@@ -286,9 +286,9 @@ export async function POST(req: NextRequest) {
         `INSERT INTO fgd_qualitative_themes
          (session_id, theme_category, frequency, sticker_count, anonymized_quote,
           situasi, impact_note, root_cause_note, proposed_solution, bukti, action_category, is_strong_theme,
-          csi_dimension, mapped_aspect, source_type, team_urgency_score, consensus_level, relevance_score,
+          csi_dimension, mapped_aspect, linked_survey_items, mapped_items, source_type, team_urgency_score, consensus_level, relevance_score,
           mapping_status, theme_status)
-         VALUES (?, ?, ?, 0, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USULAN', 'DRAF')`,
+         VALUES (?, ?, ?, 0, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USULAN', 'DRAF')`,
         [
           sessionId,
           cand.theme_category,
@@ -300,7 +300,9 @@ export async function POST(req: NextRequest) {
           cand.suggested_action_category,
           isStrongTheme,
           cand.csi_dimension,
-          cand.csi_dimension,
+          cand.theme_category === "Atasan" ? null : cand.csi_dimension,
+          cand.suggested_survey_items,
+          cand.suggested_survey_items,
           autoSourceType,
           teamUrgencyScore,
           teamConsensusLevel,

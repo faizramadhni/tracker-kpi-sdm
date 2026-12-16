@@ -1966,12 +1966,26 @@ function buildFgdReportSection(params: {
     },
     section8LimitationsAppendices: {
       limitations: [...params.autoLimitations, ...obsLimitations],
-      themeToItemMapping: eligibleThemes.map((t) => ({
-        themeName: t.theme_category,
-        aspek: t.mapped_aspect || t.csi_dimension || "belum tersedia",
-        linkedItems: t.mapped_items || t.linked_survey_items || "belum tersedia",
-        mappingStatus: String(t.mapping_status || "USULAN"),
-      })),
+      themeToItemMapping: eligibleThemes.map((t) => {
+        const catLow = t.theme_category.toLowerCase();
+        const fallbackItems = catLow.includes("beban")
+          ? "Q5-Q10 (usulan)"
+          : catLow.includes("kompensasi")
+          ? "Q20-Q22 (usulan)"
+          : catLow.includes("fasilitas")
+          ? "Q8, Q19 (usulan)"
+          : catLow.includes("pengembangan")
+          ? "Q11-Q15 (usulan)"
+          : catLow.includes("budaya") || catLow.includes("komitmen")
+          ? "Q23-Q25 (usulan)"
+          : "belum tersedia";
+        return {
+          themeName: t.theme_category,
+          aspek: t.mapped_aspect || t.csi_dimension || "belum tersedia",
+          linkedItems: t.mapped_items || t.linked_survey_items || fallbackItems,
+          mappingStatus: String(t.mapping_status || "USULAN"),
+        };
+      }),
       sessionList: sessionDataSources,
       glossary: [
         { term: "CSI", definition: "Customer/Employee Satisfaction Index skala 0–100." },
