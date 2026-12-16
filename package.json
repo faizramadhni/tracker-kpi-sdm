@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "node -e \"try{if(require('fs').existsSync('.git'))require('child_process').execSync('git config core.hooksPath .githooks')}catch{}\""
   },
   "dependencies": {
     "docx": "^9.16.2",
