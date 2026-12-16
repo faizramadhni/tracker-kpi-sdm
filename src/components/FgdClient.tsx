@@ -360,7 +360,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [tRootCause, setTRootCause] = useState("");
   const [tSolution, setTSolution] = useState("");
   const [tCsiDim, setTCsiDim] = useState(DIMENSIONS[0]);
-  const [tSourceType, setTSourceType] = useState<"MANUAL" | "TRANSKRIP" | "TRIANGULASI">("MANUAL");
+  const [tSourceType, setTSourceType] = useState<"MANUAL" | "TRANSKRIP" | "TRIANGULASI" | "TRANSKRIP_OBSERVASI" | "KODE_A_PRIORI" | "PESERTA">("MANUAL");
   const [tUrgency, setTUrgency] = useState("3");
   const [tConsensus, setTConsensus] = useState("SEBAGIAN");
   const [showManualThemeForm, setShowManualThemeForm] = useState(false);

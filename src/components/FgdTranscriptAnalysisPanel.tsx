@@ -741,7 +741,7 @@ export default function FgdTranscriptAnalysisPanel({
                                     ),
                                     consensus_level:
                                       activeTranscript.team_consensus_level || "SEBAGIAN",
-                                    source_type: "TRIANGULASI",
+                                    source_type: "TRANSKRIP_OBSERVASI",
                                   })
                                 }
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#191919] text-white text-[11px] font-medium hover:bg-[#333333] transition-colors"

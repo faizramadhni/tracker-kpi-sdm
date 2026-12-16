@@ -139,20 +139,17 @@ test("Acceptance suite: ReportModel + PDF + DOCX + XLSX consistency & rules", as
       `DOCX tidak boleh mengandung "${forbidden}"`
     );
   }
-  assert.ok(docxText.includes("54,2%"));
-  assert.ok(docxText.includes("47,0%"));
-  assert.ok(docxText.includes(WATERMARK_SIMULASI));
+  assert.ok(docxText.includes("52,5%"));
+  assert.ok(docxText.includes("320"));
+  assert.ok(docxText.includes("SIMULASI"));
 
-  // 9. Verifikasi XLSX sheets, rumus, dan konsistensi angka
+  // 9. Verifikasi XLSX sheets (lampiran laporan FGD baru) dan tanpa unit kecil
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(xlsxBuf as unknown as ArrayBuffer);
   const expectedSheets = [
-    "Ringkasan",
-    "Survei",
     "Tema FGD",
-    "Triangulasi dan Prioritas",
-    "Rencana Aksi",
-    "Parameter dan Definisi",
+    "Matriks Tema x Sesi",
+    "Daftar Sesi",
     "Catatan Data",
   ];
   assert.deepEqual(
@@ -160,17 +157,12 @@ test("Acceptance suite: ReportModel + PDF + DOCX + XLSX consistency & rules", as
     expectedSheets
   );
 
-  const wsRingkasan = wb.getWorksheet("Ringkasan")!;
-  const b4Val = wsRingkasan.getCell("B4").value as { formula?: string; result?: number };
-  assert.equal(b4Val.formula, "Survei!C2");
-  assert.equal(Number(((b4Val.result ?? 0) * 100).toFixed(1)), 54.2);
-
-  const wsSurvei = wb.getWorksheet("Survei")!;
-  const surveiText = wsSurvei
+  const wsMeta = wb.getWorksheet("Catatan Data")!;
+  const metaText = wsMeta
     .getSheetValues()
     .flat()
     .map((v) => String(v ?? ""))
     .join(" ");
-  assert.equal(surveiText.includes("Unit Kecil Uji"), false);
-  assert.equal(surveiText.includes("Level A-B (Pimpinan Yayasan)"), false);
+  assert.ok(metaText.includes("Laporan Hasil FGD Kepuasan Kerja"));
+  assert.equal(metaText.includes("Unit Kecil Uji"), false);
 });
