@@ -9,12 +9,14 @@ import {
 } from "@/lib/fgd-selection";
 import { calculateThemeRelevanceScore } from "@/lib/fgd-transcript-analyzer";
 import { sanitizePiiFromText } from "@/lib/report-model";
+import { normalizeThemeStatus, resolveThemeStatusAfterEdit } from "@/lib/fgd-governance";
 
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
   if (errorResponse || !user) return errorResponse;
 
-  const isPimpinan = user.role === "PIMPINAN" || user.role === "VISITOR";
+  const isAdminOrSuper = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
+  const isPimpinan = !isAdminOrSuper;
   const { searchParams } = new URL(req.url);
   const selectionSeed = searchParams.get("seed")?.trim() || "sdm-cus-002-fgd";
 
@@ -347,11 +349,8 @@ export async function GET(req: NextRequest) {
     })
     .sort((a, b) => b.composite_score - a.composite_score);
 
-  // ATURAN KERAHASIAAN: Transkrip per sesi — KOORDINATOR/STAF_SDM hanya melihat sesi yang ditugaskan & tidak dikecualikan; tanpa teks mentah di daftar massal
-  const isAdminOrSuper = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
-  const transcripts = isPimpinan
-    ? []
-    : isAdminOrSuper
+  // ATURAN KERAHASIAAN: Konten mentah FGD (transkrip, observasi, kartu, tema mentah, kutipan belum disetujui, catatan) hanya untuk SUPER_ADMIN dan ADMIN
+  const transcripts = isAdminOrSuper
     ? await queryAll(
         `
           SELECT tr.id, tr.session_id, tr.source_filename, tr.pii_masked_count,
@@ -369,24 +368,7 @@ export async function GET(req: NextRequest) {
         `,
         [user.userId]
       )
-    : await queryAll(
-        `
-          SELECT tr.id, tr.session_id, tr.source_filename, tr.pii_masked_count,
-                 tr.word_count, tr.segment_count, tr.analysis_json,
-                 tr.team_consensus_level, tr.team_urgency_score,
-                 COALESCE(tr.version, 1) as version, tr.retention_until,
-                 tr.recording_deleted_at, tr.uploaded_by, tr.updated_at,
-                 s.plan_code, g.name as group_name
-          FROM fgd_transcripts tr
-          JOIN fgd_sessions s ON tr.session_id = s.id
-          JOIN fgd_job_groups g ON s.group_id = g.id
-          INNER JOIN fgd_session_access acc ON acc.session_id = s.id AND acc.user_id = ?
-          LEFT JOIN fgd_session_exclusions ex ON ex.session_id = s.id AND ex.user_id = ?
-          WHERE COALESCE(tr.is_current, 1) = 1 AND ex.id IS NULL
-          ORDER BY tr.updated_at DESC, tr.id DESC
-        `,
-        [user.userId, user.userId]
-      );
+    : [];
 
   const lockedCountRows = await queryAll<{ plan_code: string; cnt: number }>(
     "SELECT plan_code, COUNT(*) as cnt FROM fgd_session_participants GROUP BY plan_code"
@@ -412,15 +394,28 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const safeThemes = isPimpinan
+  const safeThemes = isAdminOrSuper
     ? themes.map((t) => ({
         ...t,
-        anonymized_quote:
-          t.quote_approved === 1 && t.anonymized_quote
-            ? sanitizePiiFromText(t.anonymized_quote, [])
-            : "",
+        theme_status: normalizeThemeStatus((t as { theme_status?: string | null }).theme_status),
       }))
-    : themes;
+    : [];
+
+  const sessionExclusions: Record<number, number[]> = {};
+  let adminUsers: Array<{ id: number; name: string; username: string; role: string }> = [];
+  if (isAdminOrSuper) {
+    const exRows = await queryAll<{ session_id: number; user_id: number }>(
+      "SELECT session_id, user_id FROM fgd_session_exclusions"
+    );
+    for (const row of exRows) {
+      const sid = Number(row.session_id);
+      if (!sessionExclusions[sid]) sessionExclusions[sid] = [];
+      sessionExclusions[sid].push(Number(row.user_id));
+    }
+    adminUsers = await queryAll<{ id: number; name: string; username: string; role: string }>(
+      "SELECT id, name, username, role FROM users WHERE is_active = 1 AND role IN ('SUPER_ADMIN', 'ADMIN') ORDER BY name ASC"
+    );
+  }
 
   return NextResponse.json({
     fgdExecutionUnlocked: Boolean(gates["C"] && gates["D"]),
@@ -433,19 +428,17 @@ export async function GET(req: NextRequest) {
     jobLevels,
     questions,
     sessions,
-    notes,
+    notes: isAdminOrSuper ? notes : [],
     themes: safeThemes,
     rankedThemes,
     transcripts,
+    sessionExclusions,
+    adminUsers,
   });
 }
 
 export async function POST(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   try {
@@ -888,11 +881,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   try {
@@ -1100,35 +1089,25 @@ export async function PATCH(req: NextRequest) {
         theme_category: string;
         theme_status: string | null;
       }>(
-        "SELECT theme_category, COALESCE(theme_status, 'Draf') as theme_status FROM fgd_qualitative_themes WHERE id = ? AND deleted_at IS NULL",
+        "SELECT theme_category, COALESCE(theme_status, 'DRAF') as theme_status FROM fgd_qualitative_themes WHERE id = ? AND deleted_at IS NULL",
         [id]
       );
       if (!existing) {
         return NextResponse.json({ error: "Data tema tidak ditemukan." }, { status: 404 });
       }
-      if (existing.theme_status === "Final") {
-        return NextResponse.json(
-          { error: "Tema berstatus Final terkunci dan tidak dapat diubah oleh peran mana pun." },
-          { status: 403 }
-        );
-      }
 
-      const VALID_THEME_STATUSES = ["Draf", "Dianalisis", "Ditinjau", "Final"];
-      let nextThemeStatus = existing.theme_status || "Dianalisis";
-      if (body.theme_status && VALID_THEME_STATUSES.includes(String(body.theme_status))) {
-        nextThemeStatus = String(body.theme_status);
-      } else if (existing.theme_status === "Ditinjau") {
-        // Edit setelah Ditinjau mengembalikan status ke Dianalisis
-        nextThemeStatus = "Dianalisis";
-      }
+      const requestedStatus = body.theme_status !== undefined ? String(body.theme_status) : undefined;
+      const statusOnlyApproval =
+        Boolean(body.status_only) &&
+        requestedStatus !== undefined &&
+        normalizeThemeStatus(requestedStatus) === "DISETUJUI";
+      const nextThemeStatus = resolveThemeStatusAfterEdit(
+        existing.theme_status,
+        requestedStatus,
+        !statusOnlyApproval
+      );
 
-      const reason = String(body.reason || "").trim();
-      if (reason.length < 3) {
-        return NextResponse.json(
-          { error: "Alasan pengeditan tema wajib diisi (minimal 3 karakter)." },
-          { status: 400 }
-        );
-      }
+      const reason = body.reason ? String(body.reason).trim() : undefined;
 
       const sessionId = Number(body.session_id);
       const themeCategory = String(body.theme_category || "").trim();
@@ -1253,11 +1232,7 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   try {
@@ -1286,17 +1261,11 @@ export async function DELETE(req: NextRequest) {
         theme_category: string;
         theme_status: string | null;
       }>(
-        "SELECT theme_category, COALESCE(theme_status, 'Draf') as theme_status FROM fgd_qualitative_themes WHERE id = ? AND deleted_at IS NULL",
+        "SELECT theme_category, COALESCE(theme_status, 'DRAF') as theme_status FROM fgd_qualitative_themes WHERE id = ? AND deleted_at IS NULL",
         [id]
       );
       if (!existing) {
         return NextResponse.json({ error: "Tema tidak ditemukan." }, { status: 404 });
-      }
-      if (existing.theme_status === "Final") {
-        return NextResponse.json(
-          { error: "Tema berstatus Final tidak dapat dihapus." },
-          { status: 403 }
-        );
       }
       await execute(
         "UPDATE fgd_qualitative_themes SET deleted_at = NOW(), deleted_by = ? WHERE id = ?",
@@ -1324,6 +1293,7 @@ export async function DELETE(req: NextRequest) {
         action: "DELETE",
         entityType: "FGD_THEME",
         entityId: id,
+        reason,
         summary: `Menghapus analisis tema kualitatif #${id}${existing?.theme_category ? ` (${existing.theme_category})` : ""}`,
       });
       return NextResponse.json({ ok: true });

@@ -146,6 +146,7 @@ export interface ReportModelInput {
   piiDirectory?: RawEmployeePiiInput[];
   gatesPassedAll?: boolean;
   hasDistinctReviewer?: boolean;
+  singleAdminApproved?: boolean;
 }
 
 export interface TraceabilityMeta {
@@ -284,6 +285,8 @@ export interface ReportModel {
     totalRequiredCount: number;
     nSourceLabel: string;
     nMismatchWarning: string | null;
+    singleAdminApproved?: boolean;
+    approvalNote?: string | null;
     sectionBadges: Record<number, DataStatusBadge>;
   };
   parameters: {
@@ -582,7 +585,7 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
     finalStatus = "Draf";
     statusBlockedReason =
       statusBlockedReason ||
-      "Status Final diblokir karena belum ada Peninjau resmi (is_reviewer = 1) yang berbeda dari pengubah terakhir.";
+      "Status Final diblokir karena belum ada admin penyetuju aktif yang berbeda dari pengubah terakhir.";
   }
 
   // Survey calculations
@@ -1231,6 +1234,11 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       totalRequiredCount,
       nSourceLabel,
       nMismatchWarning,
+      singleAdminApproved: Boolean(input.singleAdminApproved),
+      approvalNote:
+        finalStatus === "Final" && input.singleAdminApproved
+          ? "disetujui tanpa pemeriksa kedua"
+          : null,
       sectionBadges,
     },
     parameters: {

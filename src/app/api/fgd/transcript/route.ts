@@ -12,11 +12,7 @@ import {
 const ALLOWED_EXTENSIONS = [".txt", ".md", ".csv", ".srt", ".vtt", ".docx"];
 
 export async function GET(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   const { searchParams } = new URL(req.url);
@@ -33,24 +29,19 @@ export async function GET(req: NextRequest) {
     [sessionId, user.userId]
   );
   if (excluded) {
+    await logAudit({
+      userId: user.userId,
+      userName: user.name,
+      userRole: user.role,
+      action: "VIEW",
+      entityType: "FGD_TRANSCRIPT_DENIED",
+      entityId: sessionId,
+      summary: `Percobaan akses transkrip FGD sesi #${sessionId} ditolak (daftar pengecualian)`,
+    });
     return NextResponse.json(
       { error: "Akses ditolak: Anda masuk dalam daftar pengecualian sesi ini." },
       { status: 403 }
     );
-  }
-
-  const isSuperOrAdmin = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
-  if (!isSuperOrAdmin) {
-    const assigned = await queryOne<{ id: number; role_in_session: string }>(
-      "SELECT id, role_in_session FROM fgd_session_access WHERE session_id = ? AND user_id = ?",
-      [sessionId, user.userId]
-    );
-    if (!assigned) {
-      return NextResponse.json(
-        { error: "Akses ditolak: Anda tidak ditugaskan pada sesi FGD ini." },
-        { status: 403 }
-      );
-    }
   }
 
   const transcript = await queryOne<{
@@ -93,11 +84,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   try {
@@ -118,6 +105,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Sesi FGD tidak ditemukan." },
         { status: 404 }
+      );
+    }
+
+    const excluded = await queryOne<{ id: number }>(
+      "SELECT id FROM fgd_session_exclusions WHERE session_id = ? AND user_id = ?",
+      [sessionId, user.userId]
+    );
+    if (excluded) {
+      await logAudit({
+        userId: user.userId,
+        userName: user.name,
+        userRole: user.role,
+        action: "CREATE",
+        entityType: "FGD_TRANSCRIPT_DENIED",
+        entityId: sessionId,
+        summary: `Percobaan unggah transkrip FGD sesi #${sessionId} ditolak (daftar pengecualian)`,
+      });
+      return NextResponse.json(
+        { error: "Akses ditolak: Anda masuk dalam daftar pengecualian sesi ini." },
+        { status: 403 }
       );
     }
 
@@ -335,11 +342,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser([
-    "ADMIN",
-    "KOORDINATOR",
-    "STAF_SDM",
-  ]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   try {

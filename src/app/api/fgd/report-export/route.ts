@@ -15,6 +15,7 @@ import { renderPdfReport } from "@/lib/report-renderers/pdf-renderer";
 import { renderDocxReport } from "@/lib/report-renderers/docx-renderer";
 import { renderXlsxReport } from "@/lib/report-renderers/xlsx-renderer";
 import { createEdgeCaseSimulationFixture } from "@/lib/report-fixtures";
+import { evaluateAdminFinalApproval } from "@/lib/fgd-governance";
 
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser();
@@ -117,11 +118,12 @@ export async function GET(req: NextRequest) {
       const lastModifierRow = await queryOne<{ updated_by: number | null }>(
         "SELECT updated_by FROM fgd_qualitative_themes WHERE deleted_at IS NULL AND updated_by IS NOT NULL ORDER BY id DESC LIMIT 1"
       );
-      const reviewers = await queryAll<{ id: number }>(
-        "SELECT id FROM users WHERE is_active = 1 AND COALESCE(is_reviewer, 0) = 1"
+      const activeAdmins = await queryAll<{ id: number }>(
+        "SELECT id FROM users WHERE is_active = 1 AND role IN ('SUPER_ADMIN', 'ADMIN')"
       );
-      const hasDistinctReviewer = reviewers.some(
-        (r) => r.id !== (lastModifierRow?.updated_by ?? null)
+      const adminApproval = evaluateAdminFinalApproval(
+        activeAdmins.map((a) => Number(a.id)),
+        lastModifierRow?.updated_by ?? null
       );
 
       const isRealMode = settings.fgd_data_mode === "REAL";
@@ -152,7 +154,8 @@ export async function GET(req: NextRequest) {
         priorityIssues,
         piiDirectory,
         gatesPassedAll,
-        hasDistinctReviewer,
+        hasDistinctReviewer: adminApproval.hasDistinctApprover,
+        singleAdminApproved: adminApproval.singleAdminApproved,
       };
     }
 
@@ -165,7 +168,7 @@ export async function GET(req: NextRequest) {
       userRole: user.role,
       action: "EXPORT",
       entityType: "FGD_REPORT",
-      summary: `Mengekspor Laporan Kebijakan HC/OD (format: ${format.toUpperCase()}, hash: ${model.meta.shortHash8}, status: ${model.meta.status})`,
+      summary: `Mengekspor Laporan FGD (format: ${format.toUpperCase()}, hash: ${model.meta.shortHash8}, status: ${model.meta.status}${model.meta.singleAdminApproved ? ", disetujui tanpa pemeriksa kedua" : ""})`,
     });
 
     if (format === "docx") {

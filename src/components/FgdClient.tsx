@@ -311,6 +311,9 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [editLog, setEditLog] = useState("");
   const [editInternal, setEditInternal] = useState("");
   const [editStatus, setEditStatus] = useState("Terjadwal");
+  const [sessionExclusions, setSessionExclusions] = useState<Record<number, number[]>>({});
+  const [adminUsers, setAdminUsers] = useState<Array<{ id: number; name: string; username: string; role: string }>>([]);
+  const [editExcludedUserIds, setEditExcludedUserIds] = useState<number[]>([]);
 
   // Filter Bank Pertanyaan
   const [qSessionFilter, setQSessionFilter] = useState("ALL");
@@ -379,7 +382,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
   const [editTLinkedItems, setEditTLinkedItems] = useState("");
   const [editTQuoteApproved, setEditTQuoteApproved] = useState(false);
 
-  const canEdit = user.role !== "PIMPINAN" && user.role !== "VISITOR";
+  const canEdit = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
 
   const forbiddenMatches = useMemo(() => {
@@ -514,6 +517,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       setThemes(d.themes || []);
       setRankedThemes(d.rankedThemes || []);
       setTranscripts(d.transcripts || []);
+      setSessionExclusions(d.sessionExclusions || {});
+      setAdminUsers(d.adminUsers || []);
       if (d.groups?.length && !sGroupId) setSGroupId(String(d.groups[0].id));
       if (d.sessions?.length && !noteSessionId) {
         setNoteSessionId(String(d.sessions[0].id));
@@ -696,6 +701,7 @@ export default function FgdClient({ user }: { user: ClientUser }) {
     setEditLog(s.logistics_needs || "");
     setEditInternal(s.participant_notes_internal || "");
     setEditStatus(s.status || "Terjadwal");
+    setEditExcludedUserIds(sessionExclusions[s.id] || []);
   }
 
   async function handleSaveEditSession(e: React.FormEvent) {
@@ -727,6 +733,16 @@ export default function FgdClient({ user }: { user: ClientUser }) {
       setMsg(data.error || "Gagal memperbarui jadwal sesi.");
       return;
     }
+    await fetch("/api/fgd/session-access", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "set_exclusions",
+        session_id: editingSessionId,
+        user_ids: editExcludedUserIds,
+        reason: "Konflik kepentingan / pengecualian sesi",
+      }),
+    });
     setEditingSessionId(null);
     setMsg("Jadwal sesi FGD berhasil diperbarui.");
     loadData();
@@ -2141,6 +2157,41 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                                 className="ui-input w-full px-3 py-2 text-[12px]"
                               />
                             </div>
+                            {adminUsers.length > 0 && (
+                              <div className="sm:col-span-3">
+                                <label className="block text-[11px] font-medium text-[#737373] mb-1">
+                                  Daftar Pengecualian Sesi (opsional — kosong berarti semua Admin dapat mengakses)
+                                </label>
+                                <div className="flex flex-wrap gap-2 p-2 border border-[#EEEEEC] rounded bg-[#FAFAF9]">
+                                  {adminUsers.map((au) => {
+                                    const checked = editExcludedUserIds.includes(au.id);
+                                    return (
+                                      <label
+                                        key={au.id}
+                                        className="inline-flex items-center gap-1.5 text-[11px] text-[#333] cursor-pointer px-2 py-1 rounded bg-white border border-[#E5E5E0]"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={(e) => {
+                                            if (e.target.checked) {
+                                              setEditExcludedUserIds((prev) =>
+                                                prev.includes(au.id) ? prev : [...prev, au.id]
+                                              );
+                                            } else {
+                                              setEditExcludedUserIds((prev) =>
+                                                prev.filter((uid) => uid !== au.id)
+                                              );
+                                            }
+                                          }}
+                                        />
+                                        <span>{au.name} ({au.username})</span>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                             <div className="sm:col-span-3 flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
                               <button
                                 type="button"

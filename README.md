@@ -55,3 +55,6 @@ Penyamaran otomatis (`anonymizeTranscriptText` di `src/lib/fgd-transcript-analyz
 ## Hook Pra-Commit & Tes MySQL Terisolasi
 - Menjalankan `npm install` (via skrip `prepare` di `package.json`) akan mengaktifkan hook lokal di `.githooks/pre-commit` (`git config core.hooksPath .githooks`) untuk memblokir commit berkas hasil ekspor (`*.pdf`, `*.docx`, `*.xlsx`, `*.csv`) atau folder data (`data/`, `uploads/`, `exports/`, `scratch/`).
 - Untuk menjalankan tes integrasi terhadap MySQL uji terisolasi (memerlukan Docker): `docker compose -f docker-compose.test.yml up -d --wait`. Workflow CI siap salin tersedia di `docs/ci/privacy-check.yml`.
+
+## Catatan Audit Log & Migrasi
+- Trigger append-only pada tabel `audit_logs` bersifat **disarankan (opsional)**; lihat `docs/migration-checklist.md`.
