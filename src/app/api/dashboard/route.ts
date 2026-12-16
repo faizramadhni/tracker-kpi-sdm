@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { queryAll, queryOne } from "@/lib/db";
+import { resolveMinCellN } from "@/lib/disclosure";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
@@ -80,10 +81,10 @@ export async function GET() {
   const activeEmployees = Number(
     (empTotals?.cnt && empTotals.cnt > 0 ? empTotals.cnt : unitTotals?.total_active) ||
       settings.active_employees_total ||
-      518
+      0
   );
   const hasMonitoringData = Number(monitoring?.snapshot_count || 0) > 0;
-  const currentResponded = hasMonitoringData ? Number(monitoring?.responded || 0) : 125;
+  const currentResponded = hasMonitoringData ? Number(monitoring?.responded || 0) : 0;
   const currentInvited = activeEmployees;
   const responseRate =
     currentInvited > 0
@@ -110,6 +111,19 @@ export async function GET() {
   }
   upcomingDates.sort((a, b) => a.date.localeCompare(b.date));
 
+  const { minCellN } = resolveMinCellN(settings.min_respondent_threshold);
+  const overallRow = await queryOne<{
+    respondent_count: number;
+    avg_csi: number | null;
+    satisfied_pct: number | null;
+  }>(
+    `SELECT respondent_count, avg_csi, satisfied_pct
+     FROM survey_aggregate_results
+     WHERE round = 'P1' AND unit_id IS NULL AND (job_level IS NULL OR job_level = '')
+       AND LOWER(dimension) IN ('keseluruhan', 'overall', 'total')
+     LIMIT 1`
+  );
+
   const hasP1Agg = await queryOne<{
     tot_n: number | null;
     weighted_csi: number | null;
@@ -122,18 +136,24 @@ export async function GET() {
         SUM(satisfied_pct * respondent_count) as weighted_sat
       FROM survey_aggregate_results
       WHERE round = 'P1' AND unit_id IS NOT NULL AND avg_csi IS NOT NULL
-    `
+        AND respondent_count >= ?
+    `,
+    [minCellN]
   );
 
   const p1TotN = Number(hasP1Agg?.tot_n || 0);
   const dynamicAvgCsi =
-    p1TotN > 0 && hasP1Agg?.weighted_csi != null
-      ? Number((Number(hasP1Agg?.weighted_csi) / p1TotN).toFixed(1))
-      : 79.0;
+    overallRow?.avg_csi != null
+      ? Number(overallRow.avg_csi)
+      : p1TotN > 0 && hasP1Agg?.weighted_csi != null
+        ? Number((Number(hasP1Agg.weighted_csi) / p1TotN).toFixed(1))
+        : null;
   const dynamicSatPct =
-    p1TotN > 0 && hasP1Agg?.weighted_sat != null
-      ? Number((Number(hasP1Agg?.weighted_sat) / p1TotN).toFixed(1))
-      : 66.4;
+    overallRow?.satisfied_pct != null
+      ? Number(overallRow.satisfied_pct)
+      : p1TotN > 0 && hasP1Agg?.weighted_sat != null
+        ? Number((Number(hasP1Agg.weighted_sat) / p1TotN).toFixed(1))
+        : null;
 
   const gateAOk = gates.some((g) => g.code === "A" && g.status === "TERPENUHI");
   const gateDOk = gates.some((g) => g.code === "D" && g.status === "TERPENUHI");

@@ -243,7 +243,16 @@ export async function POST(req: NextRequest) {
     const thresholdRow = await queryOne<{ value: string }>(
       "SELECT value FROM system_settings WHERE `key` = 'kpi_csi_threshold'"
     );
-    const csiThreshold = Number(thresholdRow?.value || 80);
+    const csiThreshold =
+      thresholdRow?.value && !Number.isNaN(Number(thresholdRow.value))
+        ? Number(thresholdRow.value)
+        : null;
+    if (csiThreshold === null) {
+      return NextResponse.json(
+        { error: "Parameter kpi_csi_threshold di Pengaturan belum ditetapkan." },
+        { status: 400 }
+      );
+    }
 
     const byUnit = new Map<string, SimakRow[]>();
     for (const r of respondents) {
