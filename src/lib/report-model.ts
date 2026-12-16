@@ -1408,6 +1408,7 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
     singleAdminApproved: Boolean(input.singleAdminApproved),
     piiDirectory: input.piiDirectory || [],
     officialN,
+    officialSatisfiedPct,
     snapshotDisplay: snapshotDateDisplay,
     dimensionsTable: dimensions,
     plannedTotal: input.plannedSessionsTotal || input.sessions.length,
@@ -1663,6 +1664,7 @@ function buildFgdReportSection(params: {
   singleAdminApproved: boolean;
   piiDirectory: RawEmployeePiiInput[];
   officialN: number | null;
+  officialSatisfiedPct: number | null;
   snapshotDisplay: string;
   dimensionsTable: DimensionSurveyRow[];
   plannedTotal: number;
@@ -1788,9 +1790,11 @@ function buildFgdReportSection(params: {
   }
 
   const aspectRows = SIX_ASPECTS.map((aspectName) => {
-    const dim = params.dimensionsTable.find(
-      (d) => d.dimension.toLowerCase() === aspectName.toLowerCase()
-    );
+    const dim = params.dimensionsTable.find((d) => {
+      const dl = d.dimension.toLowerCase();
+      const al = aspectName.toLowerCase();
+      return dl === al || dl.includes(al) || al.includes(dl);
+    });
     return {
       aspek: aspectName,
       nDisplay: dim ? formatNumberId(dim.n, 0) : "belum tersedia",
@@ -1867,7 +1871,9 @@ function buildFgdReportSection(params: {
   const surveyRefSetting =
     input.settings.report_survey_ref && !isUnsetParam(input.settings.report_survey_ref)
       ? input.settings.report_survey_ref.trim()
-      : "belum ditetapkan";
+      : params.officialSatisfiedPct !== null && params.officialN !== null
+      ? `Survei Putaran 1 (${params.snapshotDisplay}): ${formatPctId(params.officialSatisfiedPct, 1)} pegawai puas (CSI >= 80%, N = ${formatNumberId(params.officialN, 0)})`
+      : "belum tersedia";
 
   const sessionDataSources = input.sessions.map((sess) => {
     const sources: string[] = [];
