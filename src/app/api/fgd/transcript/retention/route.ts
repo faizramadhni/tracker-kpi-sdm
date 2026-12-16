@@ -1,18 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { execute, logAudit, queryAll, queryOne } from "@/lib/db";
-
-export function calculateRetentionUntil(
-  approvedDateIso: string,
-  retentionDays: number
-): string {
-  const d = new Date(approvedDateIso);
-  if (Number.isNaN(d.getTime())) {
-    throw new Error("Tanggal persetujuan Final tidak valid.");
-  }
-  d.setUTCDate(d.getUTCDate() + Math.max(1, retentionDays));
-  return d.toISOString().slice(0, 10);
-}
+import { calculateRetentionUntil } from "@/lib/retention";
 
 /**
  * Daftar pengingat retensi bagi Peninjau (is_reviewer = 1) atau SUPER_ADMIN / ADMIN.
