@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { queryAll, queryOne, logAudit } from "@/lib/db";
+import { applyDisclosureControl, GENERIC_SUPPRESSION_MESSAGE, resolveMinCellN } from "@/lib/disclosure";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
@@ -22,7 +23,7 @@ export async function GET() {
   const settings: Record<string, string> = {};
   for (const s of settingsRows) settings[s.key] = s.value;
 
-  const threshold = Number(settings.min_respondent_threshold || 5);
+  const { minCellN: threshold } = resolveMinCellN(settings.min_respondent_threshold);
 
   const tasks = await queryAll<{
     code: string;
@@ -72,18 +73,24 @@ export async function GET() {
     `
   );
 
-  const filteredResults = rawResults.map((r) => {
-    const isScoped = Boolean(r.unit_name || r.job_level);
-    if (isScoped && r.respondent_count < threshold) {
-      return {
-        ...r,
-        avg_csi: null,
-        satisfied_pct: null,
-        note: "Data tidak ditampilkan (n kecil)",
-      };
-    }
-    return { ...r, note: null };
-  });
+  const globalRows = rawResults.filter((r) => !r.unit_name && !r.job_level);
+  const unitRows = rawResults.filter((r) => Boolean(r.unit_name) && !r.job_level);
+  const levelRows = rawResults.filter((r) => !r.unit_name && Boolean(r.job_level));
+  const unitLevelRows = rawResults.filter((r) => Boolean(r.unit_name) && Boolean(r.job_level));
+
+  const dGlobal = applyDisclosureControl(globalRows, { minCellN: threshold, hasComparisonTotal: false });
+  const dUnit = applyDisclosureControl(unitRows, { minCellN: threshold, hasComparisonTotal: dGlobal.visible.length > 0 });
+  const dLevel = applyDisclosureControl(levelRows, { minCellN: threshold, hasComparisonTotal: dGlobal.visible.length > 0 });
+  const dUnitLevel = applyDisclosureControl(unitLevelRows, { minCellN: threshold, hasComparisonTotal: dGlobal.visible.length > 0 });
+
+  const filteredResults = [
+    ...dGlobal.visible,
+    ...dUnit.visible,
+    ...dLevel.visible,
+    ...dUnitLevel.visible,
+  ];
+  const hasSuppressed =
+    dGlobal.hasSuppressed || dUnit.hasSuppressed || dLevel.hasSuppressed || dUnitLevel.hasSuppressed;
 
   const themes = await queryAll<{
     theme_category: string;
@@ -208,13 +215,10 @@ export async function GET() {
           : filteredResults
               .map(
                 (r) =>
-                  `- [${r.round}] ${r.dimension} (${r.unit_name || "Yayasan"}${r.job_level ? ` - ${r.job_level}` : ""}, n=${r.respondent_count}): ${
-                    r.note
-                      ? r.note
-                      : `CSI ${r.avg_csi ?? "-"}%, Puas ${r.satisfied_pct ?? "-"}%`
-                  }`
+                  `- [${r.round}] ${r.dimension} (${r.unit_name || "Yayasan"}${r.job_level ? ` - ${r.job_level}` : ""}, n=${r.respondent_count}): CSI ${r.avg_csi ?? "-"}%, Puas ${r.satisfied_pct !== null && r.satisfied_pct !== undefined ? `${r.satisfied_pct}%` : "tidak ditampilkan"}`
               )
               .join("\n") +
+            (hasSuppressed ? `\n\nCatatan: ${GENERIC_SUPPRESSION_MESSAGE}` : "") +
             (themes.length > 0
               ? "\n\nTemuan Kualitatif FGD:\n" +
                 themes
