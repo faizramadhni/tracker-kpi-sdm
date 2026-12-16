@@ -11,6 +11,87 @@ import {
 
 const ALLOWED_EXTENSIONS = [".txt", ".md", ".csv", ".srt", ".vtt", ".docx"];
 
+export async function GET(req: NextRequest) {
+  const { user, errorResponse } = await requireApiUser([
+    "ADMIN",
+    "KOORDINATOR",
+    "STAF_SDM",
+  ]);
+  if (errorResponse || !user) return errorResponse;
+
+  const { searchParams } = new URL(req.url);
+  const sessionId = Number(searchParams.get("session_id") || 0);
+  if (!sessionId) {
+    return NextResponse.json(
+      { error: "Parameter session_id wajib diisi." },
+      { status: 400 }
+    );
+  }
+
+  const excluded = await queryOne<{ id: number }>(
+    "SELECT id FROM fgd_session_exclusions WHERE session_id = ? AND user_id = ?",
+    [sessionId, user.userId]
+  );
+  if (excluded) {
+    return NextResponse.json(
+      { error: "Akses ditolak: Anda masuk dalam daftar pengecualian sesi ini." },
+      { status: 403 }
+    );
+  }
+
+  const isSuperOrAdmin = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
+  if (!isSuperOrAdmin) {
+    const assigned = await queryOne<{ id: number; role_in_session: string }>(
+      "SELECT id, role_in_session FROM fgd_session_access WHERE session_id = ? AND user_id = ?",
+      [sessionId, user.userId]
+    );
+    if (!assigned) {
+      return NextResponse.json(
+        { error: "Akses ditolak: Anda tidak ditugaskan pada sesi FGD ini." },
+        { status: 403 }
+      );
+    }
+  }
+
+  const transcript = await queryOne<{
+    id: number;
+    session_id: number;
+    source_filename: string | null;
+    anonymized_text: string;
+    team_observation_notes: string | null;
+    version: number;
+    retention_until: string | null;
+    recording_deleted_at: string | null;
+    updated_at: string;
+  }>(
+    `SELECT id, session_id, source_filename, anonymized_text, team_observation_notes,
+            COALESCE(version, 1) as version, retention_until, recording_deleted_at, updated_at
+     FROM fgd_transcripts
+     WHERE session_id = ? AND COALESCE(is_current, 1) = 1
+     ORDER BY id DESC LIMIT 1`,
+    [sessionId]
+  );
+
+  if (!transcript) {
+    return NextResponse.json(
+      { error: "Transkrip sesi ini belum tersedia." },
+      { status: 404 }
+    );
+  }
+
+  await logAudit({
+    userId: user.userId,
+    userName: user.name,
+    userRole: user.role,
+    action: "VIEW",
+    entityType: "FGD_TRANSCRIPT_RAW",
+    entityId: transcript.id,
+    summary: `Membuka teks transkrip & catatan observasi sesi #${sessionId} (versi ${transcript.version})`,
+  });
+
+  return NextResponse.json({ transcript });
+}
+
 export async function POST(req: NextRequest) {
   const { user, errorResponse } = await requireApiUser([
     "ADMIN",

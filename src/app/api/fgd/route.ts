@@ -323,22 +323,46 @@ export async function GET(req: NextRequest) {
     })
     .sort((a, b) => b.composite_score - a.composite_score);
 
-  // ATURAN KERAHASIAAN: Transkrip & catatan observasi tim mentah hanya untuk Bidang SDM
-  const transcripts = !isPimpinan
+  // ATURAN KERAHASIAAN: Transkrip per sesi — KOORDINATOR/STAF_SDM hanya melihat sesi yang ditugaskan & tidak dikecualikan; tanpa teks mentah di daftar massal
+  const isAdminOrSuper = user.role === "SUPER_ADMIN" || user.role === "ADMIN";
+  const transcripts = isPimpinan
+    ? []
+    : isAdminOrSuper
     ? await queryAll(
         `
           SELECT tr.id, tr.session_id, tr.source_filename, tr.pii_masked_count,
                  tr.word_count, tr.segment_count, tr.analysis_json,
-                 tr.team_observation_notes, tr.team_consensus_level,
-                 tr.team_urgency_score, tr.uploaded_by, tr.updated_at,
+                 tr.team_consensus_level, tr.team_urgency_score,
+                 COALESCE(tr.version, 1) as version, tr.retention_until,
+                 tr.recording_deleted_at, tr.uploaded_by, tr.updated_at,
                  s.plan_code, g.name as group_name
           FROM fgd_transcripts tr
           JOIN fgd_sessions s ON tr.session_id = s.id
           JOIN fgd_job_groups g ON s.group_id = g.id
+          LEFT JOIN fgd_session_exclusions ex ON ex.session_id = s.id AND ex.user_id = ?
+          WHERE COALESCE(tr.is_current, 1) = 1 AND ex.id IS NULL
           ORDER BY tr.updated_at DESC, tr.id DESC
-        `
+        `,
+        [user.userId]
       )
-    : [];
+    : await queryAll(
+        `
+          SELECT tr.id, tr.session_id, tr.source_filename, tr.pii_masked_count,
+                 tr.word_count, tr.segment_count, tr.analysis_json,
+                 tr.team_consensus_level, tr.team_urgency_score,
+                 COALESCE(tr.version, 1) as version, tr.retention_until,
+                 tr.recording_deleted_at, tr.uploaded_by, tr.updated_at,
+                 s.plan_code, g.name as group_name
+          FROM fgd_transcripts tr
+          JOIN fgd_sessions s ON tr.session_id = s.id
+          JOIN fgd_job_groups g ON s.group_id = g.id
+          INNER JOIN fgd_session_access acc ON acc.session_id = s.id AND acc.user_id = ?
+          LEFT JOIN fgd_session_exclusions ex ON ex.session_id = s.id AND ex.user_id = ?
+          WHERE COALESCE(tr.is_current, 1) = 1 AND ex.id IS NULL
+          ORDER BY tr.updated_at DESC, tr.id DESC
+        `,
+        [user.userId, user.userId]
+      );
 
   const lockedCountRows = await queryAll<{ plan_code: string; cnt: number }>(
     "SELECT plan_code, COUNT(*) as cnt FROM fgd_session_participants GROUP BY plan_code"
