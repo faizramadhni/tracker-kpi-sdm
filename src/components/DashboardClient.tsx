@@ -54,6 +54,17 @@ interface DashboardData {
     responseRatePct: number;
     avgCsiPct: number | null;
     csiGe80Pct: number | null;
+    csiGe80Pct2Dec?: number | null;
+    satisfiedCount?: number | null;
+    lowerBoundPct?: number | null;
+    lowerBoundPct2Dec?: number | null;
+    responseQuality?: {
+      uniformCount: number;
+      uniformPct: number;
+      nonUniformTotal: number;
+      nonUniformSatisfiedCount: number;
+      nonUniformSatisfiedPct: number;
+    } | null;
   };
 }
 
@@ -346,7 +357,27 @@ export default function DashboardClient() {
             </p>
             <p className="text-[12px] text-[#737373] mt-1">
               Standar puas ditetapkan CSI ≥ {csiThreshold}
+              {provisionalBaseline.lowerBoundPct !== null &&
+                provisionalBaseline.lowerBoundPct !== undefined && (
+                  <>
+                    {" "}
+                    · Batas bawah{" "}
+                    <span className="font-medium text-[#191919] tabular-nums">
+                      {provisionalBaseline.lowerBoundPct.toFixed(1)}%
+                    </span>
+                  </>
+                )}
             </p>
+            {provisionalBaseline.responseQuality && (
+              <p className="text-[11px] text-[#737373] mt-1.5 tabular-nums">
+                Sensitivitas kualitas: {provisionalBaseline.responseQuality.uniformCount} dari{" "}
+                {provisionalBaseline.respondents} ({provisionalBaseline.responseQuality.uniformPct}%)
+                jawaban seragam; tanpa kelompok ini{" "}
+                {provisionalBaseline.responseQuality.nonUniformSatisfiedCount}/
+                {provisionalBaseline.responseQuality.nonUniformTotal} (
+                {provisionalBaseline.responseQuality.nonUniformSatisfiedPct}%)
+              </p>
+            )}
           </button>
         </div>
 

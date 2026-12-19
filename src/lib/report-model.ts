@@ -9,6 +9,10 @@ import {
   computeCrossSessionThemeRanking,
   normalizeTriangulationStatus,
 } from "./fgd-ranking";
+import {
+  computeOfficialKpiSummary,
+  mergeSmallJobLevelCells,
+} from "./kpi-calculation";
 
 export type DataStatusBadge =
   | "SURVEI NYATA"
@@ -826,28 +830,20 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
   }
 
   const complete25N = input.surveyMetadata?.complete_25_count ?? null;
-  const satisfiedOfficialCount =
-    input.surveyMetadata?.satisfied_official_count ??
-    (overallRow?.satisfied_pct !== null &&
-    overallRow?.satisfied_pct !== undefined &&
-    overallRow.respondent_count > 0
-      ? Math.round((overallRow.satisfied_pct / 100) * overallRow.respondent_count)
-      : null);
+  const kpiSummary = computeOfficialKpiSummary({
+    overallRow: overallRow ?? null,
+    metadata: input.surveyMetadata ?? null,
+    unitRows: p1Rows.filter((r) => r.unit_id !== null && !r.job_level),
+    activeEmployeesCount: input.activeEmployeesCount,
+  });
+  const satisfiedOfficialCount = kpiSummary.satisfiedCount;
 
   const officialN = complete25N ?? overallRow?.respondent_count ?? (totalRespondentsN > 0 ? totalRespondentsN : null);
   // PENTING: Tidak pernah fallback ke rata-rata 6 dimensi
-  const officialSatisfiedPct =
-    overallRow?.satisfied_pct !== null && overallRow?.satisfied_pct !== undefined
-      ? Number(overallRow.satisfied_pct)
-      : satisfiedOfficialCount !== null && totalRespondentsN > 0
-      ? Number(((satisfiedOfficialCount / totalRespondentsN) * 100).toFixed(1))
-      : null;
+  const officialSatisfiedPct = kpiSummary.satisfiedPct;
 
   const activePop = input.activeEmployeesCount;
-  const lowerBoundPct =
-    satisfiedOfficialCount !== null && activePop && activePop > 0
-      ? Number(((satisfiedOfficialCount / activePop) * 100).toFixed(1))
-      : null;
+  const lowerBoundPct = kpiSummary.lowerBoundPct;
 
   const validResponseBasis = complete25N ?? (totalRespondentsN > 0 ? totalRespondentsN : null);
   const validResponseRatePct =
@@ -910,7 +906,10 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
     suppressed: false,
   }));
 
-  const levelRowsRaw = p1Rows.filter((r) => Boolean(r.job_level) && !r.unit_id);
+  const levelRowsRaw = mergeSmallJobLevelCells(
+    p1Rows.filter((r) => Boolean(r.job_level) && !r.unit_id),
+    minN
+  );
   const dLevels = applyDisclosureControl(levelRowsRaw, {
     minCellN: minN,
     hasComparisonTotal: hasOverallTotal,

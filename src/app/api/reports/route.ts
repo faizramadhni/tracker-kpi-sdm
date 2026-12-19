@@ -3,6 +3,11 @@ import { requireApiUser } from "@/lib/auth";
 import { queryAll, queryOne, logAudit } from "@/lib/db";
 import { applyDisclosureControl, GENERIC_SUPPRESSION_MESSAGE, resolveMinCellN } from "@/lib/disclosure";
 import { sanitizePiiFromText } from "@/lib/report-model";
+import {
+  computeOfficialKpiSummary,
+  mergeSmallJobLevelCells,
+  type ResponseQualitySummary,
+} from "@/lib/kpi-calculation";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
@@ -59,6 +64,7 @@ export async function GET() {
 
   const rawResults = await queryAll<{
     round: string;
+    unit_id: number | null;
     dimension: string;
     respondent_count: number;
     avg_csi: number | null;
@@ -67,7 +73,7 @@ export async function GET() {
     job_level: string | null;
   }>(
     `
-      SELECT r.round, r.dimension, r.respondent_count, r.avg_csi, r.satisfied_pct, u.name as unit_name, r.job_level
+      SELECT r.round, r.unit_id, r.dimension, r.respondent_count, r.avg_csi, r.satisfied_pct, u.name as unit_name, r.job_level
       FROM survey_aggregate_results r
       LEFT JOIN units u ON r.unit_id = u.id
       ORDER BY r.round ASC, r.dimension ASC
@@ -76,7 +82,10 @@ export async function GET() {
 
   const globalRows = rawResults.filter((r) => !r.unit_name && !r.job_level);
   const unitRows = rawResults.filter((r) => Boolean(r.unit_name) && !r.job_level);
-  const levelRows = rawResults.filter((r) => !r.unit_name && Boolean(r.job_level));
+  const levelRows = mergeSmallJobLevelCells(
+    rawResults.filter((r) => !r.unit_name && Boolean(r.job_level)),
+    threshold
+  );
   const unitLevelRows = rawResults.filter((r) => Boolean(r.unit_name) && Boolean(r.job_level));
 
   const dGlobal = applyDisclosureControl(globalRows, { minCellN: threshold, hasComparisonTotal: false });
@@ -143,29 +152,46 @@ export async function GET() {
       ? Number(((currentResponded / activeEmployees) * 100).toFixed(1))
       : 0;
 
-  const p1Agg = await queryOne<{
-    tot_n: number | null;
-    weighted_csi: number | null;
-    weighted_sat: number | null;
-  }>(
-    `
-      SELECT
-        SUM(respondent_count) as tot_n,
-        SUM(avg_csi * respondent_count) as weighted_csi,
-        SUM(satisfied_pct * respondent_count) as weighted_sat
-      FROM survey_aggregate_results
-      WHERE round = 'P1' AND unit_id IS NOT NULL AND avg_csi IS NOT NULL
-    `
+  const p1OverallRow = rawResults.find(
+    (r) =>
+      r.round === "P1" &&
+      !r.unit_name &&
+      !r.job_level &&
+      ["keseluruhan", "overall", "total"].includes(r.dimension.toLowerCase())
   );
-  const p1TotN = Number(p1Agg?.tot_n || 0);
+  const p1ImportMeta = await queryOne<{
+    total_respondents: number | null;
+    satisfied_official_count: number | null;
+    complete_25_count: number | null;
+  }>(
+    `SELECT total_respondents, satisfied_official_count, complete_25_count
+     FROM survey_import_metadata
+     WHERE round = 'P1'
+     ORDER BY id DESC
+     LIMIT 1`
+  );
+  const p1Kpi = computeOfficialKpiSummary({
+    overallRow: p1OverallRow || null,
+    metadata: p1ImportMeta,
+    unitRows: unitRows.filter((r) => r.round === "P1"),
+    activeEmployeesCount: activeEmployees,
+  });
   const avgCsiText =
-    p1TotN > 0 && p1Agg?.weighted_csi != null
-      ? `${(Number(p1Agg.weighted_csi) / p1TotN).toFixed(1)}%`
-      : "belum tersedia";
+    p1Kpi.avgCsiPct !== null ? `${p1Kpi.avgCsiPct.toFixed(1)}%` : "belum tersedia";
   const satPctText =
-    p1TotN > 0 && p1Agg?.weighted_sat != null
-      ? `${(Number(p1Agg.weighted_sat) / p1TotN).toFixed(1)}%`
-      : "belum tersedia";
+    p1Kpi.satisfiedPct !== null ? `${p1Kpi.satisfiedPct.toFixed(1)}%` : "belum tersedia";
+  const lowerBoundText =
+    p1Kpi.lowerBoundPct !== null ? `${p1Kpi.lowerBoundPct.toFixed(1)}%` : "belum tersedia";
+
+  let qualityNote = "";
+  if (settings.simak_p1_quality_json) {
+    try {
+      const q = JSON.parse(settings.simak_p1_quality_json) as ResponseQualitySummary;
+      qualityNote = ` Sensitivitas kualitas jawaban: ${q.uniformCount} dari ${p1Kpi.totalRespondents ?? currentResponded} responden (${q.uniformPct}%) berpola jawaban seragam; tanpa kelompok ini proporsi puas sebesar ${q.nonUniformSatisfiedCount}/${q.nonUniformTotal} (${q.nonUniformSatisfiedPct}%).`;
+    } catch {
+      qualityNote = "";
+    }
+  }
 
   const fgdPlanRow = await queryOne<{ cnt: number }>(
     "SELECT COUNT(*) as cnt FROM fgd_session_plans"
@@ -206,7 +232,7 @@ export async function GET() {
     {
       title: "4. Data dan Evidence",
       content:
-        `${evidenceStatusLabel}: ${currentResponded} responden dari ${activeEmployees > 0 ? `${activeEmployees} pegawai aktif` : "belum tersedia"} (response rate ${responseRate}%), rata-rata CSI ${avgCsiText}, proporsi CSI >= ${csiThresholdDisplay} sebesar ${satPctText}. Total dokumen/data terinventarisasi dan jejak audit tersimpan dalam register sistem.`,
+        `${evidenceStatusLabel}: ${p1Kpi.totalRespondents ?? currentResponded} responden dari ${activeEmployees > 0 ? `${activeEmployees} pegawai aktif` : "belum tersedia"} (response rate ${responseRate}%), rata-rata CSI ${avgCsiText}, proporsi CSI >= ${csiThresholdDisplay} sebesar ${satPctText}, batas bawah terhadap seluruh pegawai aktif sebesar ${lowerBoundText}.${qualityNote} Total dokumen/data terinventarisasi dan jejak audit tersimpan dalam register sistem.`,
     },
     {
       title: "5. Findings",

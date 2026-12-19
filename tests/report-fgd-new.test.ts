@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { buildReportModel } from "../src/lib/report-model";
 import { createEdgeCaseSimulationFixture } from "../src/lib/report-fixtures";
 import { renderPdfReport } from "../src/lib/report-renderers/pdf-renderer";
@@ -96,7 +98,7 @@ test("Butir 5: Generate 3 sample report files (PDF, DOCX, XLSX) from edge-case s
   assert.ok(docxBuf.length > 5000);
   assert.ok(xlsxBuf.length > 3000);
 
-  const outDir = "C:/Users/HRD/.gemini/antigravity/brain/ffd90e84-ec4c-4e79-b69d-96208cd49e94/scratch/samples";
+  const outDir = join(tmpdir(), "tracker-kpi-fgd-samples");
   mkdirSync(outDir, { recursive: true });
   writeFileSync(`${outDir}/Laporan_Hasil_FGD_Putaran_1.pdf`, pdfBuf);
   writeFileSync(`${outDir}/Laporan_Hasil_FGD_Putaran_1.docx`, docxBuf);

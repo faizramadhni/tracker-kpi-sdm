@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { inflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import {
@@ -103,11 +104,8 @@ test("Acceptance suite: ReportModel + PDF + DOCX + XLSX consistency & rules", as
   assert.equal(theme3.hasApprovedQuote, false);
   assert.equal(theme3.approvedQuote.includes("Kutipan tidak disetujui"), false);
 
-  // 7. Render ke PDF, DOCX, XLSX dan simpan contoh keluaran ke scratch
-  const outDir = join(
-    "C:\\Users\\HRD\\.gemini\\antigravity\\brain\\ffd90e84-ec4c-4e79-b69d-96208cd49e94\\scratch",
-    "report-samples"
-  );
+  // 7. Render ke PDF, DOCX, XLSX dan simpan contoh keluaran ke direktori sementara OS
+  const outDir = join(tmpdir(), "tracker-kpi-report-samples");
   mkdirSync(outDir, { recursive: true });
 
   const pdfBuf = renderPdfReport(model, charts);

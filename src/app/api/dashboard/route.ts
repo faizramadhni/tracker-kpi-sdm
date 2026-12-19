@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { queryAll, queryOne } from "@/lib/db";
-import { resolveMinCellN } from "@/lib/disclosure";
+import { computeOfficialKpiSummary, type ResponseQualitySummary } from "@/lib/kpi-calculation";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
@@ -111,7 +111,6 @@ export async function GET() {
   }
   upcomingDates.sort((a, b) => a.date.localeCompare(b.date));
 
-  const { minCellN } = resolveMinCellN(settings.min_respondent_threshold);
   const overallRow = await queryOne<{
     respondent_count: number;
     avg_csi: number | null;
@@ -124,36 +123,44 @@ export async function GET() {
      LIMIT 1`
   );
 
-  const hasP1Agg = await queryOne<{
-    tot_n: number | null;
-    weighted_csi: number | null;
-    weighted_sat: number | null;
+  const importMeta = await queryOne<{
+    total_respondents: number | null;
+    satisfied_official_count: number | null;
+    complete_25_count: number | null;
   }>(
-    `
-      SELECT
-        SUM(respondent_count) as tot_n,
-        SUM(avg_csi * respondent_count) as weighted_csi,
-        SUM(satisfied_pct * respondent_count) as weighted_sat
-      FROM survey_aggregate_results
-      WHERE round = 'P1' AND unit_id IS NOT NULL AND avg_csi IS NOT NULL
-        AND respondent_count >= ?
-    `,
-    [minCellN]
+    `SELECT total_respondents, satisfied_official_count, complete_25_count
+     FROM survey_import_metadata
+     WHERE round = 'P1'
+     ORDER BY id DESC
+     LIMIT 1`
   );
 
-  const p1TotN = Number(hasP1Agg?.tot_n || 0);
-  const dynamicAvgCsi =
-    overallRow?.avg_csi != null
-      ? Number(overallRow.avg_csi)
-      : p1TotN > 0 && hasP1Agg?.weighted_csi != null
-        ? Number((Number(hasP1Agg.weighted_csi) / p1TotN).toFixed(1))
-        : null;
-  const dynamicSatPct =
-    overallRow?.satisfied_pct != null
-      ? Number(overallRow.satisfied_pct)
-      : p1TotN > 0 && hasP1Agg?.weighted_sat != null
-        ? Number((Number(hasP1Agg.weighted_sat) / p1TotN).toFixed(1))
-        : null;
+  // Semua baris unit (aturan N >= 5 hanya untuk penayangan subkelompok, bukan angka total)
+  const allUnitRows = await queryAll<{
+    respondent_count: number;
+    avg_csi: number | null;
+    satisfied_pct: number | null;
+  }>(
+    `SELECT respondent_count, avg_csi, satisfied_pct
+     FROM survey_aggregate_results
+     WHERE round = 'P1' AND unit_id IS NOT NULL AND (job_level IS NULL OR job_level = '')`
+  );
+
+  const kpiSummary = computeOfficialKpiSummary({
+    overallRow,
+    metadata: importMeta,
+    unitRows: allUnitRows,
+    activeEmployeesCount: activeEmployees,
+  });
+
+  let responseQuality: ResponseQualitySummary | null = null;
+  if (settings.simak_p1_quality_json) {
+    try {
+      responseQuality = JSON.parse(settings.simak_p1_quality_json) as ResponseQualitySummary;
+    } catch {
+      responseQuality = null;
+    }
+  }
 
   const gateAOk = gates.some((g) => g.code === "A" && g.status === "TERPENUHI");
   const gateDOk = gates.some((g) => g.code === "D" && g.status === "TERPENUHI");
@@ -178,11 +185,16 @@ export async function GET() {
     mainTasks,
     provisionalBaseline: {
       label: gateAOk && gateDOk ? "DATA PUTARAN 1 TERKINI" : "SEMENTARA - BELUM VALID",
-      respondents: currentResponded,
+      respondents: kpiSummary.totalRespondents ?? currentResponded,
       activeEmployees: currentInvited,
       responseRatePct: responseRate,
-      avgCsiPct: dynamicAvgCsi,
-      csiGe80Pct: dynamicSatPct,
+      avgCsiPct: kpiSummary.avgCsiPct,
+      csiGe80Pct: kpiSummary.satisfiedPct,
+      csiGe80Pct2Dec: kpiSummary.satisfiedPct2Dec,
+      satisfiedCount: kpiSummary.satisfiedCount,
+      lowerBoundPct: kpiSummary.lowerBoundPct,
+      lowerBoundPct2Dec: kpiSummary.lowerBoundPct2Dec,
+      responseQuality,
     },
   });
 }

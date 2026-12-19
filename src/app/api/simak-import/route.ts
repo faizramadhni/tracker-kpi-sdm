@@ -3,28 +3,18 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import * as XLSX from "xlsx";
 import { requireApiUser } from "@/lib/auth";
 import { queryOne, withTransaction, logAudit } from "@/lib/db";
+import {
+  SURVEY_ASPECT_COLS,
+  computeSurveyAggregatesFromRespondents,
+  type RespondentSurveyRow,
+} from "@/lib/kpi-calculation";
 
-interface SimakRow {
-  unit: string;
+interface SimakRow extends RespondentSurveyRow {
   csiPct: number;
   enpsCat: string;
-  aspects: Record<string, number>;
 }
 
-const ASPECT_COLS: Array<{ headerMatch: string; dimension: string }> = [
-  { headerMatch: "Aspek Organisasi", dimension: "Organisasi" },
-  { headerMatch: "Aspek Pekerjaan", dimension: "Pekerjaan" },
-  {
-    headerMatch: "Pengembangan Diri",
-    dimension: "Pengembangan Diri & Karir",
-  },
-  { headerMatch: "Lingkungan Kerja", dimension: "Lingkungan Kerja" },
-  { headerMatch: "Benefit", dimension: "Benefit & Kompensasi" },
-  {
-    headerMatch: "Komitmen",
-    dimension: "Komitmen & Nilai Perusahaan",
-  },
-];
+const ASPECT_COLS = SURVEY_ASPECT_COLS;
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -309,23 +299,20 @@ export async function POST(req: NextRequest) {
         [round]
       );
 
-      // 0. Simpan metadata impor & baris Keseluruhan (tanpa rata-rata 6 dimensi)
+      // 0. Simpan metadata impor & baris Keseluruhan via fungsi perhitungan bersama
+      const computedAgg = computeSurveyAggregatesFromRespondents(respondents, {
+        csiThreshold,
+      });
       const completeCount = respondents.filter(
         (r) => Object.keys(r.aspects).length >= ASPECT_COLS.length
       ).length;
       const missingItemCount = totalN - completeCount;
-      const satisfiedOfficialCount = respondents.filter(
-        (r) => r.csiPct >= csiThreshold
-      ).length;
+      const satisfiedOfficialCount = computedAgg.satisfiedCount;
       const exactThresholdCount = respondents.filter(
         (r) => Math.abs(r.csiPct - csiThreshold) < 0.05
       ).length;
-      const overallAvgCsi = Number(
-        (respondents.reduce((a, b) => a + b.csiPct, 0) / totalN).toFixed(1)
-      );
-      const overallSatPct = Number(
-        ((satisfiedOfficialCount / totalN) * 100).toFixed(1)
-      );
+      const overallAvgCsi = computedAgg.avgCsiPct;
+      const overallSatPct = computedAgg.satisfiedPct;
       const histogram = [
         { label: "<60", min: 0, max: 59.99, count: respondents.filter((r) => r.csiPct < 60).length, isThresholdBin: false },
         { label: "60-69", min: 60, max: 69.99, count: respondents.filter((r) => r.csiPct >= 60 && r.csiPct < 70).length, isThresholdBin: false },
@@ -373,18 +360,8 @@ export async function POST(req: NextRequest) {
         ]
       );
 
-      // 1. Agregat keseluruhan Yayasan per 6 Dimensi
-      for (const ac of ASPECT_COLS) {
-        const vals = respondents
-          .map((r) => r.aspects[ac.dimension])
-          .filter((v): v is number => v !== undefined);
-        if (vals.length === 0) continue;
-
-        const avg15 = vals.reduce((a, b) => a + b, 0) / vals.length;
-        const avgCsiPct = Number(((avg15 / 5) * 100).toFixed(1));
-        const satCount = vals.filter((v) => (v / 5) * 100 >= csiThreshold).length;
-        const satPct = Number(((satCount / vals.length) * 100).toFixed(1));
-
+      // 1. Agregat keseluruhan Yayasan per 6 Dimensi (dari fungsi perhitungan bersama)
+      for (const aStat of computedAgg.aspectStats) {
         await conn.execute(
           `INSERT INTO survey_aggregate_results
            (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct,
@@ -394,16 +371,28 @@ export async function POST(req: NextRequest) {
             round,
             null,
             null,
-            ac.dimension,
-            vals.length,
-            avgCsiPct,
-            satPct,
+            aStat.dimension,
+            aStat.respondentCount,
+            aStat.avgCsiPct,
+            aStat.satisfiedPct,
             promoPct,
             pasifPct,
             detPct,
           ]
         );
       }
+
+      // Simpan indikator kualitas jawaban (hanya ringkasan agregat, tanpa skor individu)
+      await conn.execute(
+        `INSERT INTO system_settings (\`key\`, value, description)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = NOW()`,
+        [
+          `simak_${round.toLowerCase()}_quality_json`,
+          JSON.stringify(computedAgg.quality),
+          `Ringkasan sensitivitas jawaban seragam Survei ${round}`,
+        ]
+      );
 
       // 2. Agregat per Unit Kerja (CSI keseluruhan unit, otomatis terkena filter n < threshold di /hasil)
       for (const [unitName, rows] of byUnit.entries()) {

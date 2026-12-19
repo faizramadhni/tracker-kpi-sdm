@@ -702,7 +702,7 @@ async function seedDatabase(pool: Pool): Promise<void> {
     ["kpi_csi_threshold", "", "Ambang nilai CSI untuk kategori puas (jika menggunakan opsi proporsi)"],
     ["kpi_target_pct", "80", "Target KPI SDM-CUS-002 (%)"],
     ["survey_close_date", "2026-12-09", "Tanggal penutupan Survei Putaran 1"],
-    ["active_employees_total", "518", "Total pegawai aktif Yayasan Dar el-Iman"],
+    ["active_employees_total", "", "Total pegawai aktif Yayasan Dar el-Iman (diutamakan dari tabel employees)"],
   ];
   for (const s of settingsToSeed) {
     await pool.execute(
@@ -809,7 +809,7 @@ async function seedDatabase(pool: Pool): Promise<void> {
     ["2026-10-01", "Risiko anonimitas data responden", "16", "Menurunnya kepercayaan pegawai untuk mengisi survei secara jujur", "TINGGI", "Pisahkan akses data individu khusus Bidang SDM & terapkan ambang n>=5", "Kabag Legal & Personalia", "MITIGASI", "2026-10-31"],
     ["2026-10-05", "Nonresponse bias (response rate sementara masih 24,1%)", "17", "Hasil tidak mewakili populasi seluruh pegawai", "TINGGI", "Lakukan pengingat terarah ke unit dengan cakupan terendah", "Staf SDM", "TERBUKA", "2026-12-09"],
     ["2026-10-10", "Pola jawaban seragam (straight-lining)", "18", "Distorsi skor CSI pada butir-butir tertentu", "SEDANG", "Lakukan pemeriksaan kualitas data sebelum analisis agregat", "Kabag Recruitment & Pengembangan", "TERBUKA", "2026-12-15"],
-    ["2026-10-01", "Data pegawai tidak bersih (mutasi/resign belum mutakhir)", "17", "Penyebut target responden tidak akurat", "SEDANG", "Rekonsiliasi kerangka sampel NIP/email dengan data aktif 518 pegawai", "Staf SDM", "TERBUKA", "2026-11-15"],
+    ["2026-10-01", "Data pegawai tidak bersih (mutasi/resign belum mutakhir)", "17", "Penyebut target responden tidak akurat", "SEDANG", "Rekonsiliasi kerangka sampel NIP/email dengan data pegawai aktif", "Staf SDM", "TERBUKA", "2026-11-15"],
     ["2026-10-15", "Jadwal intervensi menyusut akibat perpanjangan survei hingga 9 Des 2026", "19", "Waktu eksekusi quick wins sebelum Putaran 2 menjadi lebih sempit", "TINGGI", "Prioritaskan quick wins berdampak tinggi pada Des 2026–Feb 2027", "Kabag Legal & Personalia", "TERBUKA", "2026-12-20"],
     ["2026-10-01", "Anggaran tahun berjalan (Jul 2026–Jun 2027) belum ada", "19", "Pelaksanaan FGD dan intervensi berpotensi tertunda", "TINGGI", "Susun rancangan anggaran FGD & intervensi untuk persetujuan Yayasan", "Kepala Bidang SDM", "TERBUKA", "2026-11-15"],
   ];
