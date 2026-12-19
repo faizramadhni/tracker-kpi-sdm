@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { execute, queryAll, logAudit } from "@/lib/db";
 import { applyDisclosureControl, GENERIC_SUPPRESSION_MESSAGE, resolveMinCellN } from "@/lib/disclosure";
+import { mergeSmallJobLevelCells, mergeSmallUnitCells } from "@/lib/kpi-calculation";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
@@ -72,8 +73,14 @@ export async function GET() {
 
   // Terapkan aturan kerahasiaan terpusat: hapus sel N < min_cell_n dari data di server
   const globalRows = rawResults.filter((r) => !r.unit_id && !r.job_level);
-  const unitRows = rawResults.filter((r) => Boolean(r.unit_id) && !r.job_level);
-  const levelRows = rawResults.filter((r) => !r.unit_id && Boolean(r.job_level));
+  const unitRows = mergeSmallUnitCells(
+    rawResults.filter((r) => Boolean(r.unit_id) && !r.job_level),
+    threshold
+  );
+  const levelRows = mergeSmallJobLevelCells(
+    rawResults.filter((r) => !r.unit_id && Boolean(r.job_level)),
+    threshold
+  );
   const unitLevelRows = rawResults.filter((r) => Boolean(r.unit_id) && Boolean(r.job_level));
 
   const dGlobal = applyDisclosureControl(globalRows, { minCellN: threshold, hasComparisonTotal: false });

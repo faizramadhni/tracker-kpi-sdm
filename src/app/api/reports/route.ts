@@ -6,6 +6,7 @@ import { sanitizePiiFromText } from "@/lib/report-model";
 import {
   computeOfficialKpiSummary,
   mergeSmallJobLevelCells,
+  mergeSmallUnitCells,
   type ResponseQualitySummary,
 } from "@/lib/kpi-calculation";
 
@@ -81,7 +82,10 @@ export async function GET() {
   );
 
   const globalRows = rawResults.filter((r) => !r.unit_name && !r.job_level);
-  const unitRows = rawResults.filter((r) => Boolean(r.unit_name) && !r.job_level);
+  const unitRows = mergeSmallUnitCells(
+    rawResults.filter((r) => Boolean(r.unit_name) && !r.job_level),
+    threshold
+  );
   const levelRows = mergeSmallJobLevelCells(
     rawResults.filter((r) => !r.unit_name && Boolean(r.job_level)),
     threshold

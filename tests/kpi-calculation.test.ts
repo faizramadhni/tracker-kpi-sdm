@@ -4,6 +4,7 @@ import {
   computeOfficialKpiSummary,
   computeSurveyAggregatesFromRespondents,
   mergeSmallJobLevelCells,
+  mergeSmallUnitCells,
   type RespondentSurveyRow,
 } from "../src/lib/kpi-calculation";
 
@@ -196,4 +197,23 @@ test("Penggabungan sel level jabatan N < 5 (A-C) pada laporan", () => {
   assert.equal(ac.satisfied_pct, 62.5);
   assert.equal(merged.some((r) => r.job_level === "A"), false);
   assert.equal(merged.some((r) => r.job_level === "G"), true);
+});
+
+test("Penggabungan unit ber-N < 5 menjadi Gabungan Unit saat total >= 5", () => {
+  const merged = mergeSmallUnitCells(
+    [
+      { round: "P1", unit_id: 1, unit_name: "Unit Kecil 1", job_level: null, dimension: "Ringkasan CSI Unit", respondent_count: 2, avg_csi: 80.0, satisfied_pct: 50.0 },
+      { round: "P1", unit_id: 2, unit_name: "Unit Kecil 2", job_level: null, dimension: "Ringkasan CSI Unit", respondent_count: 4, avg_csi: 75.0, satisfied_pct: 50.0 },
+      { round: "P1", unit_id: 3, unit_name: "Unit Besar", job_level: null, dimension: "Ringkasan CSI Unit", respondent_count: 50, avg_csi: 78.0, satisfied_pct: 56.0 },
+    ],
+    5
+  );
+
+  const combined = merged.find((r) => r.unit_name === "Gabungan Unit (N < 5)");
+  assert.ok(combined, "Unit kecil N < 5 harus digabung bila total >= 5");
+  assert.equal(combined.respondent_count, 6);
+  assert.equal(combined.avg_csi, 76.7);
+  assert.equal(combined.satisfied_pct, 50.0);
+  assert.equal(merged.some((r) => r.unit_name === "Unit Kecil 1"), false);
+  assert.equal(merged.some((r) => r.unit_name === "Unit Besar"), true);
 });

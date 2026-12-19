@@ -409,3 +409,92 @@ export function mergeSmallJobLevelCells<T extends JobLevelAggregateRow>(
 
   return [...mergedRows, ...passthrough];
 }
+
+export interface UnitAggregateRow {
+  round: string;
+  unit_id: number | null;
+  unit_name?: string | null;
+  job_level: string | null;
+  dimension: string;
+  respondent_count: number;
+  avg_csi: number | null;
+  satisfied_pct: number | null;
+}
+
+/**
+ * Menggabungkan unit kerja ber-N < minCellN menjadi satu baris agregat
+ * "Gabungan Unit (N < 5)" per (round, dimension) apabila total gabungannya >= minCellN.
+ * Jika total gabungan masih < minCellN, baris dibiarkan agar ditekan oleh applyDisclosureControl().
+ */
+export function mergeSmallUnitCells<T extends UnitAggregateRow>(
+  rows: T[],
+  minCellN = 5
+): T[] {
+  const byGroup = new Map<string, T[]>();
+  const passthrough: T[] = [];
+
+  for (const r of rows) {
+    if (
+      (r.unit_id || r.unit_name) &&
+      !r.job_level &&
+      r.respondent_count > 0 &&
+      r.respondent_count < minCellN
+    ) {
+      const key = `${r.round}::${r.dimension}`;
+      const list = byGroup.get(key) || [];
+      list.push(r);
+      byGroup.set(key, list);
+    } else {
+      passthrough.push(r);
+    }
+  }
+
+  const mergedRows: T[] = [];
+  for (const groupRows of byGroup.values()) {
+    const totalN = groupRows.reduce((s, r) => s + r.respondent_count, 0);
+    if (totalN < minCellN || groupRows.length <= 1) {
+      mergedRows.push(...groupRows);
+      continue;
+    }
+
+    const csiRows = groupRows.filter((r) => r.avg_csi !== null);
+    const csiN = csiRows.reduce((s, r) => s + r.respondent_count, 0);
+    const avgCsi =
+      csiN > 0
+        ? Number(
+            (
+              csiRows.reduce(
+                (s, r) => s + Number(r.avg_csi) * r.respondent_count,
+                0
+              ) / csiN
+            ).toFixed(1)
+          )
+        : null;
+
+    const satRows = groupRows.filter((r) => r.satisfied_pct !== null);
+    const satN = satRows.reduce((s, r) => s + r.respondent_count, 0);
+    const satPct =
+      satN > 0
+        ? Number(
+            (
+              satRows.reduce(
+                (s, r) => s + Number(r.satisfied_pct) * r.respondent_count,
+                0
+              ) / satN
+            ).toFixed(1)
+          )
+        : null;
+
+    const template = groupRows[0];
+    mergedRows.push({
+      ...template,
+      unit_id: -1,
+      unit_name: `Gabungan Unit (N < ${minCellN})`,
+      respondent_count: totalN,
+      avg_csi: avgCsi,
+      satisfied_pct: satPct,
+    });
+  }
+
+  return [...passthrough, ...mergedRows];
+}
