@@ -120,7 +120,7 @@ export async function GET(req: NextRequest) {
     );
 
     const validAggs = unitAggs
-      .filter((a) => Number(a.respondent_count || 0) >= minThreshold && a.avg_csi !== null)
+      .filter((a) => a.avg_csi !== null)
       .sort((a, b) => Number(a.avg_csi) - Number(b.avg_csi));
 
     const tierByUnitId = new Map<number, UnitSatisfactionTier>();
@@ -159,8 +159,17 @@ export async function GET(req: NextRequest) {
       : allEmployees.filter((emp) =>
           mappedLower.has(String(emp.job_level).trim().toLowerCase())
         );
-    // T6: Keluaran rekomendasi peserta berbasis strata kepuasan unit dinonaktifkan untuk semua peran (kode dipertahankan)
-    const recommendations = null;
+    const recommendations = isPimpinan
+      ? null
+      : buildStratifiedGroupRecommendations({
+          candidates,
+          groupCode: g.code ?? null,
+          fgdPolicy: g.fgd_policy ?? null,
+          sessionCodesRaw: g.session_codes ?? null,
+          targetParticipants: Number(g.target_participants || 10),
+          unitMetaById,
+          seed: selectionSeed,
+        });
     return {
       ...g,
       mapped_levels: mapped,

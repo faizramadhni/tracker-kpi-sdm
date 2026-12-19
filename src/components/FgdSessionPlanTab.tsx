@@ -47,6 +47,21 @@ export interface ParticipantSelectionRule {
   exclude?: string[];
 }
 
+const LEVEL_BOTTOM_UP_ORDER: Record<string, number> = {
+  LVL_H: 1,
+  LVL_G: 2,
+  LVL_F: 3,
+  LVL_E: 4,
+  LVL_D: 5,
+  LVL_C: 6,
+  LVL_AB: 7,
+};
+
+function getPlanBottomUpRank(jobGroupCodes: string): number {
+  const firstCode = jobGroupCodes.split(",")[0]?.trim().toUpperCase() || "";
+  return LEVEL_BOTTOM_UP_ORDER[firstCode] ?? 99;
+}
+
 export default function FgdSessionPlanTab({
   plans,
   groups,
@@ -80,6 +95,11 @@ export default function FgdSessionPlanTab({
   onSelectSessionQuestions: (sessionCode: string) => void;
 }) {
   const [expandedSession, setExpandedSession] = useState<string | null>(null);
+  const sortedPlans = [...plans].sort(
+    (a, b) =>
+      getPlanBottomUpRank(a.job_group_codes) -
+        getPlanBottomUpRank(b.job_group_codes) || a.id - b.id
+  );
   return (
     <div className="space-y-4">
       {/* Ringkasan Rencana 7 Sesi FGD */}
@@ -115,14 +135,14 @@ export default function FgdSessionPlanTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEEEEC]">
-              {plans.length === 0 ? (
+              {sortedPlans.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-4 px-3 text-center text-[#737373]">
                     Belum ada rencana sesi FGD.
                   </td>
                 </tr>
               ) : (
-                plans.map((p) => {
+                sortedPlans.map((p) => {
                   const coreCount = coreCountBySession[p.code] || 0;
                   const lockedCount = lockedCountByPlan[p.code] || 0;
                   const isOpen = expandedSession === p.code;
