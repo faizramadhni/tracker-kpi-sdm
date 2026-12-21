@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2/promise";
 import * as XLSX from "xlsx";
 import { requireApiUser } from "@/lib/auth";
 import { execute, queryAll, queryOne, withTransaction, logAudit } from "@/lib/db";
+import { applyDynamicScheduleWarnings, type ScheduleTaskInput } from "@/lib/schedule-sync";
 
 function normalizeExcelDate(val: unknown): string {
   if (val === null || val === undefined || val === "") return "";
@@ -27,9 +28,17 @@ export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
-  const tasks = await queryAll(
+  const rawTasks = await queryAll<ScheduleTaskInput & Record<string, unknown>>(
     "SELECT * FROM workplan_tasks ORDER BY COALESCE(parent_id, id) ASC, (parent_id IS NOT NULL) ASC, code ASC, id ASC"
   );
+
+  const settingRows = await queryAll<{ key: string; value: string }>(
+    "SELECT `key`, value FROM system_settings WHERE `key` IN ('survey_close_date', 'survey_p2_date')"
+  );
+  const settings: Record<string, string> = {};
+  for (const r of settingRows) settings[r.key] = r.value;
+
+  const tasks = applyDynamicScheduleWarnings(rawTasks, settings);
 
   const dateLogs = await queryAll(
     `

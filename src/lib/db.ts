@@ -645,6 +645,11 @@ async function createSchema(pool: Pool): Promise<void> {
   // Impor idempoten seed FGD (UPSERT_BY_CODE) tanpa menyentuh data employees/survei
   await importFgdSeedIfNeeded(pool);
 
+  // Bersihkan peringatan jadwal statis lama agar selalu dihitung dinamis
+  await pool.execute(
+    "UPDATE workplan_tasks SET schedule_warning = NULL WHERE code = '17' AND schedule_warning LIKE 'Jadwal tidak sinkron: data menunjukkan survei dibuka 12 Sep%'"
+  );
+
   // Pastikan CHECK constraint tabel users mengizinkan peran VISITOR
   const [chkRows] = await pool.query<RowDataPacket[]>(
     `SELECT tc.CONSTRAINT_NAME, cc.CHECK_CLAUSE
@@ -732,7 +737,7 @@ async function seedDatabase(pool: Pool): Promise<void> {
     ["14", "Susun draf kuesioner dan form digital", "Draf instrumen & form", "Staf SDM", "2026-10-01", "2026-10-31", "SELESAI", null, null, null, "https://simak.dareliman.or.id/draf-kuesioner"],
     ["15", "Uji coba instrumen ke kelompok kecil", "Instrumen tervalidasi", "Staf SDM", "2026-10-01", "2026-10-31", "BELUM", "14", null, null, null],
     ["16", "Sosialisasi tujuan survei dan jaminan kerahasiaan", "Materi sosialisasi", "Kabag Legal & Personalia", "2026-10-01", "2026-10-31", "SELESAI", null, null, null, "https://drive.dareliman.or.id/materi-sosialisasi"],
-    ["17", "Survei Putaran 1", "Data mentah survei", "Staf SDM", "2026-10-01", "2026-11-30", "BERJALAN", "13,16", null, "Jadwal tidak sinkron: data menunjukkan survei dibuka 12 Sep dan ditutup 9 Des 2026", null],
+    ["17", "Survei Putaran 1", "Data mentah survei", "Staf SDM", "2026-10-01", "2026-11-30", "BERJALAN", "13,16", null, null, null],
     ["18", "Olah data, laporan, rencana tindak lanjut per unit", "Laporan survei & rencana aksi", "Kabag Legal & Personalia", "2026-11-01", "2026-11-30", "BELUM", "17", "D", null, null],
     ["19", "Eksekusi tindak lanjut (quick wins) dan pulse survey/FGD per level jabatan", "Laporan tindak lanjut", "Staf SDM", "2026-12-01", "2027-03-31", "BELUM", "18", "C", null, null],
     ["20", "Survei Putaran 2", "Data mentah survei", "Staf SDM", "2027-05-01", "2027-05-31", "BELUM", "19", null, null, null],
