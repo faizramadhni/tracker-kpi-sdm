@@ -18,6 +18,7 @@ import FgdTranscriptAnalysisPanel, {
 import FgdThemeUnifiedEditorModal, {
   type ThemeEditorItem,
 } from "./FgdThemeUnifiedEditorModal";
+import FgdAiTwoLayerPanel from "./FgdAiTwoLayerPanel";
 import type {
   EmployeeCandidate,
   GroupRecommendationResult,
@@ -276,7 +277,7 @@ interface FgdTheme {
 
 export default function FgdClient({ user }: { user: ClientUser }) {
   const [tab, setTab] = useState<
-    "protocol" | "plans" | "questions" | "groups" | "sessions" | "themes"
+    "protocol" | "plans" | "questions" | "groups" | "sessions" | "themes" | "ai_v2"
   >("protocol");
   const [unlocked, setUnlocked] = useState(false);
   const [groups, setGroups] = useState<FgdGroup[]>([]);
@@ -894,6 +895,17 @@ export default function FgdClient({ user }: { user: ClientUser }) {
           { key: "groups", label: `Kelompok Jabatan (${groups.length})` },
           { key: "sessions", label: `Sesi & Notulen (${sessions.length})` },
           { key: "themes", label: `Analisis Tema (${themes.length})` },
+          ...(user.role !== "VISITOR"
+            ? [
+                {
+                  key: "ai_v2",
+                  label:
+                    user.role === "PIMPINAN"
+                      ? "Pengesahan AI 2 Lapis"
+                      : "Analisis AI 2 Lapis",
+                },
+              ]
+            : []),
         ].map((t) => (
           <button
             key={t.key}
@@ -3203,6 +3215,14 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 </div>
               </div>
             </div>
+          )}
+          {/* TAB 6: Analisis AI 2 Lapis (System 1 & System 2, 5 role non-VISITOR) */}
+          {tab === "ai_v2" && user.role !== "VISITOR" && (
+            <FgdAiTwoLayerPanel
+              sessions={sessions}
+              userRole={user.role}
+              onNotify={(text) => setMsg(text)}
+            />
           )}
         </>
       )}

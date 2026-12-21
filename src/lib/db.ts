@@ -1,6 +1,7 @@
 import mysql, { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { hashPassword } from "./auth-utils";
 import { importFgdSeedIfNeeded } from "./fgd-seed";
+import { FGD_V2_PHASE1_TABLES_DDL } from "./fgd-ai-v2-ddl";
 
 export type UserRole =
   | "SUPER_ADMIN"
@@ -501,6 +502,7 @@ const SCHEMA_STATEMENTS: string[] = [
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  ...FGD_V2_PHASE1_TABLES_DDL,
 ];
 
 async function ensureColumn(
@@ -633,6 +635,54 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureIndex(pool, "fgd_theme_votes", "idx_fgd_votes_theme_id", "theme_id");
   await ensureIndex(pool, "fgd_transcript_segments", "idx_fgd_segments_transcript_id", "transcript_id");
   await ensureIndex(pool, "survey_aggregate_results", "idx_survey_agg_unit_id", "unit_id");
+  await ensureIndex(pool, "fgd_analysis_runs", "idx_fgd_runs_session_id", "session_id");
+  await ensureIndex(pool, "fgd_analysis_runs", "idx_fgd_runs_status", "status");
+  await ensureIndex(pool, "fgd_system1_findings", "idx_fgd_s1_run_id", "run_id");
+  await ensureIndex(pool, "fgd_system2_verifications", "idx_fgd_s2_run_id", "run_id");
+
+  await ensureColumn(pool, "fgd_system1_findings", "secondary_aspect_code", "VARCHAR(5) NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "employee_experience", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "expressed_expectation", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "proposed_improvement", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "contradicting_evidence_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "evidence_strength", "VARCHAR(20) NOT NULL DEFAULT 'SEDANG'");
+  await ensureColumn(pool, "fgd_system1_findings", "analytical_confidence", "VARCHAR(20) NOT NULL DEFAULT 'SEDANG'");
+  await ensureColumn(pool, "fgd_system1_findings", "uncertainty_notes", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "finding_status", "VARCHAR(20) NOT NULL DEFAULT 'DRAF'");
+  await ensureColumn(pool, "fgd_system1_findings", "finding_scope", "VARCHAR(20) NOT NULL DEFAULT 'CHUNK'");
+  await ensureColumn(pool, "fgd_system1_findings", "discussion_depth_score", "INT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_system1_findings", "is_ai_priority", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_system1_findings", "ai_priority_rank", "INT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "ai_priority_rationale", "TEXT NULL");
+
+  await ensureColumn(pool, "fgd_system2_verifications", "hypothesis_id", "VARCHAR(64) NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "system1_finding_id", "INT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "origin_layer", "VARCHAR(20) NOT NULL DEFAULT 'SYSTEM_1'");
+  await ensureColumn(pool, "fgd_system2_verifications", "idempotency_key", "VARCHAR(128) NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "contextual_evidence_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "source_segment_refs_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "verification_reason", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "limitation_notes", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "rca_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "cross_dimension_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "triangulation_status", "VARCHAR(30) NOT NULL DEFAULT 'BELUM_DAPAT_DINILAI'");
+  await ensureColumn(pool, "fgd_system2_verifications", "triangulation_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "recommendations_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "evidence_recheck_flagged", "TINYINT NOT NULL DEFAULT 0");
+
+  await ensureColumn(pool, "fgd_analysis_runs", "ratification_status", "VARCHAR(30) NOT NULL DEFAULT 'BELUM_DISAHKAN'");
+  await ensureColumn(pool, "fgd_analysis_runs", "ratified_by", "INT NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "ratified_by_role", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "ratified_at", "DATETIME NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "ratification_notes", "TEXT NULL");
+
+  await ensureColumn(pool, "fgd_system2_review_logs", "run_version", "INT NOT NULL DEFAULT 1");
+  await ensureColumn(pool, "fgd_system2_review_logs", "reviewer_role", "VARCHAR(30) NOT NULL DEFAULT 'ADMIN'");
+
+  await pool.execute(
+    `INSERT IGNORE INTO system_settings (\`key\`, value, description)
+     VALUES ('ai_two_layer_enabled', '0', 'Feature flag aktivasi analisis FGD dua lapisan (System 1 & System 2), default nonaktif')`
+  );
 
   await ensureColumn(pool, "priority_issues", "golongan", "VARCHAR(10) NULL");
   await ensureColumn(pool, "priority_issues", "start_date", "VARCHAR(30) NULL");
