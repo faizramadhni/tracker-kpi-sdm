@@ -18,7 +18,7 @@ interface RiskRow {
 }
 
 const LEVEL_CLS: Record<string, string> = {
-  RENDAH: "bg-[#E5EFF6]/70 text-[#64748B] border border-[#DCE6EE]",
+  RENDAH: "bg-[#F0F0EE] text-[#737373] border border-[#E7E7E5]",
   SEDANG: "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]",
   TINGGI: "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]",
   KRITIS: "bg-[#FBF0F0] text-[#C45353] border border-[#EED3D3]",
@@ -88,12 +88,12 @@ export default function KendalaClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#DCE6EE]">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#E7E7E5]">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
             Kendala &amp; Risiko
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-1">
+          <p className="text-[13px] text-[#737373] mt-1">
             Daftar risiko awal program KPI SDM-CUS-002 serta log kendala operasional dan mitigasinya.
           </p>
         </div>
@@ -168,7 +168,7 @@ export default function KendalaClient({ user }: { user: ClientUser }) {
             onChange={(e) => setDueDate(e.target.value)}
             className="ui-input px-3 py-2 text-[13px] tabular-nums"
           />
-          <div className="sm:col-span-2 flex justify-end gap-2 pt-2 border-t border-[#E6EEF5]">
+          <div className="sm:col-span-2 flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
             <button
               type="button"
               onClick={() => setShowAdd(false)}
@@ -188,11 +188,11 @@ export default function KendalaClient({ user }: { user: ClientUser }) {
 
       <div className="ui-card overflow-hidden">
         {loading ? (
-          <div className="p-6 text-[13px] text-[#64748B]">Memuat daftar risiko...</div>
+          <div className="p-6 text-[13px] text-[#737373]">Memuat daftar risiko...</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] text-left">
-              <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
+              <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                 <tr>
                   <th className="py-2.5 px-3.5">Tanggal &amp; Tahap</th>
                   <th className="py-2.5 px-3.5">Deskripsi &amp; Dampak</th>
@@ -202,38 +202,38 @@ export default function KendalaClient({ user }: { user: ClientUser }) {
                   <th className="py-2.5 px-3.5">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EEF5]">
+              <tbody className="divide-y divide-[#EEEEEC]">
                 {risks.map((r) => (
-                  <tr key={r.id} className="hover:bg-[#F3F8FC] transition-colors">
+                  <tr key={r.id} className="hover:bg-[#F7F7F5] transition-colors">
                     <td className="py-3 px-3.5 text-[12px] whitespace-nowrap tabular-nums">
-                      <div className="text-[#25313D]">{r.logged_date}</div>
-                      <div className="text-[#64748B]">
+                      <div className="text-[#191919]">{r.logged_date}</div>
+                      <div className="text-[#737373]">
                         Tahap {r.related_stage_code || "-"}
                       </div>
                     </td>
                     <td className="py-3 px-3.5 min-w-[220px]">
-                      <p className="font-medium text-[#25313D]">
+                      <p className="font-medium text-[#191919]">
                         {r.description}
                       </p>
-                      <p className="text-[12px] text-[#64748B] mt-0.5">
+                      <p className="text-[12px] text-[#737373] mt-0.5">
                         Dampak: {r.impact}
                       </p>
                     </td>
                     <td className="py-3 px-3.5">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${
+                        className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium whitespace-nowrap ${
                           LEVEL_CLS[r.risk_level]
                         }`}
                       >
                         {r.risk_level}
                       </span>
                     </td>
-                    <td className="py-3 px-3.5 text-[12px] text-[#64748B] min-w-[180px] leading-relaxed">
+                    <td className="py-3 px-3.5 text-[12px] text-[#737373] min-w-[180px] leading-relaxed">
                       {r.mitigation}
                     </td>
                     <td className="py-3 px-3.5 text-[12px] whitespace-nowrap">
-                      <div className="font-medium text-[#25313D]">{r.pic}</div>
-                      <div className="text-[#64748B] tabular-nums">{r.due_date || "-"}</div>
+                      <div className="font-medium text-[#191919]">{r.pic}</div>
+                      <div className="text-[#737373] tabular-nums">{r.due_date || "-"}</div>
                     </td>
                     <td className="py-3 px-3.5 text-[12px] whitespace-nowrap">
                       {canEdit ? (
@@ -249,7 +249,7 @@ export default function KendalaClient({ user }: { user: ClientUser }) {
                           <option value="SELESAI">Selesai</option>
                         </select>
                       ) : (
-                        <span className="font-medium text-[#25313D]">{r.status}</span>
+                        <span className="font-medium text-[#191919]">{r.status}</span>
                       )}
                     </td>
                   </tr>

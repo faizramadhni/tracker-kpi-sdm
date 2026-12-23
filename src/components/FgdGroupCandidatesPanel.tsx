@@ -140,17 +140,17 @@ export default function FgdGroupCandidatesPanel({
   }
 
   return (
-    <div className="mt-3 p-3.5 rounded-[10px] border border-[#DCE6EE] bg-[#FFFFFF] space-y-3">
+    <div className="mt-3 p-3.5 rounded-[8px] border border-[#E7E7E5] bg-[#FFFFFF] space-y-3">
       {/* Sub-tabs & actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-[6px] border border-[#DCE6EE] bg-[#F3F8FC] p-0.5">
+        <div className="inline-flex rounded-[6px] border border-[#E7E7E5] bg-[#F7F7F5] p-0.5">
           <button
             type="button"
             onClick={() => setView("recommended")}
-            className={`px-2.5 py-1 text-[11px] font-medium rounded-full cursor-pointer transition-colors ${
+            className={`px-2.5 py-1 text-[11px] font-medium rounded-[5px] cursor-pointer transition-colors ${
               view === "recommended"
-                ? "bg-[#FFFFFF] text-[#25313D] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-                : "text-[#64748B] hover:text-[#25313D]"
+                ? "bg-[#FFFFFF] text-[#191919] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                : "text-[#737373] hover:text-[#191919]"
             }`}
           >
             {isLocked ? `Peserta Di-ACC (${totalMain} + ${totalReserve})` : `Saran Dipanggil (${totalMain} Utama + ${totalReserve} Cadangan)`}
@@ -158,10 +158,10 @@ export default function FgdGroupCandidatesPanel({
           <button
             type="button"
             onClick={() => setView("all")}
-            className={`px-2.5 py-1 text-[11px] font-medium rounded-full cursor-pointer transition-colors ${
+            className={`px-2.5 py-1 text-[11px] font-medium rounded-[5px] cursor-pointer transition-colors ${
               view === "all"
-                ? "bg-[#FFFFFF] text-[#25313D] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-                : "text-[#64748B] hover:text-[#25313D]"
+                ? "bg-[#FFFFFF] text-[#191919] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                : "text-[#737373] hover:text-[#191919]"
             }`}
           >
             Semua di Level Ini ({candidates.length})
@@ -240,16 +240,16 @@ export default function FgdGroupCandidatesPanel({
         <div className="space-y-3">
           {isLocked ? (
             <div className="space-y-2.5">
-              <div className="p-2.5 rounded-[9px] bg-[#EEF6F1] border border-[#D0E6D9] text-[11px] text-[#39835D] flex flex-wrap items-center justify-between gap-2">
+              <div className="p-2.5 rounded-[7px] bg-[#EEF6F1] border border-[#D0E6D9] text-[11px] text-[#39835D] flex flex-wrap items-center justify-between gap-2">
                 <span>
                   <strong className="font-semibold">Terkunci &amp; Di-ACC</strong> oleh{" "}
                   {lockedParticipants[0]?.locked_by} ({lockedParticipants[0]?.locked_at}) —{" "}
                   {totalMain} Utama + {totalReserve} Cadangan
                 </span>
               </div>
-              <div className="max-h-72 overflow-y-auto border border-[#DCE6EE] rounded-[9px]">
+              <div className="max-h-72 overflow-y-auto border border-[#E7E7E5] rounded-[7px]">
                 <table className="w-full text-[11px] text-left">
-                  <thead className="bg-[#F3F8FC] text-[#64748B] sticky top-0 border-b border-[#DCE6EE]">
+                  <thead className="bg-[#F7F7F5] text-[#737373] sticky top-0 border-b border-[#E7E7E5]">
                     <tr>
                       <th className="py-1.5 px-2">Status</th>
                       <th className="py-1.5 px-2">NIP &amp; Nama</th>
@@ -258,14 +258,14 @@ export default function FgdGroupCandidatesPanel({
                       <th className="py-1.5 px-2">Kehadiran</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E6EEF5]">
+                  <tbody className="divide-y divide-[#EEEEEC]">
                     {lockedParticipants.map((p) => (
-                      <tr key={p.id} className="hover:bg-[#F3F8FC]">
+                      <tr key={p.id} className="hover:bg-[#F7F7F5]">
                         <td className="py-1.5 px-2 whitespace-nowrap align-top">
                           <span
                             className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium ${
                               p.slot_type === "UTAMA"
-                                ? "bg-[#4089B8] text-white"
+                                ? "bg-[#292929] text-white"
                                 : "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
                             }`}
                           >
@@ -275,11 +275,11 @@ export default function FgdGroupCandidatesPanel({
                           </span>
                         </td>
                         <td className="py-1.5 px-2 align-top">
-                          <p className="font-medium text-[#25313D]">{p.nama}</p>
-                          <p className="font-mono text-[10px] text-[#64748B]">{p.nip}</p>
+                          <p className="font-medium text-[#191919]">{p.nama}</p>
+                          <p className="font-mono text-[10px] text-[#737373]">{p.nip}</p>
                         </td>
-                        <td className="py-1.5 px-2 text-[#64748B] align-top">
-                          <p className="text-[#25313D]">{p.unit_name}</p>
+                        <td className="py-1.5 px-2 text-[#737373] align-top">
+                          <p className="text-[#191919]">{p.unit_name}</p>
                           <div className="flex flex-wrap gap-1 mt-0.5">
                             {p.unit_tier && p.unit_tier !== "UMUM" && (
                               <span
@@ -301,7 +301,7 @@ export default function FgdGroupCandidatesPanel({
                             )}
                           </div>
                         </td>
-                        <td className="py-1.5 px-2 text-[#64748B] align-top">
+                        <td className="py-1.5 px-2 text-[#737373] align-top">
                           {p.reason || "-"}
                         </td>
                         <td className="py-1.5 px-2 align-top">
@@ -325,17 +325,17 @@ export default function FgdGroupCandidatesPanel({
               </div>
             </div>
           ) : recommendations?.policy_note ? (
-            <div className="p-3 rounded-[9px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535]">
+            <div className="p-3 rounded-[7px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535]">
               <strong className="font-semibold">Kebijakan Pengecualian:</strong>{" "}
               {recommendations.policy_note}
             </div>
           ) : (
             <>
               {recommendations?.summary_reason && (
-                <div className="p-2.5 rounded-[9px] bg-[#F3F8FC] border border-[#DCE6EE] text-[11px] text-[#64748B] flex items-start gap-2">
-                  <Users className="w-3.5 h-3.5 text-[#25313D] shrink-0 mt-0.5" strokeWidth={1.75} />
+                <div className="p-2.5 rounded-[7px] bg-[#F7F7F5] border border-[#E7E7E5] text-[11px] text-[#737373] flex items-start gap-2">
+                  <Users className="w-3.5 h-3.5 text-[#191919] shrink-0 mt-0.5" strokeWidth={1.75} />
                   <span>
-                    <strong className="font-medium text-[#25313D]">Dasar Pemilihan:</strong>{" "}
+                    <strong className="font-medium text-[#191919]">Dasar Pemilihan:</strong>{" "}
                     {recommendations.summary_reason}
                   </span>
                 </div>
@@ -346,17 +346,17 @@ export default function FgdGroupCandidatesPanel({
                 return (
                   <div key={bucket.session_code} className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[12px] font-semibold text-[#25313D]">
+                      <span className="text-[12px] font-semibold text-[#191919]">
                         {bucket.session_code} — {bucket.main.length} Utama +{" "}
                         {bucket.reserve.length} Cadangan
                       </span>
-                      <span className="text-[11px] text-[#64748B]">
+                      <span className="text-[11px] text-[#737373]">
                         Mewakili {bucket.units_represented} unit kerja
                       </span>
                     </div>
-                    <div className="max-h-72 overflow-y-auto border border-[#DCE6EE] rounded-[9px]">
+                    <div className="max-h-72 overflow-y-auto border border-[#E7E7E5] rounded-[7px]">
                       <table className="w-full text-[11px] text-left">
-                        <thead className="bg-[#F3F8FC] text-[#64748B] sticky top-0 border-b border-[#DCE6EE]">
+                        <thead className="bg-[#F7F7F5] text-[#737373] sticky top-0 border-b border-[#E7E7E5]">
                           <tr>
                             <th className="py-1.5 px-2">Status</th>
                             <th className="py-1.5 px-2">NIP &amp; Nama</th>
@@ -364,14 +364,14 @@ export default function FgdGroupCandidatesPanel({
                             <th className="py-1.5 px-2">Alasan Pemilihan</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#E6EEF5]">
+                        <tbody className="divide-y divide-[#EEEEEC]">
                           {combined.map((p) => (
-                            <tr key={`${bucket.session_code}-${p.nip}`} className="hover:bg-[#F3F8FC]">
+                            <tr key={`${bucket.session_code}-${p.nip}`} className="hover:bg-[#F7F7F5]">
                               <td className="py-1.5 px-2 whitespace-nowrap align-top">
                                 <span
                                   className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium ${
                                     p.slot_type === "UTAMA"
-                                      ? "bg-[#4089B8] text-white"
+                                      ? "bg-[#292929] text-white"
                                       : "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
                                   }`}
                                 >
@@ -381,11 +381,11 @@ export default function FgdGroupCandidatesPanel({
                                 </span>
                               </td>
                               <td className="py-1.5 px-2 align-top">
-                                <p className="font-medium text-[#25313D]">{p.nama}</p>
-                                <p className="font-mono text-[10px] text-[#64748B]">{p.nip}</p>
+                                <p className="font-medium text-[#191919]">{p.nama}</p>
+                                <p className="font-mono text-[10px] text-[#737373]">{p.nip}</p>
                               </td>
-                              <td className="py-1.5 px-2 text-[#64748B] align-top">
-                                <p className="text-[#25313D]">{p.unit_name}</p>
+                              <td className="py-1.5 px-2 text-[#737373] align-top">
+                                <p className="text-[#191919]">{p.unit_name}</p>
                                 <div className="flex flex-wrap gap-1 mt-0.5">
                                   {p.unit_tier && p.unit_tier !== "UMUM" && (
                                     <span
@@ -407,7 +407,7 @@ export default function FgdGroupCandidatesPanel({
                                   )}
                                 </div>
                               </td>
-                              <td className="py-1.5 px-2 text-[#64748B] align-top">
+                              <td className="py-1.5 px-2 text-[#737373] align-top">
                                 {p.reason}
                               </td>
                             </tr>
@@ -433,9 +433,9 @@ export default function FgdGroupCandidatesPanel({
             onChange={(e) => setSearch(e.target.value)}
             className="ui-input w-full px-2.5 py-1.5 text-[12px]"
           />
-          <div className="max-h-72 overflow-y-auto border border-[#DCE6EE] rounded-[9px]">
+          <div className="max-h-72 overflow-y-auto border border-[#E7E7E5] rounded-[7px]">
             <table className="w-full text-[11px] text-left">
-              <thead className="bg-[#F3F8FC] text-[#64748B] sticky top-0 border-b border-[#DCE6EE]">
+              <thead className="bg-[#F7F7F5] text-[#737373] sticky top-0 border-b border-[#E7E7E5]">
                 <tr>
                   <th className="py-1.5 px-2">NIP</th>
                   <th className="py-1.5 px-2">Nama</th>
@@ -443,10 +443,10 @@ export default function FgdGroupCandidatesPanel({
                   <th className="py-1.5 px-2">Status Saran</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EEF5]">
+              <tbody className="divide-y divide-[#EEEEEC]">
                 {filteredAll.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-3 px-2 text-center text-[#64748B]">
+                    <td colSpan={4} className="py-3 px-2 text-center text-[#737373]">
                       Tidak ada pegawai yang sesuai pencarian.
                     </td>
                   </tr>
@@ -454,14 +454,14 @@ export default function FgdGroupCandidatesPanel({
                   filteredAll.map((c) => {
                     const rec = recommendedLookup.get(c.nip);
                     return (
-                      <tr key={c.nip} className="hover:bg-[#F3F8FC]">
-                        <td className="py-1.5 px-2 font-mono text-[#64748B]">
+                      <tr key={c.nip} className="hover:bg-[#F7F7F5]">
+                        <td className="py-1.5 px-2 font-mono text-[#737373]">
                           {c.nip}
                         </td>
-                        <td className="py-1.5 px-2 font-medium text-[#25313D]">
+                        <td className="py-1.5 px-2 font-medium text-[#191919]">
                           {c.nama}
                         </td>
-                        <td className="py-1.5 px-2 text-[#64748B]">
+                        <td className="py-1.5 px-2 text-[#737373]">
                           {c.unit_name || "-"}
                         </td>
                         <td className="py-1.5 px-2 whitespace-nowrap">
@@ -469,18 +469,18 @@ export default function FgdGroupCandidatesPanel({
                             <span
                               className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium ${
                                 rec.slot_type === "UTAMA"
-                                  ? "bg-[#4089B8] text-white"
+                                  ? "bg-[#292929] text-white"
                                   : "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
                               }`}
                             >
                               {rec.slot_type === "UTAMA" ? "Utama" : "Cadangan"} ({rec.session_code})
                             </span>
                           ) : Number(c.tenure_years ?? 0) <= 0.5 ? (
-                            <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F3F8FC] text-[#64748B] border border-[#DCE6EE]">
+                            <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F7F7F5] text-[#737373] border border-[#E7E7E5]">
                               Masa kerja ≤ 6 bln
                             </span>
                           ) : (
-                            <span className="text-[#64748B]">-</span>
+                            <span className="text-[#737373]">-</span>
                           )}
                         </td>
                       </tr>

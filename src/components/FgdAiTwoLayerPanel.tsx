@@ -452,7 +452,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
 
   if (!perms.canViewRuns) {
     return (
-      <div className="ui-card p-6 text-[13px] text-[#64748B]">
+      <div className="ui-card p-6 text-[13px] text-[#737373]">
         Akses analisis AI dua lapisan tidak tersedia untuk peran {userRole}.
       </div>
     );
@@ -465,12 +465,12 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
-              <h2 className="text-[16px] font-semibold text-[#25313D]">
+              <Layers className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
+              <h2 className="text-[16px] font-semibold text-[#191919]">
                 Analisis AI Dua Lapisan (System 1 &amp; System 2)
               </h2>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium border ${
                   enabled
                     ? "bg-[#EEF6F1] text-[#39835D] border-[#D0E6D9]"
                     : "bg-[#FAF4E8] text-[#B98535] border-[#EDE0C2]"
@@ -479,8 +479,8 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                 {enabled ? "AKTIF" : "NONAKTIF (ai_two_layer_enabled = 0)"}
               </span>
             </div>
-            <p className="text-[12px] text-[#64748B] mt-1">
-              Seluruh hasil AI berstatus <strong className="font-medium text-[#25313D]">DRAF</strong> hingga disetujui manusia melalui Human Decision Gate. Hasil System 1 tidak ditimpa oleh System 2.
+            <p className="text-[12px] text-[#737373] mt-1">
+              Seluruh hasil AI berstatus <strong className="font-medium text-[#191919]">DRAF</strong> hingga disetujui manusia melalui Human Decision Gate. Hasil System 1 tidak ditimpa oleh System 2.
             </p>
           </div>
 
@@ -502,7 +502,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                 type="button"
                 disabled={busy || !enabled || !selectedSessionId}
                 onClick={handleStartSystem1}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-[12px] font-medium bg-[#191919] text-white hover:bg-[#4089B8] disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] text-[12px] font-medium bg-[#191919] text-white hover:bg-[#292929] disabled:opacity-40 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Jalankan System 1 (Versi Baru)
@@ -512,29 +512,29 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
         </div>
 
         {/* 1. Daftar Versi Run Analisis */}
-        <div className="border-t border-[#E6EEF5] pt-4">
+        <div className="border-t border-[#EEEEEC] pt-4">
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-[13px] font-semibold text-[#25313D]">
+            <h3 className="text-[13px] font-semibold text-[#191919]">
               Riwayat Versi Analisis ({runs.length})
             </h3>
             <button
               type="button"
               onClick={() => loadRuns(selectedSessionId)}
-              className="inline-flex items-center gap-1 text-[11px] text-[#64748B] hover:text-[#25313D] cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] text-[#737373] hover:text-[#191919] cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" /> Muat ulang
             </button>
           </div>
 
           {runs.length === 0 ? (
-            <p className="text-[12px] text-[#64748B] py-3">
+            <p className="text-[12px] text-[#737373] py-3">
               Belum ada versi analisis dua lapisan untuk sesi ini.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-[12px] text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#DCE6EE] text-[#64748B]">
+                  <tr className="border-b border-[#E7E7E5] text-[#737373]">
                     <th className="py-2 px-2.5 font-medium">Versi</th>
                     <th className="py-2 px-2.5 font-medium">Proses AI</th>
                     <th className="py-2 px-2.5 font-medium">Pengesahan</th>
@@ -545,16 +545,16 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                     <th className="py-2 px-2.5 font-medium">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E6EEF5]">
+                <tbody className="divide-y divide-[#EEEEEC]">
                   {runs.map((r) => (
                     <tr
                       key={r.id}
                       onClick={() => setSelectedRunId(r.id)}
                       className={`cursor-pointer transition-colors ${
-                        selectedRunId === r.id ? "bg-[#F3F8FC]" : "hover:bg-[#F3F8FC]/60"
+                        selectedRunId === r.id ? "bg-[#F7F7F5]" : "hover:bg-[#F7F7F5]/60"
                       }`}
                     >
-                      <td className="py-2.5 px-2.5 font-medium text-[#25313D] whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 font-medium text-[#191919] whitespace-nowrap">
                         v{r.version_number}
                         {r.is_active === 1 && (
                           <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#EEF6F1] text-[#39835D] text-[10px]">
@@ -562,13 +562,13 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                           </span>
                         )}
                         {r.is_draft === 1 && (
-                          <span className="ml-1 px-1.5 py-0.5 rounded bg-[#E5EFF6]/70 text-[#64748B] text-[10px]">
+                          <span className="ml-1 px-1.5 py-0.5 rounded bg-[#F0F0EE] text-[#737373] text-[10px]">
                             DRAF
                           </span>
                         )}
                       </td>
                       <td className="py-2.5 px-2.5 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E5EFF6]/70 text-[#25313D]">
+                        <span className="px-2 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#F0F0EE] text-[#191919]">
                           {formatRunStatusBadge(r.status)}
                         </span>
                         {r.is_stale && (
@@ -577,7 +577,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                       </td>
                       <td className="py-2.5 px-2.5 whitespace-nowrap">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                          className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium ${
                             r.ratification_status === "DISAHKAN"
                               ? "bg-[#EEF6F1] text-[#39835D]"
                               : r.ratification_status === "DITOLAK_PENGESAHAN"
@@ -588,19 +588,19 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                           {r.ratification_status || "BELUM_DISAHKAN"}
                         </span>
                         {r.ratified_by_role && (
-                          <div className="text-[10px] text-[#64748B] mt-0.5">
+                          <div className="text-[10px] text-[#737373] mt-0.5">
                             oleh {r.ratified_by_role}
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-2.5 text-[#64748B]">{r.current_stage}</td>
+                      <td className="py-2.5 px-2.5 text-[#737373]">{r.current_stage}</td>
                       <td className="py-2.5 px-2.5 tabular-nums">
                         {r.progress_current} / {r.progress_total}
                       </td>
-                      <td className="py-2.5 px-2.5 text-[#64748B]">
+                      <td className="py-2.5 px-2.5 text-[#737373]">
                         {r.provider}/{r.model}
                       </td>
-                      <td className="py-2.5 px-2.5 text-[11px] text-[#64748B] tabular-nums">
+                      <td className="py-2.5 px-2.5 text-[11px] text-[#737373] tabular-nums">
                         <div>Mulai: {r.started_at || "-"}</div>
                         <div>Selesai: {r.finished_at || "-"}</div>
                       </td>
@@ -613,7 +613,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                             type="button"
                             disabled={busy}
                             onClick={() => handleRunAction(r.id, "pause")}
-                            className="px-2 py-1 rounded border border-[#DCE6EE] text-[11px] hover:bg-white cursor-pointer"
+                            className="px-2 py-1 rounded border border-[#E7E7E5] text-[11px] hover:bg-white cursor-pointer"
                             title="Jeda"
                           >
                             <Pause className="w-3 h-3 inline" />
@@ -624,7 +624,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                             type="button"
                             disabled={busy}
                             onClick={() => handleRunAction(r.id, "resume")}
-                            className="px-2 py-1 rounded border border-[#DCE6EE] text-[11px] hover:bg-white cursor-pointer"
+                            className="px-2 py-1 rounded border border-[#E7E7E5] text-[11px] hover:bg-white cursor-pointer"
                             title="Lanjutkan dari checkpoint"
                           >
                             <RotateCcw className="w-3 h-3 inline" />
@@ -635,7 +635,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                             type="button"
                             disabled={busy}
                             onClick={() => handleRunAction(r.id, "cancel")}
-                            className="px-2 py-1 rounded border border-[#DCE6EE] text-[11px] text-[#C45353] hover:bg-white cursor-pointer"
+                            className="px-2 py-1 rounded border border-[#E7E7E5] text-[11px] text-[#C45353] hover:bg-white cursor-pointer"
                             title="Batalkan"
                           >
                             <XCircle className="w-3 h-3 inline" />
@@ -648,7 +648,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                                 type="button"
                                 disabled={busy || !enabled}
                                 onClick={() => handleStartSystem2(r.id)}
-                                className="px-2 py-1 rounded bg-[#4089B8] text-white text-[11px] hover:bg-[#3477A3] disabled:opacity-40 cursor-pointer"
+                                className="px-2 py-1 rounded bg-[#292929] text-white text-[11px] hover:bg-[#191919] disabled:opacity-40 cursor-pointer"
                               >
                                 <Play className="w-3 h-3 inline mr-1" />
                                 System 2
@@ -659,7 +659,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleRunAction(r.id, "set_active")}
-                                className="px-2 py-1 rounded border border-[#DCE6EE] text-[11px] hover:bg-white cursor-pointer"
+                                className="px-2 py-1 rounded border border-[#E7E7E5] text-[11px] hover:bg-white cursor-pointer"
                               >
                                 Jadikan Aktif
                               </button>
@@ -685,7 +685,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
           )}
 
           {selectedRun?.error_message && (
-            <div className="mt-3 p-3 rounded-[10px] bg-[#FDF2F2] border border-[#F2D0D0] text-[12px] text-[#C45353] flex items-start gap-2">
+            <div className="mt-3 p-3 rounded-[8px] bg-[#FDF2F2] border border-[#F2D0D0] text-[12px] text-[#C45353] flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{selectedRun.error_message}</span>
             </div>
@@ -699,10 +699,10 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
           {/* Progres Checkpoint S1 & S2 */}
           <div className="ui-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="text-[13px] font-semibold text-[#25313D]">
+              <div className="text-[13px] font-semibold text-[#191919]">
                 Detail Versi v{selectedRun.version_number} — Tahap {selectedRun.current_stage}
               </div>
-              <div className="inline-flex gap-1 rounded-[9px] bg-[#E5EFF6]/70 p-1">
+              <div className="inline-flex gap-1 rounded-[7px] bg-[#F0F0EE] p-1">
                 {[
                   { key: "s1", label: `Temuan System 1 (${s1Findings.length})` },
                   { key: "s2", label: `Verifikasi System 2 (${s2Verifications.length})` },
@@ -712,10 +712,10 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                     key={t.key}
                     type="button"
                     onClick={() => setSubView(t.key as typeof subView)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-[5px] text-[11px] font-medium cursor-pointer ${
                       subView === t.key
-                        ? "bg-white text-[#25313D] shadow-xs"
-                        : "text-[#64748B] hover:text-[#25313D]"
+                        ? "bg-white text-[#191919] shadow-xs"
+                        : "text-[#737373] hover:text-[#191919]"
                     }`}
                   >
                     {t.label}
@@ -734,7 +734,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                         ? "bg-[#EEF6F1] text-[#39835D] border-[#D0E6D9]"
                         : ck.status === "FAILED"
                         ? "bg-[#FDF2F2] text-[#C45353] border-[#F2D0D0]"
-                        : "bg-[#F3F8FC] text-[#64748B] border-[#DCE6EE]"
+                        : "bg-[#F7F7F5] text-[#737373] border-[#E7E7E5]"
                     }`}
                   >
                     {ck.stage} #{ck.chunk_index + 1} (Seg {ck.segment_start}–{ck.segment_end}):{" "}
@@ -750,7 +750,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="lg:col-span-2 space-y-3">
                 {s1Findings.length === 0 ? (
-                  <div className="ui-card p-5 text-[13px] text-[#64748B]">
+                  <div className="ui-card p-5 text-[13px] text-[#737373]">
                     Belum ada temuan System 1 yang direkonsiliasi pada versi ini.
                   </div>
                 ) : (
@@ -768,7 +768,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                               Aspek {f.aspect_code}
                               {f.secondary_aspect_code ? ` + ${f.secondary_aspect_code}` : ""}
                             </span>
-                            <span className="px-2 py-0.5 rounded bg-[#E5EFF6]/70 text-[#25313D] text-[11px]">
+                            <span className="px-2 py-0.5 rounded bg-[#F0F0EE] text-[#191919] text-[11px]">
                               {f.is_sdm_authority === 1 ? "Kewenangan SDM" : "Non-SDM"}
                             </span>
                             {f.is_ai_priority === 1 && (
@@ -777,53 +777,53 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] text-[#64748B]">
+                          <span className="text-[11px] text-[#737373]">
                             Bukti: {f.evidence_strength} | Keyakinan: {f.analytical_confidence} |{" "}
                             {f.finding_status}
                           </span>
                         </div>
 
                         <div>
-                          <h4 className="text-[14px] font-semibold text-[#25313D]">
+                          <h4 className="text-[14px] font-semibold text-[#191919]">
                             {f.theme_label}
                           </h4>
                           {f.subtheme_label && (
-                            <p className="text-[12px] text-[#64748B]">
+                            <p className="text-[12px] text-[#737373]">
                               Subtema: {f.subtheme_label}
                             </p>
                           )}
                         </div>
 
-                        <p className="text-[12px] text-[#25313D]">{f.issue_indication}</p>
+                        <p className="text-[12px] text-[#191919]">{f.issue_indication}</p>
 
                         {f.employee_experience && (
-                          <p className="text-[12px] text-[#64748B]">
-                            <strong className="text-[#25313D]">Pengalaman:</strong>{" "}
+                          <p className="text-[12px] text-[#737373]">
+                            <strong className="text-[#191919]">Pengalaman:</strong>{" "}
                             {f.employee_experience}
                           </p>
                         )}
                         {f.expressed_expectation && (
-                          <p className="text-[12px] text-[#64748B]">
-                            <strong className="text-[#25313D]">Harapan:</strong>{" "}
+                          <p className="text-[12px] text-[#737373]">
+                            <strong className="text-[#191919]">Harapan:</strong>{" "}
                             {f.expressed_expectation}
                           </p>
                         )}
-                        <p className="text-[12px] text-[#64748B]">
-                          <strong className="text-[#25313D]">Hipotesis Awal:</strong>{" "}
+                        <p className="text-[12px] text-[#737373]">
+                          <strong className="text-[#191919]">Hipotesis Awal:</strong>{" "}
                           {f.preliminary_hypothesis}
                         </p>
 
                         {quotes.length > 0 && (
                           <div className="space-y-1 pt-1">
-                            <p className="text-[11px] font-semibold text-[#25313D]">
+                            <p className="text-[11px] font-semibold text-[#191919]">
                               Kutipan Pendukung (Terverifikasi):
                             </p>
                             {quotes.map((q, idx) => (
                               <div
                                 key={idx}
-                                className="text-[12px] bg-[#F3F8FC] border border-[#DCE6EE] rounded px-2.5 py-1.5"
+                                className="text-[12px] bg-[#F7F7F5] border border-[#E7E7E5] rounded px-2.5 py-1.5"
                               >
-                                <span className="font-mono text-[10px] text-[#64748B] mr-1.5">
+                                <span className="font-mono text-[10px] text-[#737373] mr-1.5">
                                   [Segmen #{q.segmentSeq}]
                                 </span>
                                 &ldquo;{q.quoteText}&rdquo;
@@ -864,22 +864,22 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
 
               {/* Voting Stiker Peserta (Terpisah dari Prioritas AI) */}
               <div className="ui-card p-4 h-fit space-y-3">
-                <h3 className="text-[13px] font-semibold text-[#25313D]">
+                <h3 className="text-[13px] font-semibold text-[#191919]">
                   Voting Stiker Peserta FGD (Terpisah dari AI)
                 </h3>
-                <p className="text-[11px] text-[#64748B]">
+                <p className="text-[11px] text-[#737373]">
                   Prioritas analitis AI di atas tidak menggantikan dan tidak dicampur dengan hasil voting stiker peserta FGD di bawah ini.
                 </p>
                 {participantVotes.length === 0 ? (
-                  <p className="text-[12px] text-[#64748B]">
+                  <p className="text-[12px] text-[#737373]">
                     Belum ada data voting stiker peserta untuk sesi ini.
                   </p>
                 ) : (
-                  <div className="divide-y divide-[#E6EEF5]">
+                  <div className="divide-y divide-[#EEEEEC]">
                     {participantVotes.map((pv, idx) => (
                       <div key={idx} className="py-2 text-[12px]">
-                        <div className="font-medium text-[#25313D]">{pv.theme_category}</div>
-                        <div className="text-[11px] text-[#64748B] tabular-nums">
+                        <div className="font-medium text-[#191919]">{pv.theme_category}</div>
+                        <div className="text-[11px] text-[#737373] tabular-nums">
                           Stiker: {pv.stickers} | Trade-off: {pv.tradeoff_votes} | Kartu (H/K/B):{" "}
                           {pv.cards_green}/{pv.cards_yellow}/{pv.cards_blue}
                         </div>
@@ -895,7 +895,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
           {subView === "s2" && (
             <div className="space-y-4">
               {s2Verifications.length === 0 ? (
-                <div className="ui-card p-5 text-[13px] text-[#64748B]">
+                <div className="ui-card p-5 text-[13px] text-[#737373]">
                   Belum ada hasil verifikasi System 2 pada versi ini. Klik tombol{" "}
                   <strong>System 2</strong> pada versi yang sudah selesai System 1.
                 </div>
@@ -922,10 +922,10 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                           <span className="px-2 py-0.5 rounded bg-[#191919] text-white text-[11px] font-mono">
                             Aspek {v.aspect_code}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-[#E5EFF6]/70 text-[#25313D] text-[11px] font-semibold">
+                          <span className="px-2 py-0.5 rounded bg-[#F0F0EE] text-[#191919] text-[11px] font-semibold">
                             {v.verification_status}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-[#F3F8FC] border border-[#DCE6EE] text-[#64748B] text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-[#F7F7F5] border border-[#E7E7E5] text-[#737373] text-[11px]">
                             Asal: {v.origin_layer}
                           </span>
                           <span className="px-2 py-0.5 rounded bg-[#EEF6F1] border border-[#D0E6D9] text-[#39835D] text-[11px] font-medium">
@@ -937,22 +937,22 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                             </span>
                           )}
                         </div>
-                        <span className="text-[11px] text-[#64748B]">
+                        <span className="text-[11px] text-[#737373]">
                           Bukti: {v.evidence_strength} | Keyakinan: {v.analytical_confidence} |
                           Triangulasi: {v.triangulation_status}
                         </span>
                       </div>
 
                       <div>
-                        <h4 className="text-[15px] font-semibold text-[#25313D]">
+                        <h4 className="text-[15px] font-semibold text-[#191919]">
                           {v.theme_label}
                         </h4>
-                        <p className="text-[12px] text-[#64748B] mt-0.5">
-                          <strong className="text-[#25313D]">Hipotesis Diuji:</strong>{" "}
+                        <p className="text-[12px] text-[#737373] mt-0.5">
+                          <strong className="text-[#191919]">Hipotesis Diuji:</strong>{" "}
                           {v.hypothesis_text}
                         </p>
                         {v.verification_reason && (
-                          <p className="text-[12px] text-[#25313D] mt-1">
+                          <p className="text-[12px] text-[#191919] mt-1">
                             {v.verification_reason}
                           </p>
                         )}
@@ -965,12 +965,12 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
 
                       {/* Bukti Pendukung, Penyangkal, Kontekstual */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[12px]">
-                        <div className="p-2.5 rounded bg-[#F3F8FC] border border-[#DCE6EE]">
-                          <p className="font-semibold text-[#25313D] mb-1">
+                        <div className="p-2.5 rounded bg-[#F7F7F5] border border-[#E7E7E5]">
+                          <p className="font-semibold text-[#191919] mb-1">
                             Bukti Pendukung ({sup.length})
                           </p>
                           {sup.map((q, i) => (
-                            <p key={i} className="text-[11px] text-[#64748B] mb-1">
+                            <p key={i} className="text-[11px] text-[#737373] mb-1">
                               [Seg #{q.segmentSeq}] &ldquo;{q.quoteText}&rdquo;
                             </p>
                           ))}
@@ -980,24 +980,24 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                             Bukti Penyangkal ({con.length})
                           </p>
                           {con.length === 0 ? (
-                            <p className="text-[11px] text-[#64748B]">Tidak ditemukan.</p>
+                            <p className="text-[11px] text-[#737373]">Tidak ditemukan.</p>
                           ) : (
                             con.map((q, i) => (
-                              <p key={i} className="text-[11px] text-[#64748B] mb-1">
+                              <p key={i} className="text-[11px] text-[#737373] mb-1">
                                 [Seg #{q.segmentSeq}] &ldquo;{q.quoteText}&rdquo;
                               </p>
                             ))
                           )}
                         </div>
-                        <div className="p-2.5 rounded bg-[#F3F8FC] border border-[#DCE6EE]">
-                          <p className="font-semibold text-[#25313D] mb-1">
+                        <div className="p-2.5 rounded bg-[#F7F7F5] border border-[#E7E7E5]">
+                          <p className="font-semibold text-[#191919] mb-1">
                             Bukti Kontekstual ({ctx.length})
                           </p>
                           {ctx.length === 0 ? (
-                            <p className="text-[11px] text-[#64748B]">-</p>
+                            <p className="text-[11px] text-[#737373]">-</p>
                           ) : (
                             ctx.map((q, i) => (
-                              <p key={i} className="text-[11px] text-[#64748B] mb-1">
+                              <p key={i} className="text-[11px] text-[#737373] mb-1">
                                 [Seg #{q.segmentSeq}] &ldquo;{q.quoteText}&rdquo;
                               </p>
                             ))
@@ -1007,11 +1007,11 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
 
                       {/* RCA, Cross-Dimension, Triangulation */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[12px]">
-                        <div className="p-2.5 rounded border border-[#DCE6EE]">
-                          <p className="font-semibold text-[#25313D] mb-1">
+                        <div className="p-2.5 rounded border border-[#E7E7E5]">
+                          <p className="font-semibold text-[#191919] mb-1">
                             Root Cause Analysis ({rca?.certaintyStatus || "-"})
                           </p>
-                          <p className="text-[11px] text-[#64748B]">
+                          <p className="text-[11px] text-[#737373]">
                             {v.root_cause_analysis || "-"}
                           </p>
                           {rca && !rca.isSdmAuthority && (
@@ -1020,25 +1020,25 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                             </p>
                           )}
                         </div>
-                        <div className="p-2.5 rounded border border-[#DCE6EE]">
-                          <p className="font-semibold text-[#25313D] mb-1">
+                        <div className="p-2.5 rounded border border-[#E7E7E5]">
+                          <p className="font-semibold text-[#191919] mb-1">
                             Hubungan Antar-Aspek ({cross.length})
                           </p>
                           {cross.length === 0 ? (
-                            <p className="text-[11px] text-[#64748B]">-</p>
+                            <p className="text-[11px] text-[#737373]">-</p>
                           ) : (
                             cross.map((c, i) => (
-                              <p key={i} className="text-[11px] text-[#64748B] mb-1">
+                              <p key={i} className="text-[11px] text-[#737373] mb-1">
                                 {c.fromAspect} → {c.toAspect} ({c.linkType}): {c.explanation}
                               </p>
                             ))
                           )}
                         </div>
-                        <div className="p-2.5 rounded border border-[#DCE6EE]">
-                          <p className="font-semibold text-[#25313D] mb-1">
+                        <div className="p-2.5 rounded border border-[#E7E7E5]">
+                          <p className="font-semibold text-[#191919] mb-1">
                             Triangulasi ({v.triangulation_status})
                           </p>
-                          <p className="text-[11px] text-[#64748B]">
+                          <p className="text-[11px] text-[#737373]">
                             {tri?.comparisonNotes || v.triangulation_notes || "-"}
                           </p>
                         </div>
@@ -1047,16 +1047,16 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                       {/* Rekomendasi */}
                       {recs.length > 0 && (
                         <div className="text-[12px] space-y-1">
-                          <p className="font-semibold text-[#25313D]">
+                          <p className="font-semibold text-[#191919]">
                             Rekomendasi ({recs.length}):
                           </p>
                           {recs.map((rec, i) => (
                             <div
                               key={i}
-                              className="p-2 rounded bg-[#F3F8FC] border border-[#DCE6EE] text-[11px]"
+                              className="p-2 rounded bg-[#F7F7F5] border border-[#E7E7E5] text-[11px]"
                             >
                               <span className="font-semibold">[{rec.horizon}]</span> {rec.action} —{" "}
-                              <span className="text-[#64748B]">
+                              <span className="text-[#737373]">
                                 Penanggung jawab: {rec.responsibleParty} (
                                 {rec.isSdmAuthority ? "SDM" : "Non-SDM"})
                               </span>
@@ -1067,11 +1067,11 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
 
                       {/* Human Decision Gate Controls */}
                       {perms.canReviewAndRatify && (
-                        <div className="border-t border-[#E6EEF5] pt-3 space-y-2">
+                        <div className="border-t border-[#EEEEEC] pt-3 space-y-2">
                           {editingVerifId === v.id && (
-                            <div className="p-3 rounded bg-[#F3F8FC] border border-[#DCE6EE] space-y-2 text-[12px]">
+                            <div className="p-3 rounded bg-[#F7F7F5] border border-[#E7E7E5] space-y-2 text-[12px]">
                               <div>
-                                <label className="block text-[11px] font-medium text-[#64748B] mb-1">
+                                <label className="block text-[11px] font-medium text-[#737373] mb-1">
                                   Koreksi RCA (opsional)
                                 </label>
                                 <textarea
@@ -1082,7 +1082,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-medium text-[#64748B] mb-1">
+                                <label className="block text-[11px] font-medium text-[#737373] mb-1">
                                   Koreksi Rekomendasi (opsional)
                                 </label>
                                 <textarea
@@ -1093,7 +1093,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                                 />
                               </div>
                               <div>
-                                <label className="block text-[11px] font-medium text-[#64748B] mb-1">
+                                <label className="block text-[11px] font-medium text-[#737373] mb-1">
                                   Catatan Reviewer
                                 </label>
                                 <input
@@ -1104,7 +1104,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                                   placeholder="Tuliskan catatan pemeriksaan atau alasan keputusan..."
                                 />
                               </div>
-                              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#25313D]">
+                              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#191919]">
                                 <input
                                   type="checkbox"
                                   checked={editRecheckFlag}
@@ -1120,7 +1120,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                               <button
                                 type="button"
                                 onClick={() => startReviewEdit(v)}
-                                className="px-2.5 py-1 rounded border border-[#DCE6EE] text-[11px] hover:bg-[#F3F8FC] cursor-pointer"
+                                className="px-2.5 py-1 rounded border border-[#E7E7E5] text-[11px] hover:bg-[#F7F7F5] cursor-pointer"
                               >
                                 Koreksi / Tambah Catatan
                               </button>
@@ -1129,7 +1129,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                                 type="button"
                                 disabled={busy}
                                 onClick={() => submitHumanDecision(v, "DIKOREKSI")}
-                                className="px-2.5 py-1 rounded bg-[#4089B8] text-white text-[11px] cursor-pointer"
+                                className="px-2.5 py-1 rounded bg-[#292929] text-white text-[11px] cursor-pointer"
                               >
                                 Simpan Koreksi (DIKOREKSI)
                               </button>
@@ -1155,7 +1155,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                               type="button"
                               disabled={busy}
                               onClick={() => handleRequestReanalysis(selectedRun.id)}
-                              className="px-2.5 py-1 rounded border border-[#DCE6EE] text-[11px] hover:bg-[#F3F8FC] disabled:opacity-40 cursor-pointer"
+                              className="px-2.5 py-1 rounded border border-[#E7E7E5] text-[11px] hover:bg-[#F7F7F5] disabled:opacity-40 cursor-pointer"
                             >
                               Minta Analisis Ulang
                             </button>
@@ -1170,18 +1170,18 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
               {/* Riwayat Audit Trail Review */}
               {reviewLogs.length > 0 && (
                 <div className="ui-card p-4 space-y-2">
-                  <h3 className="text-[13px] font-semibold text-[#25313D]">
+                  <h3 className="text-[13px] font-semibold text-[#191919]">
                     Riwayat Keputusan Human Decision Gate ({reviewLogs.length})
                   </h3>
-                  <div className="divide-y divide-[#E6EEF5] text-[12px]">
+                  <div className="divide-y divide-[#EEEEEC] text-[12px]">
                     {reviewLogs.map((log) => (
                       <div key={log.id} className="py-2 flex flex-wrap justify-between gap-2">
                         <div>
-                          <span className="font-medium text-[#25313D]">
+                          <span className="font-medium text-[#191919]">
                             {log.reviewer_name}
                           </span>{" "}
                           {log.reviewer_role && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#E5EFF6]/70 text-[10px] mr-1">
+                            <span className="px-1.5 py-0.5 rounded bg-[#F0F0EE] text-[10px] mr-1">
                               {log.reviewer_role}
                             </span>
                           )}
@@ -1190,13 +1190,13 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                             {log.previous_status} → {log.new_status}
                           </span>
                           {log.run_version && (
-                            <span className="text-[11px] text-[#64748B]"> (v{log.run_version})</span>
+                            <span className="text-[11px] text-[#737373]"> (v{log.run_version})</span>
                           )}
                           {log.review_notes && (
-                            <span className="text-[#64748B]"> — &ldquo;{log.review_notes}&rdquo;</span>
+                            <span className="text-[#737373]"> — &ldquo;{log.review_notes}&rdquo;</span>
                           )}
                         </div>
-                        <span className="text-[11px] text-[#64748B] tabular-nums">
+                        <span className="text-[11px] text-[#737373] tabular-nums">
                           {log.created_at}
                         </span>
                       </div>
@@ -1210,7 +1210,7 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
           {/* 5. Laporan Status Review */}
           {subView === "report" && (
             <div className="ui-card p-5 space-y-4">
-              <div className="p-3 rounded-[10px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] flex items-center gap-2">
+              <div className="p-3 rounded-[8px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>
                   Temuan berstatus <strong>DRAF</strong> (belum direview) dan{" "}
@@ -1233,30 +1233,30 @@ export default function FgdAiTwoLayerPanel({ sessions, userRole, onNotify }: Pro
                         prev === card.key ? "ALL" : (card.key as typeof reviewFilter)
                       )
                     }
-                    className={`p-3 rounded-[10px] border text-left cursor-pointer ${
+                    className={`p-3 rounded-[8px] border text-left cursor-pointer ${
                       reviewFilter === card.key
-                        ? "border-[#191919] bg-[#F3F8FC]"
-                        : "border-[#DCE6EE] bg-white"
+                        ? "border-[#191919] bg-[#F7F7F5]"
+                        : "border-[#E7E7E5] bg-white"
                     }`}
                   >
-                    <p className="text-[11px] text-[#64748B]">{card.label}</p>
-                    <p className="text-[22px] font-semibold text-[#25313D] mt-1 tabular-nums">
+                    <p className="text-[11px] text-[#737373]">{card.label}</p>
+                    <p className="text-[22px] font-semibold text-[#191919] mt-1 tabular-nums">
                       {card.count}
                     </p>
                   </button>
                 ))}
               </div>
 
-              <div className="divide-y divide-[#E6EEF5]">
+              <div className="divide-y divide-[#EEEEEC]">
                 {filteredS2.map((v) => (
                   <div key={v.id} className="py-2.5 flex items-center justify-between gap-3 text-[12px]">
                     <div>
-                      <span className="font-medium text-[#25313D]">{v.theme_label}</span>
-                      <span className="ml-2 text-[11px] text-[#64748B]">
+                      <span className="font-medium text-[#191919]">{v.theme_label}</span>
+                      <span className="ml-2 text-[11px] text-[#737373]">
                         ({v.verification_status} | Aspek {v.aspect_code})
                       </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-[#E5EFF6]/70 text-[11px] font-medium">
+                    <span className="px-2 py-0.5 rounded bg-[#F0F0EE] text-[11px] font-medium">
                       {v.human_review_status}
                     </span>
                   </div>

@@ -197,14 +197,14 @@ export default function FgdThemeUnifiedEditorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#25313D]/30 backdrop-blur-[3px] flex items-center justify-center p-4">
-      <div className="arc-glass-popover rounded-[16px] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E6EEF5] flex items-center justify-between bg-[#F3F8FC]">
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl border border-[#E5E5E0] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#EEEEEC] flex items-center justify-between bg-[#FAFAF9]">
           <div>
-            <h3 className="text-[15px] font-semibold text-[#25313D]">
+            <h3 className="text-[15px] font-semibold text-[#191919]">
               Rapikan Ringkasan Tema: {theme.theme_category}
             </h3>
-            <p className="text-[11px] text-[#64748B]">
+            <p className="text-[11px] text-[#737373]">
               Isi poin yang ada saja — bagian yang kosong tidak akan memblokir persetujuan.
             </p>
           </div>
@@ -217,7 +217,7 @@ export default function FgdThemeUnifiedEditorModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E6EEF5]">
+        <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#EEEEEC]">
           <div className="lg:col-span-7 p-5 space-y-3 text-[12px]">
             {errMsg && (
               <div className="p-2.5 rounded bg-[#FDF2F2] border border-[#F2C6C6] text-[#9E2A2B] text-[12px]">
@@ -226,7 +226,7 @@ export default function FgdThemeUnifiedEditorModal({
             )}
 
             <div>
-              <label className="block font-medium text-[#25313D] mb-1">
+              <label className="block font-medium text-[#191919] mb-1">
                 1. Apa Masalah / Situasinya?
               </label>
               <textarea
@@ -240,7 +240,7 @@ export default function FgdThemeUnifiedEditorModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-medium text-[#25313D] mb-1">
+                <label className="block font-medium text-[#191919] mb-1">
                   2. Dampak yang Dirasakan (Opsional)
                 </label>
                 <textarea
@@ -252,7 +252,7 @@ export default function FgdThemeUnifiedEditorModal({
                 />
               </div>
               <div>
-                <label className="block font-medium text-[#25313D] mb-1">
+                <label className="block font-medium text-[#191919] mb-1">
                   3. Perkiraan Akar Masalah (Opsional)
                 </label>
                 <textarea
@@ -266,7 +266,7 @@ export default function FgdThemeUnifiedEditorModal({
             </div>
 
             <div>
-              <label className="block font-medium text-[#25313D] mb-1">
+              <label className="block font-medium text-[#191919] mb-1">
                 4. Usulan Tindak Lanjut
               </label>
               <textarea
@@ -279,7 +279,7 @@ export default function FgdThemeUnifiedEditorModal({
             </div>
 
             <div>
-              <label className="block font-medium text-[#25313D] mb-1">
+              <label className="block font-medium text-[#191919] mb-1">
                 5. Kutipan Anonim untuk Laporan (Maks 2 kalimat)
               </label>
               <textarea
@@ -288,7 +288,7 @@ export default function FgdThemeUnifiedEditorModal({
                 onChange={(e) => setQuote(e.target.value)}
                 className="ui-input w-full px-2.5 py-1.5"
               />
-              <label className="inline-flex items-center gap-2 mt-1.5 text-[11px] cursor-pointer text-[#25313D]">
+              <label className="inline-flex items-center gap-2 mt-1.5 text-[11px] cursor-pointer text-[#191919]">
                 <input
                   type="checkbox"
                   checked={quoteApproved}
@@ -298,7 +298,7 @@ export default function FgdThemeUnifiedEditorModal({
               </label>
             </div>
 
-            <details className="p-3 rounded bg-[#F3F8FC] border border-[#E6EEF5]">
+            <details className="p-3 rounded bg-[#FAFAF9] border border-[#EEEEEC]">
               <summary className="cursor-pointer font-medium text-[#527DA8] text-[12px]">
                 Pengaturan Tambahan (Opsional: Aspek Survei, Kesesuaian Data, Catatan Perbedaan)
               </summary>
@@ -379,17 +379,17 @@ export default function FgdThemeUnifiedEditorModal({
           </div>
 
           {/* Panel Referensi Transkrip (Kanan) */}
-          <div className="lg:col-span-5 p-4 bg-[#F3F8FC] space-y-2">
-            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#25313D]">
+          <div className="lg:col-span-5 p-4 bg-[#FAFAF9] space-y-2">
+            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#191919]">
               <FileText className="w-4 h-4 text-[#527DA8]" />
               <span>Potongan Transkrip Sesi Ini (Referensi)</span>
             </div>
-            <p className="text-[11px] text-[#64748B]">
+            <p className="text-[11px] text-[#737373]">
               Klik potongan jika ingin menandai sumbernya ({segRefs.length} ditandai).
             </p>
             <div className="space-y-1.5 max-h-[54vh] overflow-y-auto pr-1">
               {segments.length === 0 ? (
-                <div className="text-[11px] text-[#64748B] italic p-3 bg-white rounded border border-[#E5E5E0]">
+                <div className="text-[11px] text-[#737373] italic p-3 bg-white rounded border border-[#E5E5E0]">
                   Belum ada potongan transkrip untuk sesi ini.
                 </div>
               ) : (
@@ -402,7 +402,7 @@ export default function FgdThemeUnifiedEditorModal({
                       onClick={() => toggleSeg(seg.seq)}
                       className={`w-full text-left p-2.5 rounded border text-[11px] transition ${
                         selected
-                          ? "bg-[#EFF4F8] border-[#527DA8] text-[#25313D]"
+                          ? "bg-[#EFF4F8] border-[#527DA8] text-[#191919]"
                           : "bg-white border-[#E5E5E0] text-[#4A4A4A] hover:border-[#BBB]"
                       }`}
                     >
@@ -416,7 +416,7 @@ export default function FgdThemeUnifiedEditorModal({
           </div>
         </div>
 
-        <div className="px-5 py-3 border-t border-[#E6EEF5] bg-[#F3F8FC] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-3 border-t border-[#EEEEEC] bg-[#FAFAF9] flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={onClose}

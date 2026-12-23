@@ -61,7 +61,7 @@ const MONTHS = [
 ];
 
 const STATUS_CLS: Record<string, string> = {
-  BELUM: "bg-[#E5EFF6]/70 text-[#64748B] border border-[#DCE6EE]",
+  BELUM: "bg-[#F0F0EE] text-[#737373] border border-[#E7E7E5]",
   BERJALAN: "bg-[#EFF4F8] text-[#527DA8] border border-[#D2E0EC]",
   SELESAI: "bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9]",
   TERLAMBAT: "bg-[#FBF0F0] text-[#C45353] border border-[#EED3D3]",
@@ -240,34 +240,34 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#DCE6EE]">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#E7E7E5]">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
             Rencana Kerja &amp; Timeline (Jul 2026 – Jun 2027)
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-1">
+          <p className="text-[13px] text-[#737373] mt-1">
             Pengelolaan 10 tahap kerja (kode 12–21), sub-tugas, bukti penyelesaian, dan Gantt bulanan.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-[9px] border border-[#DCE6EE] bg-[#E5EFF6]/70 p-0.5">
+          <div className="inline-flex rounded-[7px] border border-[#E7E7E5] bg-[#F0F0EE] p-0.5">
             <button
               onClick={() => setViewMode("table")}
-              className={`px-3 py-1 text-[12px] font-medium rounded-full transition-colors cursor-pointer ${
+              className={`px-3 py-1 text-[12px] font-medium rounded-[5px] transition-colors cursor-pointer ${
                 viewMode === "table"
-                  ? "bg-[#FFFFFF] text-[#25313D] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-                  : "text-[#64748B] hover:text-[#25313D]"
+                  ? "bg-[#FFFFFF] text-[#191919] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                  : "text-[#737373] hover:text-[#191919]"
               }`}
             >
               Tampilan Tabel
             </button>
             <button
               onClick={() => setViewMode("gantt")}
-              className={`px-3 py-1 text-[12px] font-medium rounded-full transition-colors cursor-pointer ${
+              className={`px-3 py-1 text-[12px] font-medium rounded-[5px] transition-colors cursor-pointer ${
                 viewMode === "gantt"
-                  ? "bg-[#FFFFFF] text-[#25313D] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-                  : "text-[#64748B] hover:text-[#25313D]"
+                  ? "bg-[#FFFFFF] text-[#191919] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                  : "text-[#737373] hover:text-[#191919]"
               }`}
             >
               Gantt Bulanan
@@ -307,14 +307,14 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
       </div>
 
       {bulkMsg && (
-        <div className="bg-[#EEF6F1] border border-[#D0E6D9] text-[#39835D] px-4 py-2.5 rounded-[10px] text-[13px] font-medium">
+        <div className="bg-[#EEF6F1] border border-[#D0E6D9] text-[#39835D] px-4 py-2.5 rounded-[8px] text-[13px] font-medium">
           {bulkMsg}
         </div>
       )}
 
       {/* Peringatan Otomatis */}
       {alerts.length > 0 && (
-        <div className="bg-[#FAF4E8] border border-[#EDE0C2] rounded-[12px] p-4">
+        <div className="bg-[#FAF4E8] border border-[#EDE0C2] rounded-[10px] p-4">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-[#B98535] mb-2.5">
             <Clock className="w-4 h-4" strokeWidth={1.75} />
             Peringatan Tenggat Otomatis ({alerts.length} item)
@@ -325,7 +325,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               return (
                 <span
                   key={t.id}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums ${badge.cls}`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] text-[11px] font-medium tabular-nums ${badge.cls}`}
                 >
                   <strong className="font-semibold">Tahap {t.code}</strong>: {badge.label} ({t.end_date})
                 </span>
@@ -341,12 +341,12 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
           onSubmit={handleAddSubtask}
           className="ui-card p-5 space-y-4"
         >
-          <h2 className="text-[14px] font-semibold text-[#25313D]">
+          <h2 className="text-[14px] font-semibold text-[#191919]">
             Tambah Sub-Tugas Baru
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <div>
-              <label className="block text-[12px] font-medium text-[#64748B] mb-1">
+              <label className="block text-[12px] font-medium text-[#737373] mb-1">
                 Tahap Induk
               </label>
               <select
@@ -362,7 +362,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#64748B] mb-1">
+              <label className="block text-[12px] font-medium text-[#737373] mb-1">
                 Nama Sub-Tugas
               </label>
               <input
@@ -375,7 +375,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#64748B] mb-1">
+              <label className="block text-[12px] font-medium text-[#737373] mb-1">
                 Output / Bukti
               </label>
               <input
@@ -388,7 +388,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#64748B] mb-1">
+              <label className="block text-[12px] font-medium text-[#737373] mb-1">
                 PIC
               </label>
               <input
@@ -400,7 +400,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#64748B] mb-1">
+              <label className="block text-[12px] font-medium text-[#737373] mb-1">
                 Tanggal Mulai
               </label>
               <input
@@ -412,7 +412,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#64748B] mb-1">
+              <label className="block text-[12px] font-medium text-[#737373] mb-1">
                 Tanggal Selesai
               </label>
               <input
@@ -424,7 +424,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               />
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E6EEF5]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
             <button
               type="button"
               onClick={() => setShowAddSub(false)}
@@ -444,14 +444,14 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
 
       {/* Konten Utama */}
       {loading ? (
-        <div className="ui-card p-6 text-[13px] text-[#64748B]">
+        <div className="ui-card p-6 text-[13px] text-[#737373]">
           Memuat rencana kerja...
         </div>
       ) : viewMode === "table" ? (
         <div className="ui-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] text-left">
-              <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
+              <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                 <tr>
                   <th className="py-2.5 px-3.5">Kode</th>
                   <th className="py-2.5 px-3.5">Langkah Kerja</th>
@@ -464,7 +464,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                   {canEdit && <th className="py-2.5 px-3.5">Aksi</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EEF5]">
+              <tbody className="divide-y divide-[#EEEEEC]">
                 {tasks.map((t) => {
                   const dlBadge = getDeadlineBadge(t);
                   const gateLocked =
@@ -473,37 +473,37 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                   return (
                     <tr
                       key={t.id}
-                      className={`hover:bg-[#F3F8FC] transition-colors ${
-                        t.parent_id ? "bg-[#F3F8FC]/50" : ""
+                      className={`hover:bg-[#F7F7F5] transition-colors ${
+                        t.parent_id ? "bg-[#F7F7F5]/50" : ""
                       }`}
                     >
-                      <td className="py-3 px-3.5 font-mono text-[12px] font-medium text-[#25313D] whitespace-nowrap">
+                      <td className="py-3 px-3.5 font-mono text-[12px] font-medium text-[#191919] whitespace-nowrap">
                         {t.parent_id ? `↳ ${t.code}` : t.code}
                       </td>
                       <td className="py-3 px-3.5 min-w-[220px]">
-                        <p className="font-medium text-[#25313D]">{t.title}</p>
+                        <p className="font-medium text-[#191919]">{t.title}</p>
                         {t.schedule_warning && (
-                          <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FAF4E8] border border-[#EDE0C2] text-[#B98535] text-[11px] font-medium">
+                          <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#FAF4E8] border border-[#EDE0C2] text-[#B98535] text-[11px] font-medium">
                             <AlertTriangle className="w-3 h-3 shrink-0" />
                             {t.schedule_warning}
                           </div>
                         )}
                         {gateLocked && (
-                          <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E5EFF6]/70 border border-[#DCE6EE] text-[#64748B] text-[11px] font-medium">
+                          <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#F0F0EE] border border-[#E7E7E5] text-[#737373] text-[11px] font-medium">
                             <Lock className="w-3 h-3 shrink-0" />
                             Menunggu Gerbang {t.required_gate_code}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-3.5 text-[12px] text-[#64748B]">
+                      <td className="py-3 px-3.5 text-[12px] text-[#737373]">
                         {t.output_evidence}
                       </td>
-                      <td className="py-3 px-3.5 text-[12px] text-[#25313D] whitespace-nowrap">
+                      <td className="py-3 px-3.5 text-[12px] text-[#191919] whitespace-nowrap">
                         {t.pic}
                       </td>
                       <td className="py-3 px-3.5 text-[12px] whitespace-nowrap tabular-nums">
-                        <div className="text-[#25313D]">{t.start_date}</div>
-                        <div className="text-[#64748B]">s.d. {t.end_date}</div>
+                        <div className="text-[#191919]">{t.start_date}</div>
+                        <div className="text-[#737373]">s.d. {t.end_date}</div>
                         {t.actual_end_date && (
                           <div className="text-[#39835D] font-medium mt-0.5">
                             Aktual: {t.actual_end_date}
@@ -517,13 +517,13 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-3.5 text-[12px] text-[#64748B]">
+                      <td className="py-3 px-3.5 text-[12px] text-[#737373]">
                         {t.dependency_codes || "-"}
                       </td>
                       <td className="py-3 px-3.5">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${
-                            STATUS_CLS[t.status] || "bg-[#E5EFF6]/70 text-[#64748B]"
+                          className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium whitespace-nowrap ${
+                            STATUS_CLS[t.status] || "bg-[#F0F0EE] text-[#737373]"
                           }`}
                         >
                           {t.status}
@@ -536,7 +536,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                               href={t.evidence_file_path}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[#25313D] font-medium hover:underline"
+                              className="inline-flex items-center gap-1 text-[#191919] font-medium hover:underline"
                             >
                               Berkas <ExternalLink className="w-3 h-3" />
                             </a>
@@ -552,7 +552,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                             </a>
                           )}
                           {!t.evidence_file_path && !t.evidence_link && (
-                            <span className="text-[#94A3B8]">Belum ada</span>
+                            <span className="text-[#A3A3A3]">Belum ada</span>
                           )}
                         </div>
                       </td>
@@ -580,7 +580,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
           <div className="overflow-x-auto">
             <table className="w-full text-[12px] border-collapse min-w-[820px]">
               <thead>
-                <tr className="bg-[#F3F8FC] border-b border-[#DCE6EE] text-[#64748B] text-[11px] font-medium uppercase tracking-wider">
+                <tr className="bg-[#F7F7F5] border-b border-[#E7E7E5] text-[#737373] text-[11px] font-medium uppercase tracking-wider">
                   <th className="py-2.5 px-3.5 text-left w-72">Tahap / Langkah</th>
                   {MONTHS.map((m) => (
                     <th key={m.key} className="py-2.5 px-1 text-center">
@@ -589,14 +589,14 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EEF5]">
+              <tbody className="divide-y divide-[#EEEEEC]">
                 {tasks.map((t) => {
                   const startYm = t.start_date.slice(0, 7);
                   const endYm = t.end_date.slice(0, 7);
                   return (
-                    <tr key={t.id} className="hover:bg-[#F3F8FC] transition-colors">
-                      <td className="py-2.5 px-3.5 font-medium text-[#25313D]">
-                        <span className="font-mono text-[#64748B] mr-1.5">
+                    <tr key={t.id} className="hover:bg-[#F7F7F5] transition-colors">
+                      <td className="py-2.5 px-3.5 font-medium text-[#191919]">
+                        <span className="font-mono text-[#737373] mr-1.5">
                           {t.code}
                         </span>
                         {t.title}
@@ -607,7 +607,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                           t.status === "SELESAI"
                             ? "bg-[#39835D]"
                             : t.status === "BERJALAN"
-                              ? "bg-[#4089B8]"
+                              ? "bg-[#292929]"
                               : t.status === "TERLAMBAT"
                                 ? "bg-[#C45353]"
                                 : "bg-[#A3A3A3]";
@@ -633,17 +633,17 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
 
       {/* Riwayat Perubahan Tanggal */}
       <div className="ui-card p-5">
-        <h2 className="text-[16px] font-semibold text-[#25313D] pb-3 mb-3 border-b border-[#E6EEF5]">
+        <h2 className="text-[16px] font-semibold text-[#191919] pb-3 mb-3 border-b border-[#EEEEEC]">
           Log Perubahan Jadwal (Alasan Wajib)
         </h2>
         {dateLogs.length === 0 ? (
-          <p className="text-[13px] text-[#64748B]">
+          <p className="text-[13px] text-[#737373]">
             Belum ada perubahan tanggal pada rencana kerja.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[12px] text-left">
-              <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-y border-[#DCE6EE]">
+              <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-y border-[#E7E7E5]">
                 <tr>
                   <th className="py-2 px-3">Tahap</th>
                   <th className="py-2 px-3">Jadwal Lama</th>
@@ -652,20 +652,20 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                   <th className="py-2 px-3">Diubah Oleh</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EEF5]">
+              <tbody className="divide-y divide-[#EEEEEC]">
                 {dateLogs.map((l) => (
-                  <tr key={l.id} className="hover:bg-[#F3F8FC]">
-                    <td className="py-2.5 px-3 font-medium text-[#25313D]">
+                  <tr key={l.id} className="hover:bg-[#F7F7F5]">
+                    <td className="py-2.5 px-3 font-medium text-[#191919]">
                       {l.task_code} — {l.task_title}
                     </td>
-                    <td className="py-2.5 px-3 text-[#64748B] tabular-nums">
+                    <td className="py-2.5 px-3 text-[#737373] tabular-nums">
                       {l.old_start} s.d. {l.old_end}
                     </td>
-                    <td className="py-2.5 px-3 text-[#25313D] font-medium tabular-nums">
+                    <td className="py-2.5 px-3 text-[#191919] font-medium tabular-nums">
                       {l.new_start} s.d. {l.new_end}
                     </td>
-                    <td className="py-2.5 px-3 text-[#64748B]">{l.reason}</td>
-                    <td className="py-2.5 px-3 text-[#64748B]">{l.changed_by}</td>
+                    <td className="py-2.5 px-3 text-[#737373]">{l.reason}</td>
+                    <td className="py-2.5 px-3 text-[#737373]">{l.changed_by}</td>
                   </tr>
                 ))}
               </tbody>
@@ -676,29 +676,29 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
 
       {/* Modal Edit Tugas */}
       {editingTask && (
-        <div className="fixed inset-0 z-50 bg-[#25313D]/30 backdrop-blur-[3px] flex items-center justify-center p-4">
-          <div className="arc-glass-popover rounded-[16px] max-w-lg w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E6EEF5]">
-              <h3 className="text-[15px] font-semibold text-[#25313D]">
+        <div className="fixed inset-0 z-50 bg-[#191919]/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-[#FFFFFF] border border-[#E7E7E5] rounded-[10px] max-w-lg w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto shadow-sm">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EEEEEC]">
+              <h3 className="text-[15px] font-semibold text-[#191919]">
                 Ubah Tahap {editingTask.code}: {editingTask.title}
               </h3>
               <button
                 onClick={() => setEditingTask(null)}
-                className="p-1 text-[#64748B] hover:text-[#25313D] hover:bg-[#E5EFF6]/70 rounded-[6px] cursor-pointer"
+                className="p-1 text-[#737373] hover:text-[#191919] hover:bg-[#F0F0EE] rounded-[6px] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {editError && (
-              <div className="p-3 rounded-[9px] bg-[#FBF0F0] border border-[#EED3D3] text-[12px] text-[#C45353]">
+              <div className="p-3 rounded-[7px] bg-[#FBF0F0] border border-[#EED3D3] text-[12px] text-[#C45353]">
                 {editError}
               </div>
             )}
 
             <form onSubmit={handleSaveEdit} className="space-y-3.5">
               <div>
-                <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                <label className="block text-[12px] font-medium text-[#191919] mb-1">
                   Status
                 </label>
                 <select
@@ -716,7 +716,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                  <label className="block text-[12px] font-medium text-[#191919] mb-1">
                     Mulai
                   </label>
                   <input
@@ -727,7 +727,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                  <label className="block text-[12px] font-medium text-[#191919] mb-1">
                     Selesai
                   </label>
                   <input
@@ -757,7 +757,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               )}
 
               <div>
-                <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                <label className="block text-[12px] font-medium text-[#191919] mb-1">
                   Tanggal Selesai Aktual (Opsional)
                 </label>
                 <input
@@ -769,7 +769,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               </div>
 
               <div>
-                <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                <label className="block text-[12px] font-medium text-[#191919] mb-1">
                   Tautan Bukti Penyelesaian
                 </label>
                 <input
@@ -782,7 +782,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
               </div>
 
               <div>
-                <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                <label className="block text-[12px] font-medium text-[#191919] mb-1">
                   Unggah Berkas Bukti
                 </label>
                 <label className="ui-btn-secondary px-3 py-1.5 text-[12px]">
@@ -801,7 +801,7 @@ export default function RencanaKerjaClient({ user }: { user: ClientUser }) {
                 )}
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E6EEF5]">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#EEEEEC]">
                 <button
                   type="button"
                   onClick={() => setEditingTask(null)}

@@ -45,12 +45,12 @@ export interface ClientUser {
 }
 
 const ROLE_BADGE: Record<ClientUser["role"], { label: string; cls: string }> = {
-  SUPER_ADMIN: { label: "Super Admin", cls: "bg-[#4089B8] text-white shadow-[0_1px_2px_rgba(64,137,184,0.25)]" },
-  ADMIN: { label: "Admin (SDM)", cls: "bg-white/80 text-[#25313D] border border-[#25313D]/10" },
-  KOORDINATOR: { label: "Koordinator", cls: "bg-white/80 text-[#25313D] border border-[#25313D]/10" },
-  STAF_SDM: { label: "Staf SDM", cls: "bg-white/80 text-[#25313D] border border-[#25313D]/10" },
-  PIMPINAN: { label: "Pimpinan (Hanya Lihat)", cls: "bg-[#FAF4E8]/90 text-[#B98535] border border-[#EDE0C2]" },
-  VISITOR: { label: "Visitor (Hanya Lihat)", cls: "bg-white/60 text-[#64748B] border border-[#25313D]/10" },
+  SUPER_ADMIN: { label: "Super Admin", cls: "bg-[#292929] text-white" },
+  ADMIN: { label: "Admin (SDM)", cls: "bg-[#EBEBE9] text-[#191919]" },
+  KOORDINATOR: { label: "Koordinator", cls: "bg-[#EBEBE9] text-[#191919]" },
+  STAF_SDM: { label: "Staf SDM", cls: "bg-[#EBEBE9] text-[#191919]" },
+  PIMPINAN: { label: "Pimpinan (Hanya Lihat)", cls: "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]" },
+  VISITOR: { label: "Visitor (Hanya Lihat)", cls: "bg-[#F0F0EE] text-[#737373] border border-[#E7E7E5]" },
 };
 
 const NAV_ITEMS = [
@@ -136,10 +136,10 @@ export default function AppShell({
   const currentNav = NAV_ITEMS.find((item) => item.href === pathname);
 
   const SidebarContent = ({ collapsed = false }: { collapsed?: boolean }) => (
-    <div className="flex flex-col h-full arc-glass-sidebar">
+    <div className="flex flex-col h-full bg-[#FFFFFF] border-r border-[#E7E7E5]">
       {/* Brand header */}
       <div
-        className={`h-14 border-b border-[#25313D]/[0.06] flex items-center shrink-0 ${
+        className={`h-14 border-b border-[#EEEEEC] flex items-center shrink-0 ${
           collapsed ? "justify-center px-2" : "justify-between px-4"
         }`}
       >
@@ -148,7 +148,7 @@ export default function AppShell({
           className="flex items-center gap-2.5 min-w-0"
           title="KPI SDM-CUS-002"
         >
-          <div className="w-8 h-8 rounded-[9px] bg-white/90 border border-white/80 shadow-[0_1px_3px_rgba(37,49,61,0.08)] p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="w-8 h-8 rounded-[7px] bg-[#FFFFFF] border border-[#E7E7E5] p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
             <img
               src="/logo-sdm.png"
               alt="Logo Bidang SDM Yayasan Dar el-Iman"
@@ -157,10 +157,10 @@ export default function AppShell({
           </div>
           {!collapsed && (
             <div className="leading-tight min-w-0">
-              <p className="text-[10px] font-medium uppercase tracking-wider text-[#64748B] truncate">
+              <p className="text-[10px] font-medium uppercase tracking-wider text-[#737373] truncate">
                 Yayasan Dar el-Iman
               </p>
-              <p className="text-[13px] font-semibold text-[#25313D] truncate">
+              <p className="text-[13px] font-semibold text-[#191919] truncate">
                 KPI SDM-CUS-002
               </p>
             </div>
@@ -170,7 +170,7 @@ export default function AppShell({
         {!collapsed && (
           <button
             onClick={() => setSidebarCollapsed(true)}
-            className="hidden lg:flex p-1.5 rounded-[8px] text-[#64748B] hover:bg-white/60 hover:text-[#25313D] transition-colors duration-150 cursor-pointer"
+            className="hidden lg:flex p-1.5 rounded-[6px] text-[#737373] hover:bg-[#F0F0EE] hover:text-[#191919] transition-colors cursor-pointer"
             aria-label="Ciutkan bilah samping"
             title="Ciutkan bilah samping"
           >
@@ -180,7 +180,7 @@ export default function AppShell({
 
         <button
           onClick={() => setMobileOpen(false)}
-          className="lg:hidden p-1.5 rounded-[8px] text-[#64748B] hover:bg-white/60 hover:text-[#25313D]"
+          className="lg:hidden p-1.5 rounded-[6px] text-[#737373] hover:bg-[#F0F0EE] hover:text-[#191919]"
           aria-label="Tutup menu"
         >
           <X className="w-4 h-4" strokeWidth={1.75} />
@@ -188,10 +188,10 @@ export default function AppShell({
       </div>
 
       {collapsed && (
-        <div className="hidden lg:flex justify-center py-2 border-b border-[#25313D]/[0.06]">
+        <div className="hidden lg:flex justify-center py-2 border-b border-[#EEEEEC]">
           <button
             onClick={() => setSidebarCollapsed(false)}
-            className="p-1.5 rounded-[8px] text-[#64748B] hover:bg-white/60 hover:text-[#25313D] transition-colors duration-150 cursor-pointer"
+            className="p-1.5 rounded-[6px] text-[#737373] hover:bg-[#F0F0EE] hover:text-[#191919] transition-colors cursor-pointer"
             aria-label="Bentangkan bilah samping"
             title="Bentangkan bilah samping"
           >
@@ -201,7 +201,7 @@ export default function AppShell({
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-0.5">
+      <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5">
         {visibleNavItems.map((item, idx) => {
           const Icon = item.icon;
           const active = pathname === item.href;
@@ -212,8 +212,8 @@ export default function AppShell({
             <div key={item.href}>
               {showGroupHeader && (
                 <p
-                  className={`px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]/80 ${
-                    idx === 0 ? "mb-1" : "mt-3 mb-1"
+                  className={`px-2.5 text-[10px] font-medium uppercase tracking-wider text-[#A3A3A3] ${
+                    idx === 0 ? "mb-0.5" : "mt-2.5 mb-0.5"
                   }`}
                 >
                   {item.group}
@@ -225,15 +225,15 @@ export default function AppShell({
                 title={collapsed ? item.label : undefined}
                 className={`flex items-center ${
                   collapsed ? "justify-center px-2 py-2" : "gap-2.5 px-2.5 py-1.5"
-                } rounded-[10px] text-[12.5px] transition-all duration-150 ${
+                } rounded-[7px] text-[12.5px] transition-colors duration-150 ${
                   active
-                    ? "bg-white/95 text-[#25313D] font-medium shadow-[0_2px_8px_rgba(37,49,61,0.07)] border border-white/90"
-                    : "text-[#475569] hover:bg-white/55 hover:text-[#25313D] font-normal border border-transparent"
+                    ? "bg-[#EBEBE9] text-[#191919] font-medium"
+                    : "text-[#737373] hover:bg-[#F0F0EE] hover:text-[#191919] font-normal"
                 }`}
               >
                 <Icon
                   className={`w-4 h-4 shrink-0 ${
-                    active ? "text-[#4089B8]" : "text-[#64748B]"
+                    active ? "text-[#191919]" : "text-[#737373]"
                   }`}
                   strokeWidth={1.75}
                 />
@@ -245,15 +245,15 @@ export default function AppShell({
       </nav>
 
       {/* Account footer */}
-      <div className="p-2.5 border-t border-[#25313D]/[0.06] bg-white/30">
+      <div className="p-2.5 border-t border-[#EEEEEC] bg-[#FFFFFF]">
         {!collapsed ? (
           <>
             <div className="mb-2 px-1 flex items-center justify-between gap-2">
-              <p className="text-[12.5px] font-medium text-[#25313D] truncate">
+              <p className="text-[12.5px] font-medium text-[#191919] truncate">
                 {user.name}
               </p>
               <span
-                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${badge.cls}`}
+                className={`inline-block px-1.5 py-0.5 rounded-[5px] text-[10px] font-medium shrink-0 ${badge.cls}`}
               >
                 {badge.label}
               </span>
@@ -261,7 +261,7 @@ export default function AppShell({
 
             {(user.actualRole === "SUPER_ADMIN" || user.role === "SUPER_ADMIN") && (
               <div className="mb-2">
-                <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#64748B] mb-1 px-1">
+                <label className="block text-[10px] font-medium uppercase tracking-wider text-[#737373] mb-1 px-1">
                   Mode Tampilan
                 </label>
                 <select
@@ -276,7 +276,7 @@ export default function AppShell({
                       window.location.reload();
                     }
                   }}
-                  className="w-full px-2.5 py-1 text-[12px] font-medium border border-[#25313D]/10 rounded-[9px] bg-white/80 text-[#25313D] focus:outline-none focus:border-[#4089B8] cursor-pointer"
+                  className="w-full px-2 py-1 text-[12px] font-medium border border-[#E7E7E5] rounded-[7px] bg-[#F7F7F5] text-[#191919] focus:outline-none focus:border-[#292929] cursor-pointer"
                 >
                   <option value="SUPER_ADMIN">Super Admin (Penuh)</option>
                   <option value="ADMIN">Admin (Kabid/Kabag SDM)</option>
@@ -295,14 +295,14 @@ export default function AppShell({
                   setShowPwdModal(true);
                   setMobileOpen(false);
                 }}
-                className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11.5px] font-medium text-[#25313D] bg-white/80 hover:bg-white border border-[#25313D]/10 rounded-[9px] shadow-[0_1px_2px_rgba(37,49,61,0.04)] transition-all duration-150 cursor-pointer whitespace-nowrap"
+                className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11.5px] font-medium text-[#191919] bg-[#FFFFFF] hover:bg-[#F0F0EE] border border-[#E7E7E5] rounded-[7px] transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
-                <KeyRound className="w-3.5 h-3.5 text-[#64748B] shrink-0" strokeWidth={1.75} />
+                <KeyRound className="w-3.5 h-3.5 text-[#737373] shrink-0" strokeWidth={1.75} />
                 Sandi
               </button>
               <button
                 onClick={handleLogout}
-                className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11.5px] font-medium text-[#C45353] bg-white/80 hover:bg-[#FBF0F0] border border-[#25313D]/10 hover:border-[#EED3D3] rounded-[9px] shadow-[0_1px_2px_rgba(37,49,61,0.04)] transition-all duration-150 cursor-pointer whitespace-nowrap"
+                className="flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11.5px] font-medium text-[#C45353] bg-[#FFFFFF] hover:bg-[#FBF0F0] border border-[#E7E7E5] hover:border-[#EED3D3] rounded-[7px] transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                 Keluar
@@ -317,14 +317,14 @@ export default function AppShell({
                 setShowPwdModal(true);
               }}
               title="Ubah Kata Sandi"
-              className="p-2 rounded-[9px] text-[#64748B] hover:bg-white/70 hover:text-[#25313D] transition-colors cursor-pointer"
+              className="p-2 rounded-[7px] text-[#737373] hover:bg-[#F0F0EE] hover:text-[#191919] transition-colors cursor-pointer"
             >
               <KeyRound className="w-4 h-4" strokeWidth={1.75} />
             </button>
             <button
               onClick={handleLogout}
               title="Keluar"
-              className="p-2 rounded-[9px] text-[#C45353] hover:bg-[#FBF0F0] transition-colors cursor-pointer"
+              className="p-2 rounded-[7px] text-[#C45353] hover:bg-[#FBF0F0] transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" strokeWidth={1.75} />
             </button>
@@ -335,10 +335,10 @@ export default function AppShell({
   );
 
   return (
-    <div className="min-h-screen flex text-[#25313D] lg:p-3 lg:gap-3">
+    <div className="min-h-screen flex bg-[#F7F7F5] text-[#191919]">
       {/* Desktop sidebar */}
       <aside
-        className={`hidden lg:block shrink-0 sticky top-3 h-[calc(100vh-1.5rem)] rounded-[18px] border border-white/60 shadow-[0_8px_24px_rgba(37,49,61,0.06)] overflow-hidden transition-all duration-200 ${
+        className={`hidden lg:block shrink-0 sticky top-0 h-screen transition-all duration-200 ${
           sidebarCollapsed ? "w-16" : "w-64"
         }`}
       >
@@ -349,23 +349,23 @@ export default function AppShell({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#25313D]/30 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#191919]/30 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">
+          <div className="relative w-72 max-w-[85vw] h-full z-10">
             <SidebarContent collapsed={false} />
           </div>
         </div>
       )}
 
-      {/* Main area (Arc Floating Workspace) */}
-      <div className="flex-1 flex flex-col min-w-0 arc-workspace lg:rounded-[18px] min-h-screen lg:min-h-[calc(100vh-1.5rem)] overflow-hidden">
+      {/* Main area */}
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Lightweight Top Header with Breadcrumb */}
-        <header className="sticky top-0 z-30 h-14 bg-[#FCFDFE]/85 backdrop-blur-md border-b border-[#25313D]/[0.06] px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-14 bg-[#FFFFFF]/90 backdrop-blur-sm border-b border-[#E7E7E5] px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-1.5 rounded-[8px] text-[#25313D] hover:bg-[#E5EFF6]/60 transition-colors"
+              className="lg:hidden p-1.5 rounded-[7px] text-[#191919] hover:bg-[#F0F0EE] transition-colors"
               aria-label="Buka menu"
             >
               <Menu className="w-5 h-5" strokeWidth={1.75} />
@@ -374,25 +374,25 @@ export default function AppShell({
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] min-w-0">
               <Link
                 href="/"
-                className="text-[#64748B] hover:text-[#25313D] transition-colors hidden sm:inline truncate"
+                className="text-[#737373] hover:text-[#191919] transition-colors hidden sm:inline truncate"
               >
                 KPI SDM-CUS-002
               </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] hidden sm:inline shrink-0" />
-              <span className="font-semibold text-[#25313D] truncate">
+              <ChevronRight className="w-3.5 h-3.5 text-[#A3A3A3] hidden sm:inline shrink-0" />
+              <span className="font-medium text-[#191919] truncate">
                 {currentNav ? currentNav.shortLabel : "Aplikasi"}
               </span>
             </nav>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="hidden md:inline-flex items-center px-3 py-1 rounded-full text-[11.5px] font-medium bg-[#E5EFF6]/75 text-[#4089B8] border border-[#4089B8]/15 tabular-nums">
+            <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-[6px] text-[12px] font-medium bg-[#F7F7F5] text-[#737373] border border-[#E7E7E5] tabular-nums">
               Siklus Jul 2026 – Jun 2027
             </span>
-            <span className="hidden sm:inline text-[12px] font-medium text-[#64748B] truncate max-w-[160px]">
+            <span className="hidden sm:inline text-[12px] font-medium text-[#737373] truncate max-w-[160px]">
               {user.name}
             </span>
-            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${badge.cls}`}>
+            <span className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium ${badge.cls}`}>
               {badge.label}
             </span>
           </div>
@@ -400,11 +400,11 @@ export default function AppShell({
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-[1400px] w-full mx-auto">
           {isVisitorRestrictedRoute ? (
-            <div className="ui-card p-6 text-center space-y-3 max-w-lg mx-auto mt-8">
-              <p className="text-[16px] font-semibold text-[#25313D]">
+            <div className="bg-[#FFFFFF] border border-[#E7E7E5] rounded-[10px] p-6 text-center space-y-3 max-w-lg mx-auto mt-8">
+              <p className="text-[16px] font-semibold text-[#191919]">
                 Akses Terbatas (Mode Visitor)
               </p>
-              <p className="text-[13px] text-[#64748B] leading-relaxed">
+              <p className="text-[13px] text-[#737373] leading-relaxed">
                 Halaman ini khusus untuk operasional internal Bidang SDM. Akun
                 Visitor hanya menampilkan ringkasan esensial (Dashboard, Rencana
                 Kerja, Monitoring Survei, Hasil, dan Pelaporan).
@@ -412,7 +412,7 @@ export default function AppShell({
               <div className="pt-1">
                 <Link
                   href="/"
-                  className="ui-btn-primary px-4 py-2 text-[13px]"
+                  className="inline-flex items-center justify-center px-4 py-2 text-[13px] font-medium bg-[#292929] text-white rounded-[7px] hover:bg-[#191919] transition-colors"
                 >
                   Kembali ke Dashboard
                 </Link>
@@ -426,16 +426,16 @@ export default function AppShell({
 
       {/* Change Password Modal */}
       {showPwdModal && (
-        <div className="fixed inset-0 z-50 bg-[#25313D]/30 backdrop-blur-[3px] flex items-center justify-center p-4">
-          <div className="arc-glass-popover rounded-[16px] max-w-sm w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#25313D]/[0.06] pb-3">
-              <h3 className="text-[15px] font-semibold text-[#25313D] flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#4089B8]" strokeWidth={1.75} />
+        <div className="fixed inset-0 z-50 bg-[#191919]/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-[#FFFFFF] rounded-[10px] max-w-sm w-full p-5 space-y-4 border border-[#E7E7E5] shadow-sm">
+            <div className="flex items-center justify-between border-b border-[#EEEEEC] pb-3">
+              <h3 className="text-[15px] font-semibold text-[#191919] flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#292929]" strokeWidth={1.75} />
                 Ubah Kata Sandi
               </h3>
               <button
                 onClick={() => setShowPwdModal(false)}
-                className="p-1 text-[#64748B] hover:text-[#25313D] hover:bg-[#E5EFF6]/60 rounded-[8px] transition-colors cursor-pointer"
+                className="p-1 text-[#737373] hover:text-[#191919] hover:bg-[#F0F0EE] rounded-[6px] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -443,7 +443,7 @@ export default function AppShell({
 
             {pwdMsg && (
               <div
-                className={`p-2.5 rounded-[10px] text-[12px] border ${
+                className={`p-2.5 rounded-[7px] text-[12px] border ${
                   pwdMsg.type === "ok"
                     ? "bg-[#EEF6F1] border-[#D0E6D9] text-[#39835D]"
                     : "bg-[#FBF0F0] border-[#EED3D3] text-[#C45353]"
@@ -455,7 +455,7 @@ export default function AppShell({
 
             <form onSubmit={handleChangePassword} className="space-y-3">
               <div>
-                <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                <label className="block text-[12px] font-medium text-[#191919] mb-1">
                   Kata Sandi Saat Ini
                 </label>
                 <input
@@ -467,7 +467,7 @@ export default function AppShell({
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                <label className="block text-[12px] font-medium text-[#191919] mb-1">
                   Kata Sandi Baru (min. 6 karakter)
                 </label>
                 <input
@@ -480,7 +480,7 @@ export default function AppShell({
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#25313D] mb-1">
+                <label className="block text-[12px] font-medium text-[#191919] mb-1">
                   Konfirmasi Kata Sandi Baru
                 </label>
                 <input
@@ -492,7 +492,7 @@ export default function AppShell({
                   className="ui-input px-3 py-2 text-[13px]"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#25313D]/[0.06]">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
                 <button
                   type="button"
                   onClick={() => setShowPwdModal(false)}

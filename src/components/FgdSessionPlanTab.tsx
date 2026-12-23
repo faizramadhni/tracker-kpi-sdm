@@ -107,23 +107,23 @@ export default function FgdSessionPlanTab({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <CalendarClock className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
-              <h2 className="text-[15px] font-semibold text-[#25313D]">
+              <CalendarClock className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
+              <h2 className="text-[15px] font-semibold text-[#191919]">
                 Rencana 7 Sesi FGD (FGD-1 s.d. FGD-7)
               </h2>
             </div>
-            <p className="text-[12px] text-[#64748B] mt-1">
+            <p className="text-[12px] text-[#737373] mt-1">
               Desain sesi berdasarkan pemetaan level jabatan, fokus aspek terendah, modul pertanyaan, dan aturan pemisahan atasan-bawahan.
             </p>
           </div>
-          <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] text-[11px] font-medium bg-[#F3F8FC] border border-[#DCE6EE] text-[#25313D] shrink-0">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] text-[11px] font-medium bg-[#F7F7F5] border border-[#E7E7E5] text-[#191919] shrink-0">
             {plans.length} Sesi Terencana
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-[12px] text-left">
-            <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] uppercase tracking-wider border-b border-[#DCE6EE]">
+            <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] uppercase tracking-wider border-b border-[#E7E7E5]">
               <tr>
                 <th className="py-2.5 px-3">Kode</th>
                 <th className="py-2.5 px-3">Kelompok Sesi</th>
@@ -134,10 +134,10 @@ export default function FgdSessionPlanTab({
                 <th className="py-2.5 px-3 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E6EEF5]">
+            <tbody className="divide-y divide-[#EEEEEC]">
               {sortedPlans.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-4 px-3 text-center text-[#64748B]">
+                  <td colSpan={7} className="py-4 px-3 text-center text-[#737373]">
                     Belum ada rencana sesi FGD.
                   </td>
                 </tr>
@@ -153,13 +153,13 @@ export default function FgdSessionPlanTab({
                   );
                   return (
                     <Fragment key={p.code}>
-                      <tr className="hover:bg-[#F3F8FC] transition-colors">
-                        <td className="py-3 px-3 font-semibold text-[#25313D] whitespace-nowrap">
+                      <tr className="hover:bg-[#F7F7F5] transition-colors">
+                        <td className="py-3 px-3 font-semibold text-[#191919] whitespace-nowrap">
                           {p.code}
                         </td>
                         <td className="py-3 px-3 min-w-[200px]">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="font-medium text-[#25313D]">{p.label}</p>
+                            <p className="font-medium text-[#191919]">{p.label}</p>
                             {lockedCount > 0 && (
                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9] text-[10px] font-medium">
                                 <Lock className="w-2.5 h-2.5" strokeWidth={2} />
@@ -167,7 +167,7 @@ export default function FgdSessionPlanTab({
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#64748B] mt-0.5">
+                          <p className="text-[11px] text-[#737373] mt-0.5">
                             Level: {p.job_group_codes}
                             {p.subgroup ? ` • Subkelompok: ${p.subgroup}` : ""}
                           </p>
@@ -176,14 +176,14 @@ export default function FgdSessionPlanTab({
                           <span
                             className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium ${
                               p.priority === 1
-                                ? "bg-[#4089B8] text-white"
-                                : "bg-[#E5EFF6]/70 text-[#25313D] border border-[#DCE6EE]"
+                                ? "bg-[#292929] text-white"
+                                : "bg-[#F0F0EE] text-[#191919] border border-[#E7E7E5]"
                             }`}
                           >
                             Prioritas {p.priority}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-[#25313D]">
+                        <td className="py-3 px-3 text-[#191919]">
                           {p.focus_dimensions.split(",").join(", ")}
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap">
@@ -191,14 +191,14 @@ export default function FgdSessionPlanTab({
                             {p.modules.split(",").map((m) => (
                               <span
                                 key={m}
-                                className="px-1.5 py-0.5 rounded bg-[#F3F8FC] border border-[#DCE6EE] text-[11px] font-mono text-[#25313D]"
+                                className="px-1.5 py-0.5 rounded bg-[#F7F7F5] border border-[#E7E7E5] text-[11px] font-mono text-[#191919]"
                               >
                                 {m}
                               </span>
                             ))}
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-[#64748B] whitespace-nowrap tabular-nums">
+                        <td className="py-3 px-3 text-[#737373] whitespace-nowrap tabular-nums">
                           {p.target_main} utama + {p.target_reserve} cadangan
                           <div className="text-[11px]">{p.duration_minutes} menit</div>
                         </td>
@@ -254,7 +254,7 @@ export default function FgdSessionPlanTab({
                       </tr>
                       {isOpen && canEdit && matchedGroup && (
                         <tr>
-                          <td colSpan={7} className="bg-[#F3F8FC] px-4 pb-4 pt-1">
+                          <td colSpan={7} className="bg-[#F7F7F5] px-4 pb-4 pt-1">
                             <FgdGroupCandidatesPanel
                               groupName={`${p.code}: ${p.label}`}
                               sessionCode={p.code}
@@ -282,8 +282,8 @@ export default function FgdSessionPlanTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="ui-card p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
-            <h3 className="text-[14px] font-semibold text-[#25313D]">
+            <Info className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
+            <h3 className="text-[14px] font-semibold text-[#191919]">
               Kebijakan Pengelompokan Level Jabatan
             </h3>
           </div>
@@ -291,10 +291,10 @@ export default function FgdSessionPlanTab({
             {groups.map((g) => (
               <div
                 key={g.id}
-                className="p-3 rounded-[10px] border border-[#DCE6EE] bg-[#F3F8FC] text-[12px]"
+                className="p-3 rounded-[8px] border border-[#E7E7E5] bg-[#F7F7F5] text-[12px]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-[#25313D]">
+                  <span className="font-semibold text-[#191919]">
                     {g.code ? `${g.code} — ` : ""}
                     {g.name}
                   </span>
@@ -303,7 +303,7 @@ export default function FgdSessionPlanTab({
                       className={`px-2 py-0.5 rounded text-[11px] font-medium ${
                         g.fgd_policy === "TIDAK_FGD"
                           ? "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
-                          : "bg-[#FFFFFF] text-[#25313D] border border-[#DCE6EE]"
+                          : "bg-[#FFFFFF] text-[#191919] border border-[#E7E7E5]"
                       }`}
                     >
                       {g.fgd_policy.replace(/_/g, " ")}
@@ -311,8 +311,8 @@ export default function FgdSessionPlanTab({
                   )}
                 </div>
                 {g.session_codes && (
-                  <p className="text-[11px] text-[#64748B] mt-1">
-                    Sesi terkait: <strong className="text-[#25313D]">{g.session_codes}</strong>
+                  <p className="text-[11px] text-[#737373] mt-1">
+                    Sesi terkait: <strong className="text-[#191919]">{g.session_codes}</strong>
                     {g.merge_with ? ` (digabung dengan ${g.merge_with})` : ""}
                   </p>
                 )}
@@ -331,13 +331,13 @@ export default function FgdSessionPlanTab({
         {selectionRule && (
           <div className="ui-card p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
-              <h3 className="text-[14px] font-semibold text-[#25313D]">
+              <Users className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
+              <h3 className="text-[14px] font-semibold text-[#191919]">
                 Ketentuan Seleksi Peserta (Roster Internal SDM)
               </h3>
             </div>
-            <div className="space-y-2 text-[12px] text-[#25313D]">
-              <div className="p-3 rounded-[10px] bg-[#F3F8FC] border border-[#DCE6EE] space-y-1">
+            <div className="space-y-2 text-[12px] text-[#191919]">
+              <div className="p-3 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5] space-y-1">
                 <p>
                   <strong className="font-semibold">Metode:</strong>{" "}
                   {selectionRule.method?.replace(/_/g, " ") || "Acak berstrata per unit"}
@@ -353,9 +353,9 @@ export default function FgdSessionPlanTab({
                 </p>
               </div>
               {selectionRule.exclude && selectionRule.exclude.length > 0 && (
-                <div className="p-3 rounded-[10px] border border-[#DCE6EE] space-y-1">
-                  <p className="font-semibold text-[#25313D]">Kriteria Pengecualian:</p>
-                  <ul className="list-disc pl-4 text-[#64748B] space-y-0.5">
+                <div className="p-3 rounded-[8px] border border-[#E7E7E5] space-y-1">
+                  <p className="font-semibold text-[#191919]">Kriteria Pengecualian:</p>
+                  <ul className="list-disc pl-4 text-[#737373] space-y-0.5">
                     {selectionRule.exclude.map((ex, idx) => (
                       <li key={idx}>{ex}</li>
                     ))}

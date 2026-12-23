@@ -250,7 +250,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
 
   if (loading) {
     return (
-      <div className="ui-card p-6 text-[13px] text-[#64748B]">
+      <div className="ui-card p-6 text-[13px] text-[#737373]">
         Memeriksa status gerbang dan hasil evaluasi...
       </div>
     );
@@ -259,15 +259,15 @@ export default function HasilClient({ user }: { user: ClientUser }) {
   if (locked) {
     return (
       <div className="space-y-6">
-        <div className="pb-5 border-b border-[#DCE6EE]">
-          <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
+        <div className="pb-5 border-b border-[#E7E7E5]">
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
             Hasil &amp; Tindak Lanjut Evaluasi
           </h1>
         </div>
         <div className="ui-card p-8 text-center space-y-3 max-w-xl mx-auto">
           <Lock className="w-8 h-8 text-[#B98535] mx-auto" strokeWidth={1.75} />
-          <h2 className="text-[16px] font-semibold text-[#25313D]">{lockMessage}</h2>
-          <p className="text-[13px] text-[#64748B] leading-relaxed">
+          <h2 className="text-[16px] font-semibold text-[#191919]">{lockMessage}</h2>
+          <p className="text-[13px] text-[#737373] leading-relaxed">
             Sesuai aturan tata kelola KPI SDM-CUS-002, halaman hasil dan tindak lanjut evaluasi hanya dapat dibuka setelah Gerbang A (Definisi KPI), Gerbang B (Instrumen Terverifikasi), dan Gerbang D (Survei Putaran 1 Ditutup) terpenuhi.
           </p>
           <div className="pt-2">
@@ -285,12 +285,12 @@ export default function HasilClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#DCE6EE]">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#E7E7E5]">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
             Hasil &amp; Tindak Lanjut Evaluasi
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-1 tabular-nums">
+          <p className="text-[13px] text-[#737373] mt-1 tabular-nums">
             Skor agregat 6 dimensi (ambang minimum n ≥ {threshold}) dan daftar Masalah Prioritas beserta intervensi.
           </p>
         </div>
@@ -323,12 +323,12 @@ export default function HasilClient({ user }: { user: ClientUser }) {
       </div>
 
       {msg && (
-        <div className="p-3 rounded-[10px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
+        <div className="p-3 rounded-[8px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
           {msg}
         </div>
       )}
 
-      <div className="p-3.5 rounded-[10px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] flex items-center gap-2">
+      <div className="p-3.5 rounded-[8px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] flex items-center gap-2">
         <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
         <span>
           Perhatian Metodologis: Apabila <em>response rate</em> masih rendah, hasil harus diberi label{" "}
@@ -440,12 +440,12 @@ export default function HasilClient({ user }: { user: ClientUser }) {
 
         return (
           <div className="ui-card overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E6EEF5] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="px-5 py-4 border-b border-[#EEEEEC] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <h2 className="text-[16px] font-semibold text-[#25313D]">
+                <h2 className="text-[16px] font-semibold text-[#191919]">
                   Ringkasan Global Yayasan per Aspek (Terendah ke Tertinggi)
                 </h2>
-                <p className="text-[12px] text-[#64748B] mt-0.5">
+                <p className="text-[12px] text-[#737373] mt-0.5">
                   Peringkat otomatis dari aspek dengan skor terendah hingga tertinggi beserta saran tindak lanjut awal.
                 </p>
               </div>
@@ -454,7 +454,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                   <span className="px-2.5 py-1 rounded-[6px] bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9] font-semibold">
                     eNPS: {enpsScore !== null && enpsScore > 0 ? `+${enpsScore}` : enpsScore}
                   </span>
-                  <span className="px-2.5 py-1 rounded-[6px] bg-[#F3F8FC] text-[#64748B] border border-[#DCE6EE]">
+                  <span className="px-2.5 py-1 rounded-[6px] bg-[#F7F7F5] text-[#737373] border border-[#E7E7E5]">
                     Promoter {sampleWithEnps.enps_promoter_pct}% • Pasif{" "}
                     {sampleWithEnps.enps_passive_pct}% • Detractor{" "}
                     {sampleWithEnps.enps_detractor_pct}%
@@ -464,7 +464,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-[13px] text-left">
-                <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
+                <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
                   <tr>
                     <th className="py-2.5 px-3.5">No</th>
                     <th className="py-2.5 px-3.5">Aspek / Dimensi</th>
@@ -475,12 +475,12 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                     <th className="py-2.5 px-3.5">Saran Tindak Lanjut</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E6EEF5]">
+                <tbody className="divide-y divide-[#EEEEEC]">
                   {globalAspects.length === 0 ? (
                     <tr>
                       <td
                         colSpan={7}
-                        className="py-4 px-3.5 text-center text-[12px] text-[#64748B]"
+                        className="py-4 px-3.5 text-center text-[12px] text-[#737373]"
                       >
                         Belum ada data global per aspek yang diimpor.
                       </td>
@@ -493,11 +493,11 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                           : "-";
                       const isPriority = idx < 2 || (r.avg_csi ?? 0) < 77;
                       return (
-                        <tr key={r.id} className="hover:bg-[#F3F8FC] transition-colors">
-                          <td className="py-3 px-3.5 text-[12px] font-medium text-[#64748B] tabular-nums">
+                        <tr key={r.id} className="hover:bg-[#F7F7F5] transition-colors">
+                          <td className="py-3 px-3.5 text-[12px] font-medium text-[#737373] tabular-nums">
                             {idx + 1}
                           </td>
-                          <td className="py-3 px-3.5 font-medium text-[#25313D]">
+                          <td className="py-3 px-3.5 font-medium text-[#191919]">
                             {r.dimension}
                             {isPriority && (
                               <span className="ml-2 px-1.5 py-0.5 rounded-[4px] text-[10px] font-medium bg-[#FBF0F0] text-[#C45353] border border-[#EED3D3]">
@@ -505,21 +505,21 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-3.5 text-[12px] text-[#64748B] tabular-nums">
+                          <td className="py-3 px-3.5 text-[12px] text-[#737373] tabular-nums">
                             {r.respondent_count}
                           </td>
-                          <td className="py-3 px-3.5 font-semibold text-[#25313D] tabular-nums">
+                          <td className="py-3 px-3.5 font-semibold text-[#191919] tabular-nums">
                             {r.avg_csi !== null ? `${r.avg_csi}%` : "-"}
                           </td>
-                          <td className="py-3 px-3.5 text-[12px] text-[#64748B] tabular-nums">
+                          <td className="py-3 px-3.5 text-[12px] text-[#737373] tabular-nums">
                             {scale15}
                           </td>
-                          <td className="py-3 px-3.5 font-medium text-[#25313D] tabular-nums">
+                          <td className="py-3 px-3.5 font-medium text-[#191919] tabular-nums">
                             {r.satisfied_pct !== null
                               ? `${r.satisfied_pct}%`
                               : "-"}
                           </td>
-                          <td className="py-3 px-3.5 text-[12px] text-[#64748B] min-w-[260px] leading-relaxed">
+                          <td className="py-3 px-3.5 text-[12px] text-[#737373] min-w-[260px] leading-relaxed">
                             {getAspectRecommendation(r.dimension, r.avg_csi)}
                           </td>
                         </tr>
@@ -535,8 +535,8 @@ export default function HasilClient({ user }: { user: ClientUser }) {
 
       {/* Tabel Hasil Agregat per Unit/Level */}
       <div className="ui-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E6EEF5]">
-          <h2 className="text-[16px] font-semibold text-[#25313D]">
+        <div className="px-5 py-4 border-b border-[#EEEEEC]">
+          <h2 className="text-[16px] font-semibold text-[#191919]">
             Skor Agregat per Unit / Level (Ambang Kerahasiaan n ≥ {threshold})
           </h2>
           {suppressionNotice && (
@@ -545,7 +545,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] text-left">
-            <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
+            <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
               <tr>
                 <th className="py-2.5 px-3.5">Putaran</th>
                 <th className="py-2.5 px-3.5">Dimensi</th>
@@ -555,12 +555,12 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                 <th className="py-2.5 px-3.5">% Puas</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E6EEF5]">
+            <tbody className="divide-y divide-[#EEEEEC]">
               {results.filter((r) => r.unit_name || r.job_level).length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
-                    className="py-4 px-3.5 text-center text-[12px] text-[#64748B]"
+                    className="py-4 px-3.5 text-center text-[12px] text-[#737373]"
                   >
                     Belum ada data per unit/level yang diimpor.
                   </td>
@@ -570,16 +570,16 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                   .filter((r) => r.unit_name || r.job_level)
                   .sort((a, b) => (a.avg_csi ?? 999) - (b.avg_csi ?? 999))
                   .map((r) => (
-                  <tr key={r.id} className="hover:bg-[#F3F8FC] transition-colors">
-                    <td className="py-2.5 px-3.5 font-medium text-[12px] text-[#25313D]">
+                  <tr key={r.id} className="hover:bg-[#F7F7F5] transition-colors">
+                    <td className="py-2.5 px-3.5 font-medium text-[12px] text-[#191919]">
                       {r.round}
                     </td>
-                    <td className="py-2.5 px-3.5 font-medium text-[#25313D]">{r.dimension}</td>
-                    <td className="py-2.5 px-3.5 text-[12px] text-[#64748B]">
+                    <td className="py-2.5 px-3.5 font-medium text-[#191919]">{r.dimension}</td>
+                    <td className="py-2.5 px-3.5 text-[12px] text-[#737373]">
                       {r.unit_name || "Seluruh Yayasan"}
                       {r.job_level ? ` • ${r.job_level}` : ""}
                     </td>
-                    <td className="py-2.5 px-3.5 text-[12px] text-[#64748B] tabular-nums">{r.respondent_count}</td>
+                    <td className="py-2.5 px-3.5 text-[12px] text-[#737373] tabular-nums">{r.respondent_count}</td>
                     {r.suppressed ? (
                       <td
                         colSpan={2}
@@ -589,10 +589,10 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                       </td>
                     ) : (
                       <>
-                        <td className="py-2.5 px-3.5 font-semibold text-[#25313D] tabular-nums">
+                        <td className="py-2.5 px-3.5 font-semibold text-[#191919] tabular-nums">
                           {r.avg_csi !== null ? `${r.avg_csi}%` : "-"}
                         </td>
-                        <td className="py-2.5 px-3.5 font-medium text-[#25313D] tabular-nums">
+                        <td className="py-2.5 px-3.5 font-medium text-[#191919] tabular-nums">
                           {r.satisfied_pct !== null ? `${r.satisfied_pct}%` : "-"}
                         </td>
                       </>
@@ -611,7 +611,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
           onSubmit={handleAddIssue}
           className="ui-card p-5 space-y-4"
         >
-          <h2 className="text-[14px] font-semibold text-[#25313D]">
+          <h2 className="text-[14px] font-semibold text-[#191919]">
             Tambah Masalah Prioritas &amp; Rencana Intervensi
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -637,7 +637,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
               onChange={(e) => setRootCause(e.target.value)}
               className="ui-input px-3 py-2 text-[13px]"
             />
-            <div className="flex items-center gap-3 px-3 py-2 border border-[#DCE6EE] rounded-[9px] text-[12px] text-[#25313D]">
+            <div className="flex items-center gap-3 px-3 py-2 border border-[#E7E7E5] rounded-[7px] text-[12px] text-[#191919]">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -704,7 +704,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
               className="ui-input px-3 py-2 text-[13px]"
             />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-[12px] text-[#64748B]">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-[12px] text-[#737373]">
             <label>
               Dampak (1-5)
               <input
@@ -761,7 +761,7 @@ export default function HasilClient({ user }: { user: ClientUser }) {
               />
             </label>
           </div>
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E6EEF5]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#EEEEEC]">
             <button
               type="button"
               onClick={() => setShowAddIssue(false)}
@@ -781,19 +781,19 @@ export default function HasilClient({ user }: { user: ClientUser }) {
 
       {/* Daftar Masalah Prioritas */}
       <div className="ui-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E6EEF5] flex items-center justify-between">
-          <h2 className="text-[16px] font-semibold text-[#25313D]">
+        <div className="px-5 py-4 border-b border-[#EEEEEC] flex items-center justify-between">
+          <h2 className="text-[16px] font-semibold text-[#191919]">
             Daftar Masalah Prioritas &amp; Rencana Intervensi ({issues.length})
           </h2>
           {fgdSessions.length > 0 && (
-            <span className="text-[12px] text-[#64748B] tabular-nums">
+            <span className="text-[12px] text-[#737373] tabular-nums">
               Tersedia {fgdSessions.length} sesi FGD
             </span>
           )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] text-left">
-            <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
+            <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
               <tr>
                 <th className="py-2.5 px-3.5">Masalah &amp; Bukti</th>
                 <th className="py-2.5 px-3.5">Akar Masalah / Hipotesis</th>
@@ -803,30 +803,30 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                 <th className="py-2.5 px-3.5">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E6EEF5]">
+            <tbody className="divide-y divide-[#EEEEEC]">
               {issues.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
-                    className="py-4 px-3.5 text-center text-[12px] text-[#64748B]"
+                    className="py-4 px-3.5 text-center text-[12px] text-[#737373]"
                   >
                     Belum ada Masalah Prioritas yang dicatat.
                   </td>
                 </tr>
               ) : (
                 issues.map((iss) => (
-                  <tr key={iss.id} className="hover:bg-[#F3F8FC] transition-colors">
+                  <tr key={iss.id} className="hover:bg-[#F7F7F5] transition-colors">
                     <td className="py-3 px-3.5 min-w-[200px]">
-                      <p className="font-medium text-[#25313D]">
+                      <p className="font-medium text-[#191919]">
                         {iss.problem_statement}
                       </p>
-                      <p className="text-[12px] text-[#64748B] mt-0.5">
+                      <p className="text-[12px] text-[#737373] mt-0.5">
                         Bukti: {iss.evidence || "-"}
                       </p>
                     </td>
                     <td className="py-3 px-3.5 text-[12px]">
                       <span
-                        className={`inline-block mb-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                        className={`inline-block mb-1 px-2 py-0.5 rounded-[5px] text-[10px] font-medium ${
                           iss.is_hypothesis
                             ? "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
                             : "bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9]"
@@ -834,28 +834,28 @@ export default function HasilClient({ user }: { user: ClientUser }) {
                       >
                         {iss.is_hypothesis ? "HIPOTESIS" : "TERVERIFIKASI"}
                       </span>
-                      <p className="text-[#25313D]">{iss.root_cause || "-"}</p>
+                      <p className="text-[#191919]">{iss.root_cause || "-"}</p>
                     </td>
                     <td className="py-3 px-3.5 text-[12px] tabular-nums">
-                      <span className="font-semibold text-[#25313D]">{iss.priority_level}</span>
-                      <div className="text-[#64748B] mt-0.5">
+                      <span className="font-semibold text-[#191919]">{iss.priority_level}</span>
+                      <div className="text-[#737373] mt-0.5">
                         {iss.impact_score}/{iss.urgency_score}/{iss.cost_score}/
                         {iss.risk_score}/{iss.feasibility_score}
                       </div>
                     </td>
                     <td className="py-3 px-3.5 text-[12px]">
-                      <p className="font-medium text-[#25313D]">
+                      <p className="font-medium text-[#191919]">
                         {iss.intervention_plan || "-"}
                       </p>
-                      <p className="text-[#64748B] mt-0.5">
+                      <p className="text-[#737373] mt-0.5">
                         {iss.pic} • {iss.schedule}
                       </p>
                     </td>
-                    <td className="py-3 px-3.5 text-[12px] text-[#64748B]">
+                    <td className="py-3 px-3.5 text-[12px] text-[#737373]">
                       <div>Output: {iss.output_target || "-"}</div>
                       <div>Indikator: {iss.outcome_indicator || "-"}</div>
                     </td>
-                    <td className="py-3 px-3.5 text-[12px] font-medium text-[#25313D]">
+                    <td className="py-3 px-3.5 text-[12px] font-medium text-[#191919]">
                       {iss.status}
                     </td>
                   </tr>
