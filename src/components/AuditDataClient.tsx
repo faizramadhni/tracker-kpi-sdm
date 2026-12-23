@@ -84,10 +84,10 @@ export default function AuditDataClient() {
         <div className="flex items-start gap-3">
           <ShieldAlert className="w-5 h-5 text-[#9B2C2C] mt-0.5 shrink-0" />
           <div>
-            <h1 className="text-[18px] font-semibold text-[#191919]">
+            <h1 className="text-[18px] font-semibold text-[#25313D]">
               Layar Audit Data Internal (Data Penuh Termasuk N &lt; 5)
             </h1>
-            <p className="text-[12px] text-[#737373] mt-1">
+            <p className="text-[12px] text-[#64748B] mt-1">
               Khusus <strong>SUPER_ADMIN</strong> dan <strong>ADMIN</strong>. Data penuh tidak dikirim ke browser sebelum Anda mengisi alasan yang tercatat di Audit Log. Ekspor dan penyalinan dinonaktifkan.
             </p>
           </div>
@@ -97,7 +97,7 @@ export default function AuditDataClient() {
       <form onSubmit={handleOpenAudit} className="ui-card p-5 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="md:col-span-2">
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Alasan Pembukaan Audit Data (Wajib, min. 5 karakter)
             </label>
             <input
@@ -111,7 +111,7 @@ export default function AuditDataClient() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              <label className="block text-[12px] font-medium text-[#25313D] mb-1">
                 Putaran
               </label>
               <select
@@ -125,7 +125,7 @@ export default function AuditDataClient() {
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-[#191919] mb-1">
+              <label className="block text-[12px] font-medium text-[#25313D] mb-1">
                 Filter Level
               </label>
               <input
@@ -162,7 +162,7 @@ export default function AuditDataClient() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] text-left">
-              <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
+              <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
                 <tr>
                   <th className="py-2.5 px-3.5">Putaran</th>
                   <th className="py-2.5 px-3.5">Unit Kerja</th>
@@ -173,12 +173,12 @@ export default function AuditDataClient() {
                   <th className="py-2.5 px-3.5 text-right">% Puas</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEEEEC]">
+              <tbody className="divide-y divide-[#E6EEF5]">
                 {rows.map((r) => (
                   <tr
                     key={r.id}
                     className={
-                      r.respondent_count < 5 ? "bg-[#FAF4E8]" : "hover:bg-[#F7F7F5]"
+                      r.respondent_count < 5 ? "bg-[#FAF4E8]" : "hover:bg-[#F3F8FC]"
                     }
                   >
                     <td className="py-2.5 px-3.5">{r.round}</td>
@@ -205,10 +205,10 @@ export default function AuditDataClient() {
       <div className="ui-card p-5 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-[14px] font-semibold text-[#191919]">
+            <h2 className="text-[14px] font-semibold text-[#25313D]">
               Rekonsiliasi Baca-Saja (T3): Agregat vs Pegawai Terisi
             </h2>
-            <p className="text-[12px] text-[#737373]">
+            <p className="text-[12px] text-[#64748B]">
               Membandingkan jumlah responden baris &quot;Keseluruhan&quot; dengan jumlah pegawai aktif berstatus survey_p1_filled = 1 (tanpa nama/email).
             </p>
           </div>
@@ -224,22 +224,22 @@ export default function AuditDataClient() {
           <p className="text-[12px] text-[#9B2C2C]">{reconcileErr}</p>
         )}
         {reconcileData && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px] bg-[#FAFAF9] p-3.5 rounded border border-[#E5E5E0]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px] bg-[#F3F8FC] p-3.5 rounded border border-[#E5E5E0]">
             <div>
-              <span className="text-[#737373] block">Agregat &quot;Keseluruhan&quot;</span>
-              <strong className="text-[15px] text-[#191919] tabular-nums">
+              <span className="text-[#64748B] block">Agregat &quot;Keseluruhan&quot;</span>
+              <strong className="text-[15px] text-[#25313D] tabular-nums">
                 {String(reconcileData.aggregateOverallN ?? "belum tersedia")}
               </strong>
             </div>
             <div>
-              <span className="text-[#737373] block">Pegawai survey_p1_filled = 1</span>
-              <strong className="text-[15px] text-[#191919] tabular-nums">
+              <span className="text-[#64748B] block">Pegawai survey_p1_filled = 1</span>
+              <strong className="text-[15px] text-[#25313D] tabular-nums">
                 {String(reconcileData.employeesP1FilledCount ?? "belum tersedia")}
               </strong>
             </div>
             <div>
-              <span className="text-[#737373] block">Selisih</span>
-              <strong className="text-[15px] text-[#191919] tabular-nums">
+              <span className="text-[#64748B] block">Selisih</span>
+              <strong className="text-[15px] text-[#25313D] tabular-nums">
                 {String(reconcileData.difference ?? 0)}
               </strong>
             </div>

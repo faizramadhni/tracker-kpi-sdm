@@ -130,7 +130,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
 
   if (loading) {
     return (
-      <div className="ui-card p-6 text-[13px] text-[#737373]">
+      <div className="ui-card p-6 text-[13px] text-[#64748B]">
         Memuat status Gerbang Keputusan...
       </div>
     );
@@ -170,17 +170,17 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div className="pb-5 border-b border-[#E7E7E5]">
-        <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
+      <div className="pb-5 border-b border-[#DCE6EE]">
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
           Gerbang Keputusan (Decision Gates A–D)
         </h1>
-        <p className="text-[13px] text-[#737373] mt-1">
+        <p className="text-[13px] text-[#64748B] mt-1">
           Pengendali prasyarat sebelum analisis hasil, FGD, intervensi, dan laporan akhir dapat dibuka. Persetujuan gerbang hanya dapat dilakukan oleh Admin (Kepala Bidang SDM).
         </p>
       </div>
 
       {savingMsg && (
-        <div className="p-3 rounded-[8px] bg-[#EEF6F1] border border-[#D0E6D9] text-[13px] text-[#39835D] flex items-center gap-2 font-medium">
+        <div className="p-3 rounded-[10px] bg-[#EEF6F1] border border-[#D0E6D9] text-[13px] text-[#39835D] flex items-center gap-2 font-medium">
           <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{savingMsg}</span>
         </div>
@@ -188,35 +188,35 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
 
       {/* Matriks Penguncian Modul */}
       <div className="ui-card p-5">
-        <h2 className="text-[16px] font-semibold text-[#191919] pb-3 mb-4 border-b border-[#EEEEEC]">
+        <h2 className="text-[16px] font-semibold text-[#25313D] pb-3 mb-4 border-b border-[#E6EEF5]">
           Status Penguncian Modul Terkait
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {moduleLocks.map((m, idx) => (
             <div
               key={idx}
-              className={`p-4 rounded-[8px] border ${
+              className={`p-4 rounded-[10px] border ${
                 m.unlocked
                   ? "bg-[#FFFFFF] border-[#D0E6D9]"
-                  : "bg-[#F7F7F5] border-[#E7E7E5]"
+                  : "bg-[#F3F8FC] border-[#DCE6EE]"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-medium text-[#191919]">
+                <span className="text-[13px] font-medium text-[#25313D]">
                   {m.name}
                 </span>
                 {m.unlocked ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9] shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9] shrink-0">
                     <Unlock className="w-3 h-3" strokeWidth={1.75} /> Terbuka
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] shrink-0">
                     <Lock className="w-3 h-3" strokeWidth={1.75} /> Terkunci
                   </span>
                 )}
               </div>
-              <p className="text-[12px] text-[#737373] mt-1.5">
-                Prasyarat: <span className="font-medium text-[#191919]">{m.req}</span>
+              <p className="text-[12px] text-[#64748B] mt-1.5">
+                Prasyarat: <span className="font-medium text-[#25313D]">{m.req}</span>
               </p>
               {!m.unlocked && (
                 <p className="text-[12px] text-[#B98535] mt-1 font-medium">
@@ -241,14 +241,14 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2.5">
-                    <span className="px-2 py-0.5 rounded-[5px] text-[11px] font-semibold bg-[#292929] text-white">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#4089B8] text-white">
                       Gerbang {g.code}
                     </span>
-                    <h3 className="text-[15px] font-semibold text-[#191919]">
+                    <h3 className="text-[15px] font-semibold text-[#25313D]">
                       {g.title}
                     </h3>
                   </div>
-                  <p className="text-[13px] text-[#737373] mt-1.5 leading-relaxed">
+                  <p className="text-[13px] text-[#64748B] mt-1.5 leading-relaxed">
                     {g.description}
                   </p>
                   {g.approved_by && (
@@ -262,7 +262,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 </div>
 
                 <span
-                  className={`px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium shrink-0 self-start ${
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 self-start ${
                     ok
                       ? "bg-[#EEF6F1] text-[#39835D] border border-[#D0E6D9]"
                       : "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
@@ -272,9 +272,9 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 </span>
               </div>
 
-              <div className="mt-4 pt-4 border-t border-[#EEEEEC] grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div className="mt-4 pt-4 border-t border-[#E6EEF5] grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[12px] font-medium text-[#737373] mb-1">
+                  <label className="block text-[12px] font-medium text-[#64748B] mb-1">
                     Tautan Bukti / Dokumen Persetujuan
                   </label>
                   <input
@@ -288,11 +288,11 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                       })
                     }
                     placeholder="https://... atau nomor surat keputusan"
-                    className="ui-input px-3 py-1.5 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+                    className="ui-input px-3 py-1.5 text-[13px] disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-medium text-[#737373] mb-1">
+                  <label className="block text-[12px] font-medium text-[#64748B] mb-1">
                     Catatan Verifikasi
                   </label>
                   <input
@@ -306,7 +306,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                       })
                     }
                     placeholder="Catatan persetujuan / prasyarat"
-                    className="ui-input px-3 py-1.5 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+                    className="ui-input px-3 py-1.5 text-[13px] disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
                   />
                 </div>
               </div>
@@ -335,16 +335,16 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
         onSubmit={handleSaveSettings}
         className="ui-card p-5 space-y-4"
       >
-        <div className="flex items-center gap-2 pb-3 border-b border-[#EEEEEC]">
-          <Settings className="w-4 h-4 text-[#292929]" strokeWidth={1.75} />
-          <h2 className="text-[16px] font-semibold text-[#191919]">
+        <div className="flex items-center gap-2 pb-3 border-b border-[#E6EEF5]">
+          <Settings className="w-4 h-4 text-[#4089B8]" strokeWidth={1.75} />
+          <h2 className="text-[16px] font-semibold text-[#25313D]">
             Pengaturan Definisi KPI &amp; Ambang Kerahasiaan
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Definisi Resmi &quot;Puas&quot; (Menunggu Kabid SDM &amp; Ketua Yayasan)
             </label>
             <select
@@ -356,7 +356,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                   kpi_satisfied_definition: e.target.value,
                 })
               }
-              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             >
               <option value="">-- Belum Ditetapkan --</option>
               <option value="PROPORTION">
@@ -366,7 +366,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Ambang CSI Minimum Puas (misal: 80)
             </label>
             <input
@@ -377,12 +377,12 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 setSettings({ ...settings, kpi_csi_threshold: e.target.value })
               }
               placeholder="Kosongkan jika belum ditetapkan"
-              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Ambang Pelaporan Minimum Responden per Unit (n)
             </label>
             <input
@@ -396,7 +396,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                   min_respondent_threshold: e.target.value,
                 })
               }
-              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             />
             {settings.min_respondent_threshold !== undefined &&
               settings.min_respondent_threshold !== "" &&
@@ -408,7 +408,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Target Response Rate Survei (%)
             </label>
             <input
@@ -424,12 +424,12 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 })
               }
               placeholder="Kosong sampai ditetapkan Admin"
-              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Minimum Response Rate Valid Laporan (%)
             </label>
             <input
@@ -445,12 +445,12 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 })
               }
               placeholder="Usulan: 70 (kosong = BELUM DITETAPKAN)"
-              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Tanggal Target Survei Putaran 2
             </label>
             <input
@@ -460,12 +460,12 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
               onChange={(e) =>
                 setSettings({ ...settings, survey_p2_date: e.target.value })
               }
-              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] tabular-nums disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Persetujuan Definisi (Nama, Tanggal)
             </label>
             <input
@@ -479,12 +479,12 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 })
               }
               placeholder="Mis. Kepala Bidang SDM, 15 Des 2026"
-              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Persetujuan Pemetaan Tema FGD (Nama, Tanggal)
             </label>
             <input
@@ -498,12 +498,12 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 })
               }
               placeholder="Mis. Kepala Bidang SDM, 15 Des 2026"
-              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Versi &amp; Status Laporan Kebijakan HC/OD
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -515,7 +515,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                   setSettings({ ...settings, report_version: e.target.value })
                 }
                 placeholder="v1.0"
-                className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+                className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
               />
               <select
                 disabled={!isAdmin}
@@ -523,7 +523,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
                 onChange={(e) =>
                   setSettings({ ...settings, report_status: e.target.value })
                 }
-                className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+                className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
               >
                 <option value="Draf">Draf</option>
                 <option value="Ditinjau">Ditinjau</option>
@@ -533,7 +533,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-[#191919] mb-1">
+            <label className="block text-[12px] font-medium text-[#25313D] mb-1">
               Mode Data FGD
             </label>
             <select
@@ -542,7 +542,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
               onChange={(e) =>
                 setSettings({ ...settings, fgd_data_mode: e.target.value })
               }
-              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F7F7F5] disabled:text-[#737373]"
+              className="ui-input px-3 py-2 text-[13px] disabled:bg-[#F3F8FC] disabled:text-[#64748B]"
             >
               <option value="SIMULASI">SIMULASI (Watermark aktif)</option>
               <option value="REAL">NYATA (Mengikuti flag per sesi)</option>
@@ -551,7 +551,7 @@ export default function GerbangClient({ user }: { user: ClientUser }) {
         </div>
 
         {isAdmin && (
-          <div className="flex justify-end pt-2 border-t border-[#EEEEEC]">
+          <div className="flex justify-end pt-2 border-t border-[#E6EEF5]">
             <button
               type="submit"
               className="ui-btn-primary px-4 py-2 text-[12px]"
