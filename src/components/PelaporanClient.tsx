@@ -145,12 +145,12 @@ export default function PelaporanClient() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#E7E7E5]">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#DCE6EE]">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
             Pelaporan Standar KPI SDM-CUS-002
           </h1>
-          <p className="text-[13px] text-[#737373] mt-1">
+          <p className="text-[13px] text-[#64748B] mt-1">
             Kerangka laporan otomatis 10 bagian sesuai standar Yayasan Dar el-Iman dengan ekspor ke PDF dan DOCX.
           </p>
         </div>
@@ -176,7 +176,7 @@ export default function PelaporanClient() {
       </div>
 
       <div
-        className={`p-3.5 rounded-[8px] border text-[12px] flex items-center gap-2 ${
+        className={`p-3.5 rounded-[10px] border text-[12px] flex items-center gap-2 ${
           findingsUnlocked
             ? "bg-[#EEF6F1] border-[#D0E6D9] text-[#39835D]"
             : "bg-[#FAF4E8] border-[#EDE0C2] text-[#B98535]"
@@ -203,7 +203,7 @@ export default function PelaporanClient() {
       </div>
 
       {loading ? (
-        <div className="ui-card p-6 text-[13px] text-[#737373]">
+        <div className="ui-card p-6 text-[13px] text-[#64748B]">
           Menyusun kerangka laporan...
         </div>
       ) : (
@@ -211,23 +211,23 @@ export default function PelaporanClient() {
           {sections.map((sec, idx) => (
             <div
               key={idx}
-              className={`rounded-[10px] border p-5 ${
+              className={`rounded-[12px] border p-5 ${
                 sec.locked
                   ? "border-[#EDE0C2] bg-[#FAF4E8]/30"
-                  : "border-[#E7E7E5] bg-[#FFFFFF]"
+                  : "border-[#DCE6EE] bg-[#FFFFFF]"
               }`}
             >
-              <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#EEEEEC]">
-                <h2 className="text-[15px] font-semibold text-[#191919]">
+              <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#E6EEF5]">
+                <h2 className="text-[15px] font-semibold text-[#25313D]">
                   {sec.title}
                 </h2>
                 {sec.locked && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2] shrink-0">
                     <Lock className="w-3 h-3" strokeWidth={1.75} /> Terkunci
                   </span>
                 )}
               </div>
-              <pre className="whitespace-pre-wrap font-sans text-[13px] text-[#737373] leading-relaxed">
+              <pre className="whitespace-pre-wrap font-sans text-[13px] text-[#64748B] leading-relaxed">
                 {sec.content}
               </pre>
             </div>

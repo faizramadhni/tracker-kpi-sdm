@@ -115,12 +115,12 @@ export default function AuditLogClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#E7E7E5]">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#DCE6EE]">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
             Log Aktivitas &amp; Manajemen Pengguna
           </h1>
-          <p className="text-[13px] text-[#737373] mt-1">
+          <p className="text-[13px] text-[#64748B] mt-1">
             Catatan seluruh perubahan data, persetujuan, dan akses sistem.
           </p>
         </div>
@@ -135,9 +135,9 @@ export default function AuditLogClient({
 
       {(currentUser.role === "ADMIN" || currentUser.role === "SUPER_ADMIN") && (
         <div className="ui-card overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#EEEEEC] flex items-center justify-between gap-3">
-            <h2 className="text-[16px] font-semibold text-[#191919] flex items-center gap-2">
-              <Shield className="w-4 h-4 text-[#737373]" strokeWidth={1.75} />
+          <div className="px-5 py-4 border-b border-[#E6EEF5] flex items-center justify-between gap-3">
+            <h2 className="text-[16px] font-semibold text-[#25313D] flex items-center gap-2">
+              <Shield className="w-4 h-4 text-[#64748B]" strokeWidth={1.75} />
               Daftar Pengguna Sistem (Khusus Admin)
             </h2>
             <button
@@ -152,10 +152,10 @@ export default function AuditLogClient({
           {showAddUser && (
             <form
               onSubmit={handleAddUser}
-              className="p-5 bg-[#F7F7F5] border-b border-[#E7E7E5] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+              className="p-5 bg-[#F3F8FC] border-b border-[#DCE6EE] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
             >
               {formMsg && (
-                <div className="sm:col-span-2 lg:col-span-3 text-[12px] text-[#C45353] bg-[#FBF0F0] p-2.5 rounded-[7px] border border-[#EED3D3]">
+                <div className="sm:col-span-2 lg:col-span-3 text-[12px] text-[#C45353] bg-[#FBF0F0] p-2.5 rounded-[9px] border border-[#EED3D3]">
                   {formMsg}
                 </div>
               )}
@@ -216,7 +216,7 @@ export default function AuditLogClient({
 
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] text-left">
-              <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
+              <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
                 <tr>
                   <th className="py-2.5 px-3.5">NIY / Username</th>
                   <th className="py-2.5 px-3.5">Nama</th>
@@ -225,7 +225,7 @@ export default function AuditLogClient({
                   <th className="py-2.5 px-3.5">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEEEEC]">
+              <tbody className="divide-y divide-[#E6EEF5]">
                 {users.map((u) => {
                   const isSelf = u.id === currentUser.userId;
                   const canEditRow =
@@ -233,9 +233,9 @@ export default function AuditLogClient({
                     (u.role !== "SUPER_ADMIN" ||
                       currentUser.role === "SUPER_ADMIN");
                   return (
-                    <tr key={u.id} className="hover:bg-[#F7F7F5] transition-colors">
-                      <td className="py-2.5 px-3.5 font-mono text-[12px] text-[#737373]">{u.username}</td>
-                      <td className="py-2.5 px-3.5 font-medium text-[#191919]">{u.name}</td>
+                    <tr key={u.id} className="hover:bg-[#F3F8FC] transition-colors">
+                      <td className="py-2.5 px-3.5 font-mono text-[12px] text-[#64748B]">{u.username}</td>
+                      <td className="py-2.5 px-3.5 font-medium text-[#25313D]">{u.name}</td>
                       <td className="py-2.5 px-3.5">
                         {canEditRow ? (
                           <select
@@ -255,12 +255,12 @@ export default function AuditLogClient({
                             <option value="VISITOR">VISITOR</option>
                           </select>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-[5px] text-[11px] bg-[#EBEBE9] text-[#191919] font-medium">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] bg-[#E5EFF6] text-[#25313D] font-medium">
                             {u.role}
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3.5 text-[12px] text-[#737373]">{u.job_title}</td>
+                      <td className="py-2.5 px-3.5 text-[12px] text-[#64748B]">{u.job_title}</td>
                       <td className="py-2.5 px-3.5">
                         {canEditRow ? (
                           <button
@@ -270,7 +270,7 @@ export default function AuditLogClient({
                                 is_active: u.is_active ? 0 : 1,
                               })
                             }
-                            className={`px-2.5 py-0.5 rounded-[5px] text-[11px] font-medium cursor-pointer border ${
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium cursor-pointer border ${
                               u.is_active
                                 ? "bg-[#EEF6F1] text-[#39835D] border-[#D0E6D9]"
                                 : "bg-[#FBF0F0] text-[#C45353] border-[#EED3D3]"
@@ -298,17 +298,17 @@ export default function AuditLogClient({
       )}
 
       <div className="ui-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#EEEEEC]">
-          <h2 className="text-[16px] font-semibold text-[#191919]">
+        <div className="px-5 py-4 border-b border-[#E6EEF5]">
+          <h2 className="text-[16px] font-semibold text-[#25313D]">
             Riwayat Audit Log Terbaru
           </h2>
         </div>
         {loading ? (
-          <p className="p-5 text-[13px] text-[#737373]">Memuat catatan audit...</p>
+          <p className="p-5 text-[13px] text-[#64748B]">Memuat catatan audit...</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] text-left">
-              <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
+              <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
                 <tr>
                   <th className="py-2.5 px-3.5">Waktu (UTC)</th>
                   <th className="py-2.5 px-3.5">Pengguna</th>
@@ -318,30 +318,30 @@ export default function AuditLogClient({
                   <th className="py-2.5 px-3.5">Alasan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEEEEC]">
+              <tbody className="divide-y divide-[#E6EEF5]">
                 {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#F7F7F5] transition-colors">
-                    <td className="py-2.5 px-3.5 text-[12px] text-[#737373] whitespace-nowrap tabular-nums">
+                  <tr key={log.id} className="hover:bg-[#F3F8FC] transition-colors">
+                    <td className="py-2.5 px-3.5 text-[12px] text-[#64748B] whitespace-nowrap tabular-nums">
                       {log.created_at}
                     </td>
                     <td className="py-2.5 px-3.5">
-                      <div className="font-medium text-[#191919] text-[12px]">
+                      <div className="font-medium text-[#25313D] text-[12px]">
                         {log.user_name}
                       </div>
-                      <div className="text-[11px] text-[#737373]">
+                      <div className="text-[11px] text-[#64748B]">
                         {log.user_role}
                       </div>
                     </td>
                     <td className="py-2.5 px-3.5">
-                      <span className="px-2 py-0.5 rounded-[5px] text-[11px] font-medium bg-[#EBEBE9] text-[#191919]">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E5EFF6] text-[#25313D]">
                         {log.action}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3.5 text-[12px] text-[#737373]">
+                    <td className="py-2.5 px-3.5 text-[12px] text-[#64748B]">
                       {log.entity_type}
                     </td>
-                    <td className="py-2.5 px-3.5 text-[#191919] text-[12px]">{log.summary}</td>
-                    <td className="py-2.5 px-3.5 text-[12px] text-[#737373]">
+                    <td className="py-2.5 px-3.5 text-[#25313D] text-[12px]">{log.summary}</td>
+                    <td className="py-2.5 px-3.5 text-[12px] text-[#64748B]">
                       {log.reason || "-"}
                     </td>
                   </tr>

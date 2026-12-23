@@ -84,16 +84,16 @@ export default function FgdProtocolTab({
       <div className="ui-card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
-            <h2 className="text-[15px] font-semibold text-[#191919]">
+            <BookOpen className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
+            <h2 className="text-[15px] font-semibold text-[#25313D]">
               Instruksi Kerja Pelaksanaan FGD (SDM-CUS-002)
             </h2>
           </div>
-          <p className="text-[12px] text-[#737373] mt-1">
+          <p className="text-[12px] text-[#64748B] mt-1">
             {configs.meta?.sumber || "Instruksi Kerja Pelaksanaan FGD + Lampiran D"}
           </p>
         </div>
-        <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] text-[11px] font-medium bg-[#F7F7F5] border border-[#E7E7E5] text-[#191919] shrink-0">
+        <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] text-[11px] font-medium bg-[#F3F8FC] border border-[#DCE6EE] text-[#25313D] shrink-0">
           Durasi Standar: 120 Menit
         </span>
       </div>
@@ -101,17 +101,17 @@ export default function FgdProtocolTab({
       {/* Alur Sesi 120 Menit */}
       <div className="ui-card p-5 space-y-3">
         <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
-          <h3 className="text-[14px] font-semibold text-[#191919]">
+          <Clock className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
+          <h3 className="text-[14px] font-semibold text-[#25313D]">
             Alur Sesi FGD (120 Menit)
           </h3>
         </div>
-        <p className="text-[12px] text-[#737373]">
+        <p className="text-[12px] text-[#64748B]">
           Peserta menulis secara individu di awal sesi (tanpa pekerjaan rumah dan tanpa nama) untuk mencegah <em>groupthink</em> dan dominasi peserta vokal.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-[12px] text-left">
-            <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] uppercase tracking-wider border-b border-[#E7E7E5]">
+            <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] uppercase tracking-wider border-b border-[#DCE6EE]">
               <tr>
                 <th className="py-2 px-3">Tahap</th>
                 <th className="py-2 px-3">Menit</th>
@@ -119,19 +119,19 @@ export default function FgdProtocolTab({
                 <th className="py-2 px-3">Kegiatan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEEEEC]">
+            <tbody className="divide-y divide-[#E6EEF5]">
               {phases.map((p) => (
-                <tr key={p.code} className="hover:bg-[#F7F7F5] transition-colors">
-                  <td className="py-2 px-3 font-medium text-[#191919] tabular-nums">
+                <tr key={p.code} className="hover:bg-[#F3F8FC] transition-colors">
+                  <td className="py-2 px-3 font-medium text-[#25313D] tabular-nums">
                     {p.order}
                   </td>
-                  <td className="py-2 px-3 font-medium text-[#191919] whitespace-nowrap tabular-nums">
+                  <td className="py-2 px-3 font-medium text-[#25313D] whitespace-nowrap tabular-nums">
                     {p.start}–{p.end}
                   </td>
-                  <td className="py-2 px-3 font-mono text-[11px] text-[#737373]">
+                  <td className="py-2 px-3 font-mono text-[11px] text-[#64748B]">
                     {p.code}
                   </td>
-                  <td className="py-2 px-3 text-[#191919]">{p.title}</td>
+                  <td className="py-2 px-3 text-[#25313D]">{p.title}</td>
                 </tr>
               ))}
             </tbody>
@@ -143,7 +143,7 @@ export default function FgdProtocolTab({
       {script && (
         <div className="ui-card p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-semibold text-[#191919]">
+            <h3 className="text-[14px] font-semibold text-[#25313D]">
               Skrip Pembukaan Fasilitator
             </h3>
             <button
@@ -164,7 +164,7 @@ export default function FgdProtocolTab({
               )}
             </button>
           </div>
-          <blockquote className="p-3.5 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5] text-[12px] text-[#191919] leading-relaxed">
+          <blockquote className="p-3.5 rounded-[10px] bg-[#F3F8FC] border border-[#DCE6EE] text-[12px] text-[#25313D] leading-relaxed">
             {script}
           </blockquote>
         </div>
@@ -174,12 +174,12 @@ export default function FgdProtocolTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="ui-card p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
-            <h3 className="text-[14px] font-semibold text-[#191919]">
+            <ShieldCheck className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
+            <h3 className="text-[14px] font-semibold text-[#25313D]">
               Prinsip Etik &amp; Tata Tertib ({rules.length})
             </h3>
           </div>
-          <ol className="list-decimal pl-4 space-y-1.5 text-[12px] text-[#191919] leading-relaxed">
+          <ol className="list-decimal pl-4 space-y-1.5 text-[12px] text-[#25313D] leading-relaxed">
             {rules.map((r, i) => (
               <li key={i}>{r}</li>
             ))}
@@ -190,8 +190,8 @@ export default function FgdProtocolTab({
           {/* Peran Pelaksana */}
           <div className="ui-card p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
-              <h3 className="text-[14px] font-semibold text-[#191919]">
+              <Users className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
+              <h3 className="text-[14px] font-semibold text-[#25313D]">
                 Peran &amp; Batasan Pelaksana
               </h3>
             </div>
@@ -199,26 +199,26 @@ export default function FgdProtocolTab({
               {roles.map((role) => (
                 <div
                   key={role.code}
-                  className="p-3 rounded-[8px] border border-[#E7E7E5] bg-[#F7F7F5]"
+                  className="p-3 rounded-[10px] border border-[#DCE6EE] bg-[#F3F8FC]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[12px] font-semibold text-[#191919]">
+                    <span className="text-[12px] font-semibold text-[#25313D]">
                       {role.code.replace(/_/g, " ")}
                     </span>
                     {role.who_suggested && (
-                      <span className="text-[11px] text-[#737373]">
+                      <span className="text-[11px] text-[#64748B]">
                         Usulan: {role.who_suggested}
                       </span>
                     )}
                     {role.optional && (
-                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#E7E7E5] text-[#737373]">
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#DCE6EE] text-[#64748B]">
                         Opsional
                       </span>
                     )}
                   </div>
-                  <p className="text-[12px] text-[#737373] mt-1">{role.duty}</p>
+                  <p className="text-[12px] text-[#64748B] mt-1">{role.duty}</p>
                   {role.constraints && role.constraints.length > 0 && (
-                    <p className="text-[11px] text-[#191919] mt-1">
+                    <p className="text-[11px] text-[#25313D] mt-1">
                       Syarat: {role.constraints.join(" • ")}
                     </p>
                   )}
@@ -232,7 +232,7 @@ export default function FgdProtocolTab({
             <div className="ui-card p-5 space-y-2.5">
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-[#B98535]" strokeWidth={1.75} />
-                <h3 className="text-[14px] font-semibold text-[#191919]">
+                <h3 className="text-[14px] font-semibold text-[#25313D]">
                   Pertanyaan yang Harus Dihindari
                 </h3>
               </div>
@@ -240,12 +240,12 @@ export default function FgdProtocolTab({
                 {forbidden.map((f, i) => (
                   <div
                     key={i}
-                    className="flex items-start justify-between gap-3 text-[12px] py-1.5 border-b border-[#EEEEEC] last:border-b-0"
+                    className="flex items-start justify-between gap-3 text-[12px] py-1.5 border-b border-[#E6EEF5] last:border-b-0"
                   >
                     <code className="text-[11px] px-1.5 py-0.5 rounded bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]">
                       &quot;{f.pattern}&quot;
                     </code>
-                    <span className="text-[#737373] text-right">{f.reason}</span>
+                    <span className="text-[#64748B] text-right">{f.reason}</span>
                   </div>
                 ))}
               </div>
@@ -257,28 +257,28 @@ export default function FgdProtocolTab({
       {/* Kalender Kerja & Ceklis Persiapan */}
       <div className="ui-card p-5 space-y-3">
         <div className="flex items-center gap-2">
-          <CheckSquare className="w-4 h-4 text-[#191919]" strokeWidth={1.75} />
-          <h3 className="text-[14px] font-semibold text-[#191919]">
+          <CheckSquare className="w-4 h-4 text-[#25313D]" strokeWidth={1.75} />
+          <h3 className="text-[14px] font-semibold text-[#25313D]">
             Kalender Kerja &amp; Ceklis Persiapan (H-14 s.d. H+7)
           </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[12px] text-left">
-            <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] uppercase tracking-wider border-b border-[#E7E7E5]">
+            <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] uppercase tracking-wider border-b border-[#DCE6EE]">
               <tr>
                 <th className="py-2 px-3">Waktu</th>
                 <th className="py-2 px-3">Kegiatan</th>
                 <th className="py-2 px-3">Bukti Pelaksanaan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEEEEC]">
+            <tbody className="divide-y divide-[#E6EEF5]">
               {checklist.map((c, i) => (
-                <tr key={i} className="hover:bg-[#F7F7F5] transition-colors">
-                  <td className="py-2 px-3 font-semibold text-[#191919] whitespace-nowrap">
+                <tr key={i} className="hover:bg-[#F3F8FC] transition-colors">
+                  <td className="py-2 px-3 font-semibold text-[#25313D] whitespace-nowrap">
                     {c.when}
                   </td>
-                  <td className="py-2 px-3 text-[#191919]">{c.item}</td>
-                  <td className="py-2 px-3 text-[#737373]">{c.evidence}</td>
+                  <td className="py-2 px-3 text-[#25313D]">{c.item}</td>
+                  <td className="py-2 px-3 text-[#64748B]">{c.evidence}</td>
                 </tr>
               ))}
             </tbody>
@@ -289,21 +289,21 @@ export default function FgdProtocolTab({
       {/* Aturan Analisis Pasca-FGD */}
       {analysis && (
         <div className="ui-card p-5 space-y-3">
-          <h3 className="text-[14px] font-semibold text-[#191919]">
+          <h3 className="text-[14px] font-semibold text-[#25313D]">
             Aturan Analisis &amp; Klasifikasi Temuan Pasca-FGD
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[12px]">
-            <div className="p-3 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5]">
-              <p className="font-semibold text-[#191919]">Tema Kuat</p>
-              <p className="text-[#737373] mt-1">{analysis.strong_theme}</p>
+            <div className="p-3 rounded-[10px] bg-[#F3F8FC] border border-[#DCE6EE]">
+              <p className="font-semibold text-[#25313D]">Tema Kuat</p>
+              <p className="text-[#64748B] mt-1">{analysis.strong_theme}</p>
             </div>
-            <div className="p-3 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5]">
-              <p className="font-semibold text-[#191919]">Tema Tunggal</p>
-              <p className="text-[#737373] mt-1">{analysis.single_theme}</p>
+            <div className="p-3 rounded-[10px] bg-[#F3F8FC] border border-[#DCE6EE]">
+              <p className="font-semibold text-[#25313D]">Tema Tunggal</p>
+              <p className="text-[#64748B] mt-1">{analysis.single_theme}</p>
             </div>
-            <div className="p-3 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5]">
-              <p className="font-semibold text-[#191919]">Satuan Pelaporan</p>
-              <p className="text-[#737373] mt-1">{analysis.frequency_unit}</p>
+            <div className="p-3 rounded-[10px] bg-[#F3F8FC] border border-[#DCE6EE]">
+              <p className="font-semibold text-[#25313D]">Satuan Pelaporan</p>
+              <p className="text-[#64748B] mt-1">{analysis.frequency_unit}</p>
             </div>
           </div>
           {analysis.classification && (
@@ -311,10 +311,10 @@ export default function FgdProtocolTab({
               {Object.entries(analysis.classification).map(([code, desc]) => (
                 <span
                   key={code}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[12px] bg-[#FFFFFF] border border-[#E7E7E5] text-[#191919]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[12px] bg-[#FFFFFF] border border-[#DCE6EE] text-[#25313D]"
                 >
                   <strong className="font-semibold">Golongan {code}:</strong>{" "}
-                  <span className="text-[#737373]">{desc}</span>
+                  <span className="text-[#64748B]">{desc}</span>
                 </span>
               ))}
             </div>

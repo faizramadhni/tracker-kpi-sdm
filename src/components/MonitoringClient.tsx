@@ -195,21 +195,21 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#E7E7E5]">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-[#DCE6EE]">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
+          <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
             Monitoring Survei (Agregat per Unit)
           </h1>
-          <p className="text-[13px] text-[#737373] mt-1">
+          <p className="text-[13px] text-[#64748B] mt-1">
             Pantau tingkat partisipasi per unit kerja, unit prioritas, dan log aksi dorongan tanpa data pribadi responden.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 text-[12px] bg-[#FFFFFF] border border-[#E7E7E5] px-3 py-1.5 rounded-[7px] text-[#737373] shrink-0">
-          <Calendar className="w-3.5 h-3.5 text-[#737373]" strokeWidth={1.75} />
+        <div className="inline-flex items-center gap-2 text-[12px] bg-[#FFFFFF] border border-[#DCE6EE] px-3 py-1.5 rounded-[9px] text-[#64748B] shrink-0">
+          <Calendar className="w-3.5 h-3.5 text-[#64748B]" strokeWidth={1.75} />
           <span>
             Penutupan Survei:{" "}
-            <strong className="font-medium text-[#191919] tabular-nums">
+            <strong className="font-medium text-[#25313D] tabular-nums">
               {settings.survey_close_date || "Belum ditetapkan"}
             </strong>
           </span>
@@ -219,37 +219,37 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
       {/* Ringkasan & Peringatan Target */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="ui-card p-5">
-          <p className="text-[12px] font-medium text-[#737373]">
+          <p className="text-[12px] font-medium text-[#64748B]">
             Total Partisipasi Agregat
           </p>
-          <p className="text-[26px] font-semibold text-[#191919] mt-2 tracking-tight tabular-nums leading-none">
+          <p className="text-[26px] font-semibold text-[#25313D] mt-2 tracking-tight tabular-nums leading-none">
             {totalResponded} / {totalInvited}
           </p>
-          <p className="text-[12px] text-[#737373] mt-2 tabular-nums">
-            Response rate total: <strong className="font-medium text-[#191919]">{totalRate}%</strong>
+          <p className="text-[12px] text-[#64748B] mt-2 tabular-nums">
+            Response rate total: <strong className="font-medium text-[#25313D]">{totalRate}%</strong>
           </p>
         </div>
 
         <div className="ui-card p-5">
-          <p className="text-[12px] font-medium text-[#737373]">
+          <p className="text-[12px] font-medium text-[#64748B]">
             Target Response Rate
           </p>
-          <p className="text-[26px] font-semibold text-[#191919] mt-2 tracking-tight tabular-nums leading-none">
+          <p className="text-[26px] font-semibold text-[#25313D] mt-2 tracking-tight tabular-nums leading-none">
             {targetRate !== null ? `${targetRate}%` : "Belum Ditetapkan"}
           </p>
-          <p className="text-[12px] text-[#737373] mt-2">
+          <p className="text-[12px] text-[#64748B] mt-2">
             Diatur oleh Admin pada menu Gerbang &amp; Pengaturan
           </p>
         </div>
 
         <div
-          className={`rounded-[10px] border p-5 ${
+          className={`rounded-[12px] border p-5 ${
             belowTarget
               ? "bg-[#FBF0F0] border-[#EED3D3]"
-              : "bg-[#FFFFFF] border-[#E7E7E5]"
+              : "bg-[#FFFFFF] border-[#DCE6EE]"
           }`}
         >
-          <p className="text-[12px] font-medium text-[#737373]">
+          <p className="text-[12px] font-medium text-[#64748B]">
             Status Peringatan Target
           </p>
           {belowTarget ? (
@@ -260,7 +260,7 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
               </div>
             </div>
           ) : (
-            <p className="text-[14px] font-medium text-[#191919] mt-2">
+            <p className="text-[14px] font-medium text-[#25313D] mt-2">
               {targetRate === null
                 ? "Menunggu penetapan target Admin"
                 : "Mencapai target response rate"}
@@ -270,20 +270,20 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
       </div>
 
       {msg && (
-        <div className="p-3 rounded-[8px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
+        <div className="p-3 rounded-[10px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
           {msg}
         </div>
       )}
 
       {/* Grafik Batang Response Rate per Unit */}
       <div className="ui-card p-5">
-        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#EEEEEC]">
-          <h2 className="text-[16px] font-semibold text-[#191919]">
+        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#E6EEF5]">
+          <h2 className="text-[16px] font-semibold text-[#25313D]">
             Grafik Response Rate per Unit Kerja
           </h2>
-          <div className="hidden sm:flex items-center gap-4 text-[11px] text-[#737373]">
+          <div className="hidden sm:flex items-center gap-4 text-[11px] text-[#64748B]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#292929]" /> ≥ 50%
+              <span className="w-2 h-2 rounded-full bg-[#4089B8]" /> ≥ 50%
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#B98535]" /> &lt; 50%
@@ -294,7 +294,7 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
           </div>
         </div>
         {loading ? (
-          <p className="text-[13px] text-[#737373]">Memuat data unit...</p>
+          <p className="text-[13px] text-[#64748B]">Memuat data unit...</p>
         ) : (
           <div className="space-y-3.5">
             {units.map((u) => {
@@ -305,20 +305,20 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
               return (
                 <div key={u.id} className="space-y-1.5">
                   <div className="flex justify-between text-[12px]">
-                    <span className="font-medium text-[#191919]">{u.name}</span>
-                    <span className="text-[#737373] tabular-nums">
+                    <span className="font-medium text-[#25313D]">{u.name}</span>
+                    <span className="text-[#64748B] tabular-nums">
                       {u.responded_count}/{u.invited_count}{" "}
-                      <span className="font-medium text-[#191919]">({rate}%)</span>
+                      <span className="font-medium text-[#25313D]">({rate}%)</span>
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-[#F0F0EE] rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[#E5EFF6]/70 rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         rate === 0
                           ? "bg-[#C45353]"
                           : rate < 50
                             ? "bg-[#B98535]"
-                            : "bg-[#292929]"
+                            : "bg-[#4089B8]"
                       }`}
                       style={{ width: `${Math.min(100, rate)}%` }}
                     />
@@ -337,11 +337,11 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
             onSubmit={handleManualSubmit}
             className="ui-card p-5 space-y-3.5"
           >
-            <h2 className="text-[14px] font-semibold text-[#191919]">
+            <h2 className="text-[14px] font-semibold text-[#25313D]">
               Update Manual Agregat per Unit
             </h2>
             <div>
-              <label className="block text-[12px] font-medium text-[#737373] mb-1">
+              <label className="block text-[12px] font-medium text-[#64748B] mb-1">
                 Unit Kerja
               </label>
               <select
@@ -358,7 +358,7 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[12px] font-medium text-[#737373] mb-1">
+                <label className="block text-[12px] font-medium text-[#64748B] mb-1">
                   Jumlah Undangan
                 </label>
                 <input
@@ -372,7 +372,7 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-medium text-[#737373] mb-1">
+                <label className="block text-[12px] font-medium text-[#64748B] mb-1">
                   Jumlah Respons
                 </label>
                 <input
@@ -395,16 +395,16 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
           </form>
 
           <div className="ui-card p-5 space-y-3.5">
-            <h2 className="text-[14px] font-semibold text-[#191919]">
+            <h2 className="text-[14px] font-semibold text-[#25313D]">
               Impor Excel / CSV Agregat atau Export SIMAK
             </h2>
-            <p className="text-[12px] text-[#737373] leading-relaxed">
-              Pilih <strong className="font-medium text-[#191919]">Impor Excel / CSV SIMAK</strong> untuk langsung
-              mengunggah hasil ekspor survei SIMAK format <code className="px-1 py-0.5 rounded bg-[#F7F7F5] text-[#191919]">.xlsx</code>,{" "}
-              <code className="px-1 py-0.5 rounded bg-[#F7F7F5] text-[#191919]">.xls</code>, atau{" "}
-              <code className="px-1 py-0.5 rounded bg-[#F7F7F5] text-[#191919]">.csv</code> (nama &amp; email
+            <p className="text-[12px] text-[#64748B] leading-relaxed">
+              Pilih <strong className="font-medium text-[#25313D]">Impor Excel / CSV SIMAK</strong> untuk langsung
+              mengunggah hasil ekspor survei SIMAK format <code className="px-1 py-0.5 rounded bg-[#F3F8FC] text-[#25313D]">.xlsx</code>,{" "}
+              <code className="px-1 py-0.5 rounded bg-[#F3F8FC] text-[#25313D]">.xls</code>, atau{" "}
+              <code className="px-1 py-0.5 rounded bg-[#F3F8FC] text-[#25313D]">.csv</code> (nama &amp; email
               otomatis dibuang), atau unggah CSV sederhana:{" "}
-              <code className="px-1 py-0.5 rounded bg-[#F7F7F5] text-[#191919]">unit,jumlah_undangan,jumlah_respons</code>
+              <code className="px-1 py-0.5 rounded bg-[#F3F8FC] text-[#25313D]">unit,jumlah_undangan,jumlah_respons</code>
             </p>
             <div className="flex flex-wrap gap-2">
               <label className="ui-btn-primary px-3.5 py-2 text-[12px]">
@@ -429,11 +429,11 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
               </label>
             </div>
 
-            <div className="pt-3.5 border-t border-[#EEEEEC] space-y-2">
-              <p className="text-[12px] font-medium text-[#191919]">
+            <div className="pt-3.5 border-t border-[#E6EEF5] space-y-2">
+              <p className="text-[12px] font-medium text-[#25313D]">
                 Export Daftar Pegawai Belum Mengisi (Khusus Internal SDM)
               </p>
-              <p className="text-[11px] text-[#737373] leading-relaxed">
+              <p className="text-[11px] text-[#64748B] leading-relaxed">
                 Mengunduh daftar nama &amp; NIP pegawai aktif per unit yang belum mengisi berdasarkan impor SIMAK terakhir (tanpa skor/jawaban survei).
               </p>
               <div className="flex flex-wrap gap-2 pt-0.5">
@@ -460,10 +460,10 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
       {/* Unit Prioritas & Log Aksi Dorongan */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="ui-card p-5">
-          <h2 className="text-[16px] font-semibold text-[#191919] pb-3 mb-3 border-b border-[#EEEEEC]">
+          <h2 className="text-[16px] font-semibold text-[#25313D] pb-3 mb-3 border-b border-[#E6EEF5]">
             Daftar Unit Prioritas (Cakupan Terendah)
           </h2>
-          <div className="divide-y divide-[#EEEEEC]">
+          <div className="divide-y divide-[#E6EEF5]">
             {priorityUnits.map((u) => {
               const rate =
                 u.invited_count > 0
@@ -475,13 +475,13 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
                   className="flex items-center justify-between py-2.5 first:pt-1 last:pb-1 text-[12px]"
                 >
                   <div>
-                    <p className="font-medium text-[#191919]">{u.name}</p>
-                    <p className="text-[#737373] tabular-nums">
+                    <p className="font-medium text-[#25313D]">{u.name}</p>
+                    <p className="text-[#64748B] tabular-nums">
                       {u.responded_count} dari {u.invited_count} pegawai
                     </p>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium tabular-nums ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums ${
                       u.responded_count === 0
                         ? "bg-[#FBF0F0] text-[#C45353] border border-[#EED3D3]"
                         : "bg-[#FAF4E8] text-[#B98535] border border-[#EDE0C2]"
@@ -496,12 +496,12 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
         </div>
 
         <div className="ui-card p-5 space-y-4">
-          <h2 className="text-[16px] font-semibold text-[#191919] pb-3 border-b border-[#EEEEEC]">
+          <h2 className="text-[16px] font-semibold text-[#25313D] pb-3 border-b border-[#E6EEF5]">
             Log Aksi Dorongan (Nudge)
           </h2>
 
           {canEdit && (
-            <form onSubmit={handleAddNudge} className="space-y-2.5 pb-4 border-b border-[#EEEEEC]">
+            <form onSubmit={handleAddNudge} className="space-y-2.5 pb-4 border-b border-[#E6EEF5]">
               <div className="grid grid-cols-2 gap-2.5">
                 <select
                   value={nudgeUnitId}
@@ -551,21 +551,21 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
 
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {nudgeLogs.length === 0 ? (
-              <p className="text-[12px] text-[#737373]">
+              <p className="text-[12px] text-[#64748B]">
                 Belum ada aksi dorongan yang dicatat.
               </p>
             ) : (
               nudgeLogs.map((n) => (
                 <div
                   key={n.id}
-                  className="p-3 rounded-[8px] bg-[#F7F7F5] border border-[#E7E7E5] text-[12px]"
+                  className="p-3 rounded-[10px] bg-[#F3F8FC] border border-[#DCE6EE] text-[12px]"
                 >
-                  <div className="flex justify-between font-medium text-[#191919]">
+                  <div className="flex justify-between font-medium text-[#25313D]">
                     <span>{n.unit_name || "Semua Unit"}</span>
-                    <span className="text-[#737373] tabular-nums">{n.action_date}</span>
+                    <span className="text-[#64748B] tabular-nums">{n.action_date}</span>
                   </div>
-                  <p className="text-[#191919] mt-1">{n.action_taken}</p>
-                  <p className="text-[11px] text-[#737373] mt-1">
+                  <p className="text-[#25313D] mt-1">{n.action_taken}</p>
+                  <p className="text-[11px] text-[#64748B] mt-1">
                     PIC: {n.pic}
                   </p>
                 </div>

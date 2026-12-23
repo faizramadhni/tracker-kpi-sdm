@@ -105,28 +105,28 @@ export default function AnggaranClient({ user }: { user: ClientUser }) {
 
   return (
     <div className="space-y-6">
-      <div className="pb-5 border-b border-[#E7E7E5]">
-        <h1 className="text-[24px] font-semibold tracking-tight text-[#191919]">
+      <div className="pb-5 border-b border-[#DCE6EE]">
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#25313D]">
           Anggaran Program KPI (Jul 2026 – Jun 2027)
         </h1>
-        <p className="text-[13px] text-[#737373] mt-1">
+        <p className="text-[13px] text-[#64748B] mt-1">
           Nominal rencana dan realisasi dibiarkan kosong hingga diisi secara resmi oleh Admin (Kepala Bidang SDM).
         </p>
       </div>
 
       {msg && (
-        <div className="p-3 rounded-[8px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
+        <div className="p-3 rounded-[10px] bg-[#EEF6F1] border border-[#D0E6D9] text-[12px] text-[#39835D] font-medium">
           {msg}
         </div>
       )}
 
       <div className="ui-card overflow-hidden">
         {loading ? (
-          <div className="p-6 text-[13px] text-[#737373]">Memuat anggaran...</div>
+          <div className="p-6 text-[13px] text-[#64748B]">Memuat anggaran...</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] text-left">
-              <thead className="bg-[#F7F7F5] text-[#737373] text-[11px] font-medium uppercase tracking-wider border-b border-[#E7E7E5]">
+              <thead className="bg-[#F3F8FC] text-[#64748B] text-[11px] font-medium uppercase tracking-wider border-b border-[#DCE6EE]">
                 <tr>
                   <th className="py-2.5 px-3.5">Pos Anggaran</th>
                   <th className="py-2.5 px-3.5">Rencana (Rp)</th>
@@ -137,7 +137,7 @@ export default function AnggaranClient({ user }: { user: ClientUser }) {
                   {isAdmin && <th className="py-2.5 px-3.5">Aksi</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEEEEC]">
+              <tbody className="divide-y divide-[#E6EEF5]">
                 {items.map((item) => {
                   const ed = edits[item.id] || {
                     planned: "",
@@ -150,12 +150,12 @@ export default function AnggaranClient({ user }: { user: ClientUser }) {
                       ? item.planned_amount - item.actual_amount
                       : null;
                   return (
-                    <tr key={item.id} className="hover:bg-[#F7F7F5] transition-colors">
+                    <tr key={item.id} className="hover:bg-[#F3F8FC] transition-colors">
                       <td className="py-3 px-3.5 min-w-[200px]">
-                        <p className="font-medium text-[#191919]">
+                        <p className="font-medium text-[#25313D]">
                           {item.category}
                         </p>
-                        <p className="text-[12px] text-[#737373] mt-0.5">
+                        <p className="text-[12px] text-[#64748B] mt-0.5">
                           {item.description}
                         </p>
                       </td>
@@ -195,7 +195,7 @@ export default function AnggaranClient({ user }: { user: ClientUser }) {
                           formatRp(item.actual_amount)
                         )}
                       </td>
-                      <td className="py-3 px-3.5 text-[12px] font-medium text-[#191919] tabular-nums whitespace-nowrap">
+                      <td className="py-3 px-3.5 text-[12px] font-medium text-[#25313D] tabular-nums whitespace-nowrap">
                         {formatRp(diff)}
                       </td>
                       <td className="py-3 px-3.5 text-[12px]">
@@ -216,7 +216,7 @@ export default function AnggaranClient({ user }: { user: ClientUser }) {
                             <option value="Terealisasi">Terealisasi</option>
                           </select>
                         ) : (
-                          <span className="text-[#191919]">{item.status}</span>
+                          <span className="text-[#25313D]">{item.status}</span>
                         )}
                       </td>
                       <td className="py-3 px-3.5 text-[12px]">
@@ -226,14 +226,14 @@ export default function AnggaranClient({ user }: { user: ClientUser }) {
                               href={ed.evidence}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[#191919] font-medium hover:underline"
+                              className="inline-flex items-center gap-1 text-[#25313D] font-medium hover:underline"
                             >
                               Berkas <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                           {isAdmin && (
                             <label className="ui-btn-secondary p-1.5" title="Unggah Bukti">
-                              <Upload className="w-3.5 h-3.5 text-[#191919]" strokeWidth={1.75} />
+                              <Upload className="w-3.5 h-3.5 text-[#25313D]" strokeWidth={1.75} />
                               <input
                                 type="file"
                                 onChange={(e) => handleUpload(item.id, e)}
