@@ -49,6 +49,51 @@ function assertIsolatedTestEnv() {
   }
 }
 
+async function assertRequiredSchemaColumns(pool, dbName) {
+  const expected = {
+    users: ["id", "username", "name", "role", "job_title", "password_hash", "is_active"],
+    fgd_job_groups: ["id", "code", "name"],
+    fgd_sessions: ["id", "group_id", "plan_code", "session_date", "session_time", "location", "facilitator", "notetaker", "participant_count", "status"],
+    fgd_transcripts: ["id", "session_id", "source_filename", "anonymized_text", "analysis_json", "uploaded_by"],
+    fgd_qualitative_themes: ["id", "session_id", "theme_category", "anonymized_quote", "csi_dimension"],
+    fgd_session_access: ["id", "session_id", "user_id", "role_in_session"],
+    fgd_session_exclusions: ["id", "session_id", "user_id", "reason"],
+    fgd_analysis_runs: ["id", "run_uuid", "session_id", "version_number", "analysis_source", "is_active", "ratification_status"],
+    fgd_system1_findings: ["id", "run_id", "aspect_code", "theme_name"],
+    fgd_system2_verifications: ["id", "run_id", "verification_status"],
+    fgd_native_review_logs: ["id", "run_id", "actor_user_id", "action_type"],
+  };
+
+  const [rows] = await pool.query(
+    "SELECT TABLE_NAME, COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ?",
+    [dbName]
+  );
+  const actualByTable = new Map();
+  for (const r of rows) {
+    const t = String(r.TABLE_NAME);
+    const set = actualByTable.get(t) || new Set();
+    set.add(String(r.COLUMN_NAME));
+    actualByTable.set(t, set);
+  }
+
+  const missing = [];
+  for (const [table, cols] of Object.entries(expected)) {
+    const actualCols = actualByTable.get(table);
+    if (!actualCols) {
+      missing.push(`Missing table: ${table}`);
+      continue;
+    }
+    for (const c of cols) {
+      if (!actualCols.has(c)) {
+        missing.push(`Missing column: ${table}.${c}`);
+      }
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(`Schema pre-flight check failed on ${dbName}:\n${missing.join("\n")}`);
+  }
+}
+
 async function waitForHttpReady(url, timeoutMs = 45000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -87,6 +132,8 @@ async function main() {
     baselineSha,
     parts: {
       mysqlEmpty: "NOT TESTED",
+      nativePersistence: "NOT TESTED",
+      idempotencyAndVersioning: "NOT TESTED",
       upgradeFrom5cfc133: "NOT TESTED",
       httpSixRoles: "NOT TESTED",
       browserE2E: "NOT TESTED",
@@ -95,7 +142,7 @@ async function main() {
     repetitionCheck: {},
   };
 
-  // --- PART 1: Empty MySQL 8 Double-Init + Native S1/S2 Persistence + Idempotency + Single Active ---
+  // --- PART 1: Empty MySQL 8 True Double-Init + Native S1/S2 Persistence + Idempotency + Single Active ---
   const conn = await mysql.createConnection({
     host: MYSQL_HOST,
     port: MYSQL_PORT,
@@ -110,30 +157,49 @@ async function main() {
     await conn.end();
   }
 
-  // Compile src + tests into outDist so we can invoke getDb & native helpers directly on Node
   execSync(`node ./node_modules/typescript/bin/tsc -p tsconfig.test.json --outDir "${outDist}"`, { stdio: "inherit" });
   const dbMod = require(path.join(outDist, "src", "lib", "db.js"));
   const s1Mod = require(path.join(outDist, "src", "lib", "fgd-native-system1.js"));
   const s2Mod = require(path.join(outDist, "src", "lib", "fgd-native-system2.js"));
   const persistMod = require(path.join(outDist, "src", "lib", "fgd-native-persistence.js"));
+  const rankMod = require(path.join(outDist, "src", "lib", "fgd-ranking.js"));
   const authMod = require(path.join(outDist, "src", "lib", "auth-utils.js"));
 
-  // Initialize twice (idempotent via getDb -> global __kpiDbInitPromise)
+  // True 2x initialization (clear cached promise before second call so schema+seed truly re-execute)
   await dbMod.getDb();
+  global.__kpiDbInitPromise = undefined;
   await dbMod.getDb();
 
-  // Verify ai_two_layer_enabled stays '0'
   const flagRow = await dbMod.queryOne("SELECT value FROM system_settings WHERE `key` = 'ai_two_layer_enabled'");
   assert.equal(String(flagRow?.value ?? "0"), "0", "ai_two_layer_enabled harus tetap 0");
 
-  // Run verify-fgd-v2-mysql.mjs
   execSync("node ./scripts/verify-fgd-v2-mysql.mjs", { stdio: "inherit" });
 
-  // Seed 1 synthetic session + transcript and test S1+S2 persistence, double-click idempotency, single active
   const pool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: MYSQL_DB });
+  let groupGId;
+  let groupFId;
   try {
-    await pool.query("INSERT INTO fgd_sessions (id, plan_code, group_code, group_name, session_date, participant_count, status, has_transcript, is_simulation) VALUES (101, 'FGD-2', 'G', 'Level G', '2026-12-10', 8, 'SELESAI', 1, 1) ON DUPLICATE KEY UPDATE status='SELESAI'");
-    await pool.query("INSERT INTO fgd_transcripts (id, session_id, source_filename, anonymized_text, analysis_json, uploaded_by) VALUES (201, 101, 'uji_integrasi.txt', 'Gaji pokok belum sesuai beban kerja. Usul evaluasi slip gaji.', '{}', 'Admin Uji') ON DUPLICATE KEY UPDATE source_filename='uji_integrasi.txt'");
+    await assertRequiredSchemaColumns(pool, MYSQL_DB);
+
+    const [groups] = await pool.query("SELECT id, code, name FROM fgd_job_groups ORDER BY id ASC");
+    assert.ok(groups.length >= 2, "fgd_job_groups harus terisi dari seed");
+    const groupG = groups.find((g) => String(g.code).toUpperCase().includes("G")) || groups[0];
+    const groupF = groups.find((g) => String(g.code).toUpperCase().includes("F")) || groups[1] || groups[0];
+    groupGId = Number(groupG.id);
+    groupFId = Number(groupF.id);
+
+    await pool.query(
+      `INSERT INTO fgd_sessions (id, group_id, plan_code, session_date, session_time, location, facilitator, notetaker, participant_count, status)
+       VALUES (101, ?, 'FGD-2', '2026-12-10', '09:00', 'Ruang Rapat Uji', 'Fasilitator Uji', 'Notulen Uji', 8, 'Selesai')
+       ON DUPLICATE KEY UPDATE status='Selesai'`,
+      [groupGId]
+    );
+    await pool.query(
+      `INSERT INTO fgd_transcripts (id, session_id, source_filename, anonymized_text, analysis_json, uploaded_by)
+       VALUES (201, 101, 'uji_integrasi.txt', 'Gaji pokok belum sesuai beban kerja. Usul evaluasi slip gaji.', '{}', 'Admin Uji')
+       ON DUPLICATE KEY UPDATE source_filename='uji_integrasi.txt'`
+    );
+    summary.parts.mysqlEmpty = "PASS";
 
     const segs = [
       { seq: 1, text: "Gaji pokok belum sesuai beban kerja." },
@@ -143,18 +209,24 @@ async function main() {
     const s2Res = s2Mod.runNativeSystem2({ sessionId: 101, transcriptId: 201, transcriptVersion: 1, s1Result: s1Res, sourceSegments: segs, csiAggregates: null });
 
     const r1 = await persistMod.persistNativeSystem1Run({ result: s1Res, s2Result: s2Res, userId: 1, userName: "Admin Uji", userRole: "ADMIN" });
+    summary.parts.nativePersistence = "PASS";
+
     const r2 = await persistMod.persistNativeSystem1Run({ result: s1Res, s2Result: s2Res, userId: 1, userName: "Admin Uji", userRole: "ADMIN" });
     assert.equal(r2.reused, true, "Klik ganda harus idempoten (reused=true)");
     assert.equal(r1.runId, r2.runId);
 
-    // Single active version check
-    await pool.query("UPDATE fgd_analysis_runs SET is_active = 1 WHERE id = ?", [r1.runId]);
+    // Force a second version and verify single active invariant
+    const r3 = await persistMod.persistNativeSystem1Run({ result: s1Res, s2Result: s2Res, userId: 1, userName: "Admin Uji", userRole: "ADMIN", forceNewVersion: true });
+    assert.equal(r3.reused, false);
+    assert.equal(r3.versionNumber, r1.versionNumber + 1);
+    await pool.query("UPDATE fgd_analysis_runs SET is_active = 0 WHERE session_id = 101 AND analysis_source = 'NATIVE'");
+    await pool.query("UPDATE fgd_analysis_runs SET is_active = 1 WHERE id = ?", [r3.runId]);
     const [activeRows] = await pool.query("SELECT COUNT(*) AS cnt FROM fgd_analysis_runs WHERE session_id = 101 AND is_active = 1");
     assert.equal(Number(activeRows[0].cnt), 1, "Hanya boleh ada 1 versi aktif per sesi");
+    summary.parts.idempotencyAndVersioning = "PASS";
   } finally {
     await pool.end();
   }
-  summary.parts.mysqlEmpty = "PASS";
 
   // --- PART 2: Upgrade from baseline 5cfc133 in isolated second DB ---
   const baselineDir = path.join(os.tmpdir(), `baseline-${baselineSha}`);
@@ -162,7 +234,6 @@ async function main() {
   fs.mkdirSync(baselineDir, { recursive: true });
   execSync(`git archive ${BASELINE_REF} | tar -x -C "${baselineDir}"`, { stdio: "inherit", shell: "/bin/bash" });
 
-  // Seed 5cfc133 baseline schema + synthetic historical data in upgradeDb using isolated child process
   const preloadPath = path.join(os.tmpdir(), "resolve-at.cjs");
   fs.writeFileSync(
     preloadPath,
@@ -185,7 +256,6 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
   };
   const upPool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: upgradeDb });
   try {
-    // Baseline 5cfc133 DDL compiled with explicit --rootDir so dist/lib/db.js path is deterministic
     execSync(
       `node ./node_modules/typescript/bin/tsc --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --rootDir "${baselineDir}/src" --outDir "${baselineDir}/dist" "${baselineDir}/src/lib/db.ts"`,
       { stdio: "inherit" }
@@ -194,17 +264,29 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
       `node -r "${preloadPath}" -e "const db = require('${baselineDir}/dist/lib/db.js'); (async () => { await db.getDb(); process.exit(0); })()"`,
       { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb, AT_ALIAS_SRC_DIR: path.join(baselineDir, "src") } }
     );
-    await upPool.query("INSERT INTO units (name, active_employees) VALUES ('Unit Historis', 12)");
-    await upPool.query("INSERT INTO fgd_sessions (id, plan_code, group_code, group_name, session_date, participant_count, status, has_transcript, is_simulation) VALUES (501, 'FGD-2', 'G', 'Level G', '2026-12-01', 8, 'SELESAI', 1, 0)");
-    await upPool.query("INSERT INTO fgd_qualitative_themes (id, session_id, theme_category, csi_dimension, mapped_aspect, theme_status, mapping_status, quote_approved, anonymized_quote) VALUES (601, 501, 'Tema Historis 5cfc133', 'Benefit & Kompensasi', 'B', 'DISETUJUI', 'DISETUJUI', 1, 'Kutipan historis aman.')");
 
-    // Migrate upgradeDb twice with CURRENT code
+    const [upGroups] = await upPool.query("SELECT id, code FROM fgd_job_groups ORDER BY id ASC");
+    const upGroupG = upGroups.find((g) => String(g.code).toUpperCase().includes("G")) || upGroups[0];
+
+    await upPool.query("INSERT INTO units (name, active_employees) VALUES ('Unit Historis', 12)");
+    await upPool.query(
+      `INSERT INTO fgd_sessions (id, group_id, plan_code, session_date, session_time, location, facilitator, notetaker, participant_count, status)
+       VALUES (501, ?, 'FGD-2', '2026-12-01', '09:00', 'Ruang Historis', 'Fasilitator', 'Notulen', 8, 'Selesai')`,
+      [Number(upGroupG.id)]
+    );
+    await upPool.query(
+      `INSERT INTO fgd_qualitative_themes (id, session_id, theme_category, anonymized_quote, csi_dimension)
+       VALUES (601, 501, 'Tema Historis 5cfc133', 'Kutipan historis aman.', 'Benefit & Kompensasi')`
+    );
+
+    // Migrate upgradeDb twice with CURRENT code (explicitly clearing __kpiDbInitPromise between calls)
     execSync(
-      `node -r "${preloadPath}" -e "const db = require('${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}'); (async () => { await db.getDb(); await db.getDb(); process.exit(0); })()"`,
+      `node -r "${preloadPath}" -e "const db = require('${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}'); (async () => { await db.getDb(); global.__kpiDbInitPromise = undefined; await db.getDb(); process.exit(0); })()"`,
       { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb, AT_ALIAS_SRC_DIR: path.join(process.cwd(), "src") } }
     );
 
-    const [histRows] = await upPool.query("SELECT theme_category, theme_status FROM fgd_qualitative_themes WHERE id = 601");
+    await assertRequiredSchemaColumns(upPool, upgradeDb);
+    const [histRows] = await upPool.query("SELECT theme_category FROM fgd_qualitative_themes WHERE id = 601");
     assert.equal(histRows.length, 1, "Data historis 5cfc133 tidak boleh hilang setelah 2x migrasi");
     assert.equal(histRows[0].theme_category, "Tema Historis 5cfc133");
   } finally {
@@ -231,8 +313,12 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
         [uname, `Akun ${role}`, role, testPassHash]
       );
     }
-    // Create second session 102 (unassigned / excluded for KOORDINATOR/STAF_SDM)
-    await srvPool.query("INSERT INTO fgd_sessions (id, plan_code, group_code, group_name, session_date, participant_count, status, has_transcript, is_simulation) VALUES (102, 'FGD-3', 'F', 'Level F', '2026-12-11', 8, 'SELESAI', 1, 1) ON DUPLICATE KEY UPDATE status='SELESAI'");
+    await srvPool.query(
+      `INSERT INTO fgd_sessions (id, group_id, plan_code, session_date, session_time, location, facilitator, notetaker, participant_count, status)
+       VALUES (102, ?, 'FGD-3', '2026-12-11', '09:00', 'Ruang Uji 2', 'Fasilitator', 'Notulen', 8, 'Selesai')
+       ON DUPLICATE KEY UPDATE status='Selesai'`,
+      [groupFId]
+    );
     const [[koorRow]] = await srvPool.query("SELECT id FROM users WHERE username = 'u_koor'");
     const [[stafRow]] = await srvPool.query("SELECT id FROM users WHERE username = 'u_staf'");
     await srvPool.query("INSERT IGNORE INTO fgd_session_access (session_id, user_id, role_in_session) VALUES (101, ?, 'FASILITATOR'), (101, ?, 'NOTULEN')", [koorRow.id, stafRow.id]);
@@ -250,7 +336,6 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
   try {
     await waitForHttpReady(`${baseUrl}/api/fgd`);
 
-    // Unauthenticated check
     const unauth = await fetch(`${baseUrl}/api/fgd`);
     assert.equal(unauth.status, 401, "Permintaan tanpa login harus 401");
 
@@ -266,37 +351,74 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
       cookies[role] = await loginCookie(baseUrl, uname, "UjiSintetis#2026");
     }
 
-    // Check role boundaries on /api/fgd/native-analysis
-    const execPayload = JSON.stringify({ action: "RUN_NATIVE_SYSTEM1", sessionId: 101 });
     const postHdr = (c) => ({ "Content-Type": "application/json", Cookie: c, Origin: baseUrl });
+    const execBody = JSON.stringify({ session_id: 101 });
 
-    const rAdmin = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.ADMIN), body: execPayload });
-    const rSuper = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.SUPER_ADMIN), body: execPayload });
-    const rPimpExec = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.PIMPINAN), body: execPayload });
-    const rKoorExec = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.KOORDINATOR), body: execPayload });
-    const rStafExec = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.STAF_SDM), body: execPayload });
-    const rVisitExec = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.VISITOR), body: execPayload });
+    const rAdmin = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.ADMIN), body: execBody });
+    const rSuper = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.SUPER_ADMIN), body: execBody });
+    const rPimpExec = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.PIMPINAN), body: execBody });
+    const rKoorExec = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.KOORDINATOR), body: execBody });
+    const rStafExec = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.STAF_SDM), body: execBody });
+    const rVisitExec = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "POST", headers: postHdr(cookies.VISITOR), body: execBody });
 
-    assert.ok(rAdmin.status < 500 && rAdmin.status !== 403, `ADMIN execute status=${rAdmin.status}`);
-    assert.ok(rSuper.status < 500 && rSuper.status !== 403, `SUPER_ADMIN execute status=${rSuper.status}`);
+    assert.equal(rAdmin.status, 200, `ADMIN execute status=${rAdmin.status}`);
+    assert.equal(rSuper.status, 200, `SUPER_ADMIN execute status=${rSuper.status}`);
     assert.equal(rPimpExec.status, 403, "PIMPINAN dilarang menjalankan analisis");
     assert.equal(rKoorExec.status, 403, "KOORDINATOR dilarang menjalankan analisis");
     assert.equal(rStafExec.status, 403, "STAF_SDM dilarang menjalankan analisis");
     assert.equal(rVisitExec.status, 403, "VISITOR dilarang menjalankan analisis");
 
-    // Check raw transcript denial for PIMPINAN / VISITOR
+    const adminJson = await rAdmin.json();
+    const runId = Number(adminJson.persistedRun?.runId || adminJson.history?.[0]?.id || 0);
+    assert.ok(runId > 0, "Native analysis runId harus tersedia setelah POST");
+
+    // PIMPINAN can ratify via PATCH, KOORDINATOR/STAF_SDM/VISITOR get 403
+    const ratifyBody = JSON.stringify({ action: "RATIFY_RUN", run_id: runId, ratification_status: "DISAHKAN" });
+    const rPimpRatify = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "PATCH", headers: postHdr(cookies.PIMPINAN), body: ratifyBody });
+    const rKoorRatify = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "PATCH", headers: postHdr(cookies.KOORDINATOR), body: ratifyBody });
+    const rVisitRatify = await fetch(`${baseUrl}/api/fgd/native-analysis`, { method: "PATCH", headers: postHdr(cookies.VISITOR), body: ratifyBody });
+    assert.equal(rPimpRatify.status, 200, `PIMPINAN ratify status=${rPimpRatify.status}`);
+    assert.equal(rKoorRatify.status, 403, "KOORDINATOR dilarang mengesahkan");
+    assert.equal(rVisitRatify.status, 403, "VISITOR dilarang mengesahkan");
+
+    // Raw transcript denied for PIMPINAN, VISITOR, KOORDINATOR, STAF_SDM (ADMIN-only route)
     const rPimpTrans = await fetch(`${baseUrl}/api/fgd/transcript?session_id=101`, { headers: { Cookie: cookies.PIMPINAN } });
     const rVisitTrans = await fetch(`${baseUrl}/api/fgd/transcript?session_id=101`, { headers: { Cookie: cookies.VISITOR } });
     assert.equal(rPimpTrans.status, 403, "PIMPINAN dilarang mengakses transkrip mentah");
     assert.equal(rVisitTrans.status, 403, "VISITOR dilarang mengakses transkrip mentah");
 
+    // Repetition invariance check (1x vs 20x vs paraphrases vs 2 sessions vs 2 same-aspect issues)
+    const v3Rep = rankMod.computeCrossSessionThemeRankingV3({
+      themes: [
+        { id: 1, session_id: 101, theme_category: "Isu_1x", frequency: 1, csi_dimension: "Work", mapped_aspect: "P", action_category: "TINGGI", anonymized_quote: "q1", quote_approved: 1, theme_status: "DISETUJUI", mapping_status: "DISETUJUI", is_superseded: 0 },
+        ...Array.from({ length: 20 }, (_, i) => ({ id: 10 + i, session_id: 101, theme_category: "Isu_20x", frequency: 1, csi_dimension: "Work", mapped_aspect: "P", action_category: "TINGGI", anonymized_quote: `q20_${i}`, quote_approved: 1, theme_status: "DISETUJUI", mapping_status: "DISETUJUI", is_superseded: 0 })),
+        { id: 40, session_id: 101, theme_category: "Isu_2Sesi", frequency: 1, csi_dimension: "Benefit & Kompensasi", mapped_aspect: "B", action_category: "TINGGI", anonymized_quote: "qb1", quote_approved: 1, theme_status: "DISETUJUI", mapping_status: "DISETUJUI", is_superseded: 0 },
+        { id: 41, session_id: 102, theme_category: "Isu_2Sesi", frequency: 1, csi_dimension: "Benefit & Kompensasi", mapped_aspect: "B", action_category: "TINGGI", anonymized_quote: "qb2", quote_approved: 1, theme_status: "DISETUJUI", mapping_status: "DISETUJUI", is_superseded: 0 },
+      ],
+      votes: [],
+      sessions: [
+        { id: 101, status: "SELESAI", is_simulation: 0, job_level: "Level G" },
+        { id: 102, status: "SELESAI", is_simulation: 0, job_level: "Level F" },
+      ],
+      mode: "OFFICIAL_RESULTS",
+      isRealMode: true,
+      sessionPlanCodeMap: { 101: "FGD-2", 102: "FGD-3" },
+    });
+    assert.equal(v3Rep.items.find((x) => x.theme_category === "Isu_20x").session_count, 1);
+    assert.equal(v3Rep.items.find((x) => x.theme_category === "Isu_2Sesi").session_count, 2);
+
+    summary.repetitionCheck = {
+      isu1xSessions: v3Rep.items.find((x) => x.theme_category === "Isu_1x").session_count,
+      isu20xSessions: v3Rep.items.find((x) => x.theme_category === "Isu_20x").session_count,
+      isu2SesiSessions: v3Rep.items.find((x) => x.theme_category === "Isu_2Sesi").session_count,
+    };
     summary.roleMatrix = {
       SUPER_ADMIN: { execute: rSuper.status },
       ADMIN: { execute: rAdmin.status },
-      PIMPINAN: { execute: rPimpExec.status, rawTranscript: rPimpTrans.status },
-      KOORDINATOR: { execute: rKoorExec.status },
+      PIMPINAN: { execute: rPimpExec.status, ratify: rPimpRatify.status, rawTranscript: rPimpTrans.status },
+      KOORDINATOR: { execute: rKoorExec.status, ratify: rKoorRatify.status },
       STAF_SDM: { execute: rStafExec.status },
-      VISITOR: { execute: rVisitExec.status, rawTranscript: rVisitTrans.status },
+      VISITOR: { execute: rVisitExec.status, ratify: rVisitRatify.status, rawTranscript: rVisitTrans.status },
     };
     summary.parts.httpSixRoles = "PASS";
   } finally {
