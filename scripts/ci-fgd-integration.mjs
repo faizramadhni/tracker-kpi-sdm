@@ -6,9 +6,26 @@
 import assert from "node:assert/strict";
 import { execSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import mysql from "mysql2/promise";
+
+const require = createRequire(import.meta.url);
+const Module = require("node:module");
+const origResolve = Module._resolveFilename;
+Module._resolveFilename = function (request, parent, isMain, options) {
+  if (typeof request === "string" && request.startsWith("@/")) {
+    return origResolve.call(
+      this,
+      path.join(process.cwd(), "src", request.slice(2)),
+      parent,
+      isMain,
+      options
+    );
+  }
+  return origResolve.call(this, request, parent, isMain, options);
+};
 
 const MYSQL_HOST = process.env.MYSQL_HOST || "";
 const MYSQL_PORT = Number(process.env.MYSQL_PORT || "3306");
@@ -116,7 +133,7 @@ async function main() {
   const pool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: MYSQL_DB });
   try {
     await pool.query("INSERT INTO fgd_sessions (id, plan_code, group_code, group_name, session_date, participant_count, status, has_transcript, is_simulation) VALUES (101, 'FGD-2', 'G', 'Level G', '2026-12-10', 8, 'SELESAI', 1, 1) ON DUPLICATE KEY UPDATE status='SELESAI'");
-    await pool.query("INSERT INTO fgd_transcripts (id, session_id, transcript_version, anonymized_text, uploaded_by, uploaded_by_name) VALUES (201, 101, 1, 'Gaji pokok belum sesuai beban kerja. Usul evaluasi slip gaji.', 1, 'Admin Uji') ON DUPLICATE KEY UPDATE transcript_version=1");
+    await pool.query("INSERT INTO fgd_transcripts (id, session_id, source_filename, anonymized_text, analysis_json, uploaded_by) VALUES (201, 101, 'uji_integrasi.txt', 'Gaji pokok belum sesuai beban kerja. Usul evaluasi slip gaji.', '{}', 'Admin Uji') ON DUPLICATE KEY UPDATE source_filename='uji_integrasi.txt'");
 
     const segs = [
       { seq: 1, text: "Gaji pokok belum sesuai beban kerja." },
@@ -146,6 +163,22 @@ async function main() {
   execSync(`git archive ${BASELINE_REF} | tar -x -C "${baselineDir}"`, { stdio: "inherit", shell: "/bin/bash" });
 
   // Seed 5cfc133 baseline schema + synthetic historical data in upgradeDb using isolated child process
+  const preloadPath = path.join(os.tmpdir(), "resolve-at.cjs");
+  fs.writeFileSync(
+    preloadPath,
+    `const path = require("node:path");
+const Module = require("node:module");
+const orig = Module._resolveFilename;
+Module._resolveFilename = function (req, parent, isMain, opts) {
+  if (typeof req === "string" && req.startsWith("@/")) {
+    const base = process.env.AT_ALIAS_SRC_DIR || path.join(process.cwd(), "src");
+    return orig.call(this, path.join(base, req.slice(2)), parent, isMain, opts);
+  }
+  return orig.call(this, req, parent, isMain, opts);
+};
+`,
+    "utf8"
+  );
   const childEnv = {
     ...process.env,
     NODE_PATH: path.join(process.cwd(), "node_modules"),
@@ -158,8 +191,8 @@ async function main() {
       { stdio: "inherit" }
     );
     execSync(
-      `node -e "const db = require('${baselineDir}/dist/lib/db.js'); (async () => { await db.ensureDatabaseReady(); process.exit(0); })()"`,
-      { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb } }
+      `node -r "${preloadPath}" -e "const db = require('${baselineDir}/dist/lib/db.js'); (async () => { await db.ensureDatabaseReady(); process.exit(0); })()"`,
+      { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb, AT_ALIAS_SRC_DIR: path.join(baselineDir, "src") } }
     );
     await upPool.query("INSERT INTO units (name, active_employees) VALUES ('Unit Historis', 12)");
     await upPool.query("INSERT INTO fgd_sessions (id, plan_code, group_code, group_name, session_date, participant_count, status, has_transcript, is_simulation) VALUES (501, 'FGD-2', 'G', 'Level G', '2026-12-01', 8, 'SELESAI', 1, 0)");
@@ -167,8 +200,8 @@ async function main() {
 
     // Migrate upgradeDb twice with CURRENT code
     execSync(
-      `node -e "import('file://${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}').then(async m => { await m.ensureDatabaseReady(); await m.ensureDatabaseReady(); process.exit(0); })"`,
-      { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb } }
+      `node -r "${preloadPath}" -e "import('file://${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}').then(async m => { await m.ensureDatabaseReady(); await m.ensureDatabaseReady(); process.exit(0); })"`,
+      { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb, AT_ALIAS_SRC_DIR: path.join(process.cwd(), "src") } }
     );
 
     const [histRows] = await upPool.query("SELECT theme_category, theme_status FROM fgd_qualitative_themes WHERE id = 601");
@@ -194,7 +227,7 @@ async function main() {
     ];
     for (const [uname, role] of roles) {
       await srvPool.query(
-        "INSERT INTO users (username, name, role, password_hash, is_active) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE role=VALUES(role), password_hash=VALUES(password_hash), is_active=1",
+        "INSERT INTO users (username, name, role, job_title, password_hash, is_active) VALUES (?, ?, ?, 'Pegawai Uji', ?, 1) ON DUPLICATE KEY UPDATE role=VALUES(role), password_hash=VALUES(password_hash), is_active=1",
         [uname, `Akun ${role}`, role, testPassHash]
       );
     }
@@ -202,7 +235,7 @@ async function main() {
     await srvPool.query("INSERT INTO fgd_sessions (id, plan_code, group_code, group_name, session_date, participant_count, status, has_transcript, is_simulation) VALUES (102, 'FGD-3', 'F', 'Level F', '2026-12-11', 8, 'SELESAI', 1, 1) ON DUPLICATE KEY UPDATE status='SELESAI'");
     const [[koorRow]] = await srvPool.query("SELECT id FROM users WHERE username = 'u_koor'");
     const [[stafRow]] = await srvPool.query("SELECT id FROM users WHERE username = 'u_staf'");
-    await srvPool.query("INSERT IGNORE INTO fgd_session_assignments (session_id, user_id) VALUES (101, ?), (101, ?)", [koorRow.id, stafRow.id]);
+    await srvPool.query("INSERT IGNORE INTO fgd_session_access (session_id, user_id, role_in_session) VALUES (101, ?, 'FASILITATOR'), (101, ?, 'NOTULEN')", [koorRow.id, stafRow.id]);
     await srvPool.query("INSERT IGNORE INTO fgd_session_exclusions (session_id, user_id, reason) VALUES (102, ?, 'Uji eksklusi')", [koorRow.id]);
   } finally {
     await srvPool.end();

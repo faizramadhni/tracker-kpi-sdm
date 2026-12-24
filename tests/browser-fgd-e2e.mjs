@@ -50,17 +50,17 @@ async function main() {
     // 2. Navigate to /fgd and upload 1 full transcript (no speaker codes or manual split)
     await page.goto(`${baseUrl}/fgd`, { waitUntil: "networkidle" });
     const uploadResult = await page.evaluate(async () => {
+      const fd = new FormData();
+      fd.append("session_id", "101");
+      fd.append(
+        "raw_text",
+        "Gaji pokok belum sesuai dengan beban kerja saat ini. Tunjangan kinerja juga perlu ditinjau ulang. Namun suasana kerja sama tim di unit sudah sangat baik. Usul evaluasi slip gaji agar lebih transparan."
+      );
+      fd.append("team_urgency_score", "4");
+      fd.append("team_consensus_level", "MAYORITAS");
       const res = await fetch("/api/fgd/transcript", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          session_id: 101,
-          raw_text:
-            "Gaji pokok belum sesuai dengan beban kerja saat ini. Tunjangan kinerja juga perlu ditinjau ulang. Namun suasana kerja sama tim di unit sudah sangat baik. Usul evaluasi slip gaji agar lebih transparan.",
-          source_filename: "transkrip_utuh_uji_e2e.txt",
-          team_urgency_score: 4,
-          team_consensus_level: "MAYORITAS",
-        }),
+        body: fd,
       });
       return { status: res.status, json: await res.json().catch(() => ({})) };
     });
