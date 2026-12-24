@@ -1,0 +1,75 @@
+name: FGD Integration Verification
+
+on:
+  push:
+    branches:
+      - "uji/fgd-integrasi"
+
+permissions:
+  contents: read
+
+jobs:
+  fgd-integration:
+    if: github.ref == 'refs/heads/uji/fgd-integrasi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_ephemeral_test_pw
+          MYSQL_DATABASE: tracker_kpi_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -pci_ephemeral_test_pw"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ci_ephemeral_test_pw
+      MYSQL_DATABASE: tracker_kpi_ci
+      AUTH_SECRET: ci-ephemeral-auth-secret-do-not-use-in-prod
+      AI_API_KEY: ""
+    steps:
+      - name: Checkout candidate commit with history for baseline 5cfc133
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify TypeScript, non-MySQL unit tests, and production build (once)
+        run: |
+          npx tsc --noEmit
+          mkdir -p /tmp/tracker-test-dist
+          npx tsc -p tsconfig.test.json --outDir /tmp/tracker-test-dist
+          NODE_PATH="$PWD/node_modules" node --test $(find /tmp/tracker-test-dist/tests -name "*.test.js" ! -name "mysql-integration.test.js" ! -name "http-integration.test.js")
+          npm run build
+
+      - name: Install Playwright Chromium for E2E verification
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: Run 4-part integration gate (MySQL 8, Upgrade 5cfc133, HTTP 6-role, Browser E2E)
+        run: node scripts/fgd-acceptance.mjs --integration-only --require-integration
+
+      - name: Upload sanitized integration summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fgd-integration-summary
+          path: ci-integration-summary.json
+          if-no-files-found: warn
+          retention-days: 14
