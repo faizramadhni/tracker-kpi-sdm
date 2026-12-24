@@ -138,12 +138,17 @@ async function main() {
     assert.equal(promoAndRatify.ratifyStatus, 200);
     assert.equal(promoAndRatify.activateStatus, 200);
 
-    // 6. Click Export Excel in UI & inspect downloaded XLSX contents
-    const dlPromise = page.waitForEvent("download", { timeout: 20000 });
+    // 6. Switch to Ringkasan Gabungan mode (where Export PDF/Word/Excel links live), click Export Excel & inspect XLSX
+    const ringkasanBtn = page.locator("button", { hasText: /Ringkasan Gabungan/i }).first();
+    if (await ringkasanBtn.count()) {
+      await ringkasanBtn.click();
+    }
     const exportXlsxLink = page.locator('a[href*="/api/fgd/report-export?format=xlsx"]').first();
-    await exportXlsxLink.waitFor({ state: "visible", timeout: 10000 });
-    await exportXlsxLink.click();
-    const download = await dlPromise;
+    await exportXlsxLink.waitFor({ state: "visible", timeout: 15000 });
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 20000 }),
+      exportXlsxLink.click(),
+    ]);
     const dlPath = path.join("/tmp", `pw-e2e-${Date.now()}.xlsx`);
     await download.saveAs(dlPath);
 
