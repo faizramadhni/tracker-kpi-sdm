@@ -723,7 +723,6 @@ async function createSchema(pool: Pool): Promise<void> {
       KEY idx_survey_item_unit (round, unit_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
   );
-
   await pool.execute(
     `INSERT IGNORE INTO system_settings (\`key\`, value, description)
      VALUES ('ai_two_layer_enabled', '0', 'Feature flag aktivasi analisis FGD dua lapisan (System 1 & System 2), default nonaktif')`

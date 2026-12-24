@@ -154,7 +154,6 @@ export const FGD_V2_PHASE1_TABLES_DDL: readonly string[] = [
     CONSTRAINT fk_fgd_s2_rev_run FOREIGN KEY (run_id) REFERENCES fgd_analysis_runs(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
-
 export const FGD_NATIVE_REVIEW_LOG_DDL = `CREATE TABLE IF NOT EXISTS fgd_native_review_logs (
   id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   finding_id INT NOT NULL,
