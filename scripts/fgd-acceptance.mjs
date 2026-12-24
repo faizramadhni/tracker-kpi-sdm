@@ -82,11 +82,16 @@ async function main() {
     return;
   }
 
+  const nodeEnv = {
+    ...process.env,
+    NODE_PATH: path.join(process.cwd(), "node_modules"),
+  };
+
   console.log("3. Menjalankan migrasi, upgrade 5cfc133, integrasi MySQL & HTTP 6-role terisolasi...");
-  execSync("node ./scripts/ci-fgd-integration.mjs", { stdio: "inherit" });
+  execSync("node ./scripts/ci-fgd-integration.mjs", { stdio: "inherit", env: nodeEnv });
 
   console.log("4. Menjalankan verifikasi browser Playwright + Chromium...");
-  execSync("node ./tests/browser-fgd-e2e.mjs", { stdio: "inherit" });
+  execSync("node ./tests/browser-fgd-e2e.mjs", { stdio: "inherit", env: nodeEnv });
 }
 
 main().catch((err) => {

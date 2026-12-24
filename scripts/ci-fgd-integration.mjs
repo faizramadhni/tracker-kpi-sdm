@@ -146,13 +146,20 @@ async function main() {
   execSync(`git archive ${BASELINE_REF} | tar -x -C "${baselineDir}"`, { stdio: "inherit", shell: "/bin/bash" });
 
   // Seed 5cfc133 baseline schema + synthetic historical data in upgradeDb using isolated child process
+  const childEnv = {
+    ...process.env,
+    NODE_PATH: path.join(process.cwd(), "node_modules"),
+  };
   const upPool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: upgradeDb });
   try {
-    // Baseline 5cfc133 DDL is checked via git show or running baseline db.ts; use baseline db.ts if compilable, else verify tables
-    execSync(`node ./node_modules/typescript/bin/tsc --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir "${baselineDir}/dist" "${baselineDir}/src/lib/db.ts"`, { stdio: "inherit" });
+    // Baseline 5cfc133 DDL compiled with explicit --rootDir so dist/lib/db.js path is deterministic
+    execSync(
+      `node ./node_modules/typescript/bin/tsc --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --rootDir "${baselineDir}/src" --outDir "${baselineDir}/dist" "${baselineDir}/src/lib/db.ts"`,
+      { stdio: "inherit" }
+    );
     execSync(
       `node -e "const db = require('${baselineDir}/dist/lib/db.js'); (async () => { await db.ensureDatabaseReady(); process.exit(0); })()"`,
-      { stdio: "inherit", env: { ...process.env, MYSQL_DATABASE: upgradeDb } }
+      { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb } }
     );
     await upPool.query("INSERT INTO units (name, active_employees) VALUES ('Unit Historis', 12)");
     await upPool.query("INSERT INTO fgd_sessions (id, plan_code, group_code, group_name, session_date, participant_count, status, has_transcript, is_simulation) VALUES (501, 'FGD-2', 'G', 'Level G', '2026-12-01', 8, 'SELESAI', 1, 0)");
@@ -161,7 +168,7 @@ async function main() {
     // Migrate upgradeDb twice with CURRENT code
     execSync(
       `node -e "import('file://${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}').then(async m => { await m.ensureDatabaseReady(); await m.ensureDatabaseReady(); process.exit(0); })"`,
-      { stdio: "inherit", env: { ...process.env, MYSQL_DATABASE: upgradeDb } }
+      { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb } }
     );
 
     const [histRows] = await upPool.query("SELECT theme_category, theme_status FROM fgd_qualitative_themes WHERE id = 601");
