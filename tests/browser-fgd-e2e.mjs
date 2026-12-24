@@ -164,8 +164,9 @@ async function main() {
     console.log("BROWSER_E2E_FULL_FLOW_PASS");
   } finally {
     if (browser) await browser.close();
-    server.kill("SIGTERM");
+    server.kill("SIGKILL");
   }
+  process.exit(0);
 }
 
 main().catch((err) => {

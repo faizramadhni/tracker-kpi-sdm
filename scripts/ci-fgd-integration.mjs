@@ -462,11 +462,13 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     };
     summary.parts.httpSixRoles = "PASS";
   } finally {
-    serverProc.kill("SIGTERM");
+    serverProc.kill("SIGKILL");
   }
 
   fs.writeFileSync("ci-integration-summary.json", JSON.stringify(summary, null, 2));
   console.log("CI_INTEGRATION_SUMMARY:", JSON.stringify(summary));
+  await global.__kpiMysqlPool?.end().catch(() => {});
+  process.exit(0);
 }
 
 main().catch((err) => {
