@@ -110,17 +110,17 @@ async function main() {
     await conn.end();
   }
 
-  // Compile src + tests into outDist so we can invoke initDb & native helpers directly on Node
+  // Compile src + tests into outDist so we can invoke getDb & native helpers directly on Node
   execSync(`node ./node_modules/typescript/bin/tsc -p tsconfig.test.json --outDir "${outDist}"`, { stdio: "inherit" });
-  const dbMod = await import(`file://${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}`);
-  const s1Mod = await import(`file://${path.join(outDist, "src", "lib", "fgd-native-system1.js").replace(/\\/g, "/")}`);
-  const s2Mod = await import(`file://${path.join(outDist, "src", "lib", "fgd-native-system2.js").replace(/\\/g, "/")}`);
-  const persistMod = await import(`file://${path.join(outDist, "src", "lib", "fgd-native-persistence.js").replace(/\\/g, "/")}`);
-  const authMod = await import(`file://${path.join(outDist, "src", "lib", "auth-utils.js").replace(/\\/g, "/")}`);
+  const dbMod = require(path.join(outDist, "src", "lib", "db.js"));
+  const s1Mod = require(path.join(outDist, "src", "lib", "fgd-native-system1.js"));
+  const s2Mod = require(path.join(outDist, "src", "lib", "fgd-native-system2.js"));
+  const persistMod = require(path.join(outDist, "src", "lib", "fgd-native-persistence.js"));
+  const authMod = require(path.join(outDist, "src", "lib", "auth-utils.js"));
 
-  // Initialize twice (idempotent)
-  await dbMod.ensureDatabaseReady();
-  await dbMod.ensureDatabaseReady();
+  // Initialize twice (idempotent via getDb -> global __kpiDbInitPromise)
+  await dbMod.getDb();
+  await dbMod.getDb();
 
   // Verify ai_two_layer_enabled stays '0'
   const flagRow = await dbMod.queryOne("SELECT value FROM system_settings WHERE `key` = 'ai_two_layer_enabled'");
@@ -191,7 +191,7 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
       { stdio: "inherit" }
     );
     execSync(
-      `node -r "${preloadPath}" -e "const db = require('${baselineDir}/dist/lib/db.js'); (async () => { await db.ensureDatabaseReady(); process.exit(0); })()"`,
+      `node -r "${preloadPath}" -e "const db = require('${baselineDir}/dist/lib/db.js'); (async () => { await db.getDb(); process.exit(0); })()"`,
       { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb, AT_ALIAS_SRC_DIR: path.join(baselineDir, "src") } }
     );
     await upPool.query("INSERT INTO units (name, active_employees) VALUES ('Unit Historis', 12)");
@@ -200,7 +200,7 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
 
     // Migrate upgradeDb twice with CURRENT code
     execSync(
-      `node -r "${preloadPath}" -e "import('file://${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}').then(async m => { await m.ensureDatabaseReady(); await m.ensureDatabaseReady(); process.exit(0); })"`,
+      `node -r "${preloadPath}" -e "const db = require('${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}'); (async () => { await db.getDb(); await db.getDb(); process.exit(0); })()"`,
       { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb, AT_ALIAS_SRC_DIR: path.join(process.cwd(), "src") } }
     );
 
