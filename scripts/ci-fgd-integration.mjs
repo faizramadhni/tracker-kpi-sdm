@@ -206,7 +206,18 @@ async function main() {
       { seq: 2, text: "Usul evaluasi slip gaji." },
     ];
     const s1Res = s1Mod.runNativeSystem1({ sessionId: 101, transcriptId: 201, transcriptVersion: 1, segments: segs });
-    const s2Res = s2Mod.runNativeSystem2({ sessionId: 101, transcriptId: 201, transcriptVersion: 1, s1Result: s1Res, sourceSegments: segs, csiAggregates: null });
+    const s2Res = s2Mod.runNativeSystem2({
+      sessionId: 101,
+      transcriptId: 201,
+      transcriptVersion: 1,
+      anonymizedSegments: segs,
+      nativeSystem1Result: s1Res,
+      unclassifiedSegments: [],
+      fgdCards: [],
+      stickerVotes: [],
+      csiAggregates: null,
+      crossSessionFindings: null,
+    });
 
     const r1 = await persistMod.persistNativeSystem1Run({ result: s1Res, s2Result: s2Res, userId: 1, userName: "Admin Uji", userRole: "ADMIN" });
     summary.parts.nativePersistence = "PASS";
