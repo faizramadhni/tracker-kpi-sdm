@@ -87,11 +87,34 @@ async function main() {
     NODE_PATH: path.join(process.cwd(), "node_modules"),
   };
 
+  let integrationFailed = false;
   console.log("3. Menjalankan migrasi, upgrade 5cfc133, integrasi MySQL & HTTP 6-role terisolasi...");
-  execSync("node ./scripts/ci-fgd-integration.mjs", { stdio: "inherit", env: nodeEnv });
+  try {
+    execSync("node ./scripts/ci-fgd-integration.mjs", { stdio: "inherit", env: nodeEnv });
+  } catch (err) {
+    integrationFailed = true;
+    console.error("ci-fgd-integration.mjs gagal:", err?.message || err);
+  }
 
   console.log("4. Menjalankan verifikasi browser Playwright + Chromium...");
-  execSync("node ./tests/browser-fgd-e2e.mjs", { stdio: "inherit", env: nodeEnv });
+  try {
+    execSync("node ./tests/browser-fgd-e2e.mjs", { stdio: "inherit", env: nodeEnv });
+  } catch (err) {
+    integrationFailed = true;
+    console.error("browser-fgd-e2e.mjs gagal:", err?.message || err);
+  }
+
+  if (fs.existsSync("ci-integration-summary.json")) {
+    const s = JSON.parse(fs.readFileSync("ci-integration-summary.json", "utf8"));
+    const allPass = Object.values(s.parts || {}).every((v) => v === "PASS");
+    if (!allPass) integrationFailed = true;
+  } else {
+    integrationFailed = true;
+  }
+
+  if (integrationFailed) {
+    process.exit(1);
+  }
 }
 
 main().catch((err) => {

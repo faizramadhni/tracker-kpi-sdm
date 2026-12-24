@@ -239,11 +239,11 @@ async function main() {
     await pool.end();
   }
 
-  // --- PART 2: Upgrade from baseline 5cfc133 in isolated second DB ---
+  // --- PART 2: Upgrade from baseline 5cfc133 in isolated second DB (isolated try/catch so C & D still run if B fails) ---
   const baselineDir = path.join(os.tmpdir(), `baseline-${baselineSha}`);
   fs.rmSync(baselineDir, { recursive: true, force: true });
   fs.mkdirSync(baselineDir, { recursive: true });
-  execSync(`git archive ${BASELINE_REF} | tar -x -C "${baselineDir}"`, { stdio: "inherit", shell: "/bin/bash" });
+  execSync(`git archive ${BASELINE_REF} | tar -x -C "${baselineDir}"`, { stdio: "inherit", shell: process.platform === "win32" ? undefined : "/bin/bash" });
 
   const preloadPath = path.join(os.tmpdir(), "resolve-at.cjs");
   fs.writeFileSync(
@@ -267,12 +267,36 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
   };
   const upPool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: upgradeDb });
   try {
-    execSync(
-      `node ./node_modules/typescript/bin/tsc --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --rootDir "${baselineDir}/src" --outDir "${baselineDir}/dist" "${baselineDir}/src/lib/db.ts"`,
-      { stdio: "inherit" }
+    const nmLink = path.join(baselineDir, "node_modules");
+    if (!fs.existsSync(nmLink)) {
+      fs.symlinkSync(path.join(process.cwd(), "node_modules"), nmLink, process.platform === "win32" ? "junction" : "dir");
+    }
+    fs.writeFileSync(
+      path.join(baselineDir, "tsconfig.baseline.json"),
+      JSON.stringify(
+        {
+          compilerOptions: {
+            target: "ES2022",
+            module: "commonjs",
+            moduleResolution: "node",
+            resolveJsonModule: true,
+            esModuleInterop: true,
+            skipLibCheck: true,
+            rootDir: "src",
+            outDir: "dist",
+            baseUrl: ".",
+            paths: { "@/*": ["src/*"] },
+          },
+          include: ["src/lib/db.ts"],
+        },
+        null,
+        2
+      ),
+      "utf8"
     );
+    execSync(`node ./node_modules/typescript/bin/tsc -p "${path.join(baselineDir, "tsconfig.baseline.json")}"`, { stdio: "inherit" });
     execSync(
-      `node -r "${preloadPath}" -e "const db = require('${baselineDir}/dist/lib/db.js'); (async () => { await db.getDb(); process.exit(0); })()"`,
+      `node -r "${preloadPath}" -e "const db = require('${baselineDir.replace(/\\/g, "/")}/dist/lib/db.js'); (async () => { await db.getDb(); process.exit(0); })()"`,
       { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb, AT_ALIAS_SRC_DIR: path.join(baselineDir, "src") } }
     );
 
@@ -300,11 +324,16 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     const [histRows] = await upPool.query("SELECT theme_category FROM fgd_qualitative_themes WHERE id = 601");
     assert.equal(histRows.length, 1, "Data historis 5cfc133 tidak boleh hilang setelah 2x migrasi");
     assert.equal(histRows[0].theme_category, "Tema Historis 5cfc133");
+    const [flagRows] = await upPool.query("SELECT value FROM system_settings WHERE `key` = 'ai_two_layer_enabled'");
+    assert.equal(String(flagRows[0]?.value ?? "0"), "0", "ai_two_layer_enabled harus tetap 0 setelah upgrade");
+    summary.parts.upgradeFrom5cfc133 = "PASS";
+  } catch (err) {
+    console.error("PART_2_UPGRADE_ERROR:", err?.message || err);
+    summary.parts.upgradeFrom5cfc133 = "FAIL";
   } finally {
     await upPool.end();
     fs.rmSync(baselineDir, { recursive: true, force: true });
   }
-  summary.parts.upgradeFrom5cfc133 = "PASS";
 
   // --- PART 3: Live Next.js Server + HTTP 6 Roles + Repetition Scenarios ---
   const testPassHash = authMod.hashPassword("UjiSintetis#2026");
