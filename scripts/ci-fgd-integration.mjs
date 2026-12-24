@@ -59,9 +59,9 @@ async function assertRequiredSchemaColumns(pool, dbName) {
     fgd_session_access: ["id", "session_id", "user_id", "role_in_session"],
     fgd_session_exclusions: ["id", "session_id", "user_id", "reason"],
     fgd_analysis_runs: ["id", "run_uuid", "session_id", "version_number", "analysis_source", "is_active", "ratification_status"],
-    fgd_system1_findings: ["id", "run_id", "aspect_code", "theme_name"],
+    fgd_system1_findings: ["id", "run_id", "aspect_code", "theme_label"],
     fgd_system2_verifications: ["id", "run_id", "verification_status"],
-    fgd_native_review_logs: ["id", "run_id", "actor_user_id", "action_type"],
+    fgd_native_review_logs: ["id", "run_id", "reviewer_id", "action"],
   };
 
   const [rows] = await pool.query(
