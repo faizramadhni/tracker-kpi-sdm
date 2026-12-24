@@ -5,7 +5,10 @@ import { requireApiUser } from "@/lib/auth";
 import { queryOne, withTransaction, logAudit } from "@/lib/db";
 import {
   SURVEY_ASPECT_COLS,
+  computeItemAggregatesFromRespondents,
   computeSurveyAggregatesFromRespondents,
+  findSimakQItemColumnIndices,
+  parseSimakQItemRow,
   type RespondentSurveyRow,
 } from "@/lib/kpi-calculation";
 
@@ -187,6 +190,8 @@ export async function POST(req: NextRequest) {
       if (idx !== -1) aspectIndices.push({ idx, dimension: ac.dimension });
     }
 
+    const qItemIndices = findSimakQItemColumnIndices(header);
+
     const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
     const respondentEmails = new Set<string>();
     const respondentNames = new Set<string>();
@@ -220,7 +225,18 @@ export async function POST(req: NextRequest) {
         if (!isNaN(val) && val > 0) aspects[ai.dimension] = val;
       }
 
-      respondents.push({ unit, csiPct, enpsCat, aspects });
+      const { qItemMap, completeScores } = parseSimakQItemRow(cols, qItemIndices);
+
+      respondents.push({
+        unit,
+        csiPct,
+        enpsCat,
+        aspects,
+        ...(qItemIndices.length > 0 ? { qItemMap } : {}),
+        ...(qItemIndices.length === 25 && completeScores.length === 25
+          ? { qScores: completeScores }
+          : {}),
+      });
     }
 
     if (respondents.length === 0) {
@@ -340,6 +356,21 @@ export async function POST(req: NextRequest) {
           JSON.stringify(histogram),
         ]
       );
+
+      await conn.execute(
+        "DELETE FROM survey_item_aggregates WHERE round = ?",
+        [round]
+      );
+
+      const overallItems = computeItemAggregatesFromRespondents(respondents);
+      for (const it of overallItems) {
+        await conn.execute(
+          `INSERT INTO survey_item_aggregates
+           (round, unit_id, q_code, dimension, valid_n, total_respondents, avg_score, satisfied_pct)
+           VALUES (?, NULL, ?, ?, ?, ?, ?, ?)`,
+          [round, it.qCode, it.dimension, it.validN, it.totalRespondents, it.avgScore, it.satisfiedPct]
+        );
+      }
 
       await conn.execute(
         `INSERT INTO survey_aggregate_results

@@ -166,7 +166,7 @@ function isFilledDocx(val: string | null | undefined): boolean {
 }
 
 function renderThemeBlocks(t: FgdReportThemeDetail, idx: number): Paragraph[] {
-  const suffix = t.isDraftUnapproved ? " (Draf)" : "";
+  const suffix = t.isRejected ? " [DITOLAK]" : t.isDraftUnapproved ? " (Draf)" : "";
   const metaParts = [t.presenceLabel];
   if (t.totalCards > 0) metaParts.push(`Kartu: ${t.totalCards}`);
   if (isFilledDocx(t.keyakinan)) metaParts.push(`Keyakinan: ${t.keyakinan}`);
@@ -207,6 +207,8 @@ export async function renderDocxReport(
   const f = model.fgdReport;
   const statusLabel = model.meta.hasSimulationData
     ? `SIMULASI | ${model.meta.status}`
+    : model.meta.isTestBranch
+    ? `UJI SINTETIS | ${model.meta.status}`
     : model.meta.approvalNote
     ? `${model.meta.status} (${model.meta.approvalNote})`
     : model.meta.status;
@@ -297,6 +299,43 @@ export async function renderDocxReport(
     ...(f.section3ByAspect.otherTopics.length === 0
       ? [makePara("Tidak ada tema di luar enam aspek utama.", { muted: true })]
       : f.section3ByAspect.otherTopics.flatMap((t, idx) => renderThemeBlocks(t, idx))),
+
+    ...(f.rejectedHistory && f.rejectedHistory.length > 0
+      ? [
+          makeHeading2("Riwayat Tema Ditolak (Tidak Masuk Prioritas Aktif)"),
+          ...f.rejectedHistory.map((rh) =>
+            makePara(`- ${rh.themeName} [${rh.status}] — Aspek: ${rh.aspek} (kutipan disaring)`, { muted: true })
+          ),
+        ]
+      : []),
+
+    ...(f.rankingV3
+      ? [
+          makeHeading2(`Ringkasan Gabungan V3 (${f.rankingV3.mode})`),
+          makePara(f.rankingV3.methodology_note, { muted: true }),
+          makeMinimalTable(
+            ["Tema", "Kekuatan (H)", "Masalah (K)", "Usulan (B)", "Stiker", "Sesi", "Level"],
+            f.rankingV3.items.map((x) => [
+              x.theme_category,
+              String(x.card_groups.strengths_green),
+              String(x.card_groups.problems_yellow),
+              String(x.card_groups.improvements_blue),
+              x.has_all_stickers
+                ? x.total_stickers === 0
+                  ? "0 (tercatat)"
+                  : String(x.total_stickers)
+                : x.stickers_detail.some(
+                    (s) => s.sticker_record_status === "RECORDED_VALUE" || s.sticker_record_status === "RECORDED_ZERO"
+                  )
+                ? `sebagian (${x.total_stickers})`
+                : "belum diisi",
+              String(x.session_count),
+              x.job_levels.join(", ") || "-",
+            ]),
+            [1, 2, 3, 4, 5]
+          ),
+        ]
+      : []),
 
     makeHeading1("4. Perbandingan Antar Kelompok"),
     makeMinimalTable(

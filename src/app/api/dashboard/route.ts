@@ -2,23 +2,33 @@ import { NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { queryAll, queryOne } from "@/lib/db";
 import { computeOfficialKpiSummary, type ResponseQualitySummary } from "@/lib/kpi-calculation";
+import { applyDynamicScheduleWarnings } from "@/lib/schedule-sync";
 
 export async function GET() {
   const { errorResponse } = await requireApiUser();
   if (errorResponse) return errorResponse;
 
   // 10 tahap utama (parent_id IS NULL)
-  const mainTasks = await queryAll<{
+  const rawMainTasks = await queryAll<{
     id: number;
     code: string;
     title: string;
     status: string;
     start_date: string;
     end_date: string;
+    actual_end_date: string | null;
     schedule_warning: string | null;
   }>(
-    "SELECT id, code, title, status, start_date, end_date, schedule_warning FROM workplan_tasks WHERE parent_id IS NULL ORDER BY code ASC"
+    "SELECT id, code, title, status, start_date, end_date, actual_end_date, schedule_warning FROM workplan_tasks WHERE parent_id IS NULL ORDER BY code ASC"
   );
+
+  const settingsRows = await queryAll<{ key: string; value: string }>(
+    "SELECT `key`, value FROM system_settings"
+  );
+  const settings: Record<string, string> = {};
+  for (const r of settingsRows) settings[r.key] = r.value;
+
+  const mainTasks = applyDynamicScheduleWarnings(rawMainTasks, settings);
 
   const totalStages = mainTasks.length;
   const completedStages = mainTasks.filter((t) => t.status === "SELESAI").length;
@@ -46,12 +56,6 @@ export async function GET() {
     approved_by: string | null;
     approved_at: string | null;
   }>("SELECT * FROM decision_gates ORDER BY code ASC");
-
-  const settingsRows = await queryAll<{ key: string; value: string }>(
-    "SELECT `key`, value FROM system_settings"
-  );
-  const settings: Record<string, string> = {};
-  for (const r of settingsRows) settings[r.key] = r.value;
 
   // Monitoring snapshot terbaru per unit
   const monitoring = await queryOne<{

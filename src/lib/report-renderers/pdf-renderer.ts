@@ -80,6 +80,10 @@ class MinimalPdfBuilder {
       align: "center",
       angle: 35,
     });
+    // Restore default body graphics/font state immediately so page breaks never leak 34pt watermark font
+    this.doc.setFont(this.fontFamily, "normal");
+    this.doc.setFontSize(11);
+    this.doc.setTextColor(...TEXT_BLACK);
   }
 
   newPage() {
@@ -113,13 +117,17 @@ class MinimalPdfBuilder {
   }
 
   addSubHeading(text: string) {
-    this.ensureSpace(56);
+    this.ensureSpace(44);
     this.y += 4;
     this.doc.setFont(this.fontFamily, "bold");
     this.doc.setFontSize(12);
     this.doc.setTextColor(...NAVY);
     const lines = this.doc.splitTextToSize(text, CONTENT_W) as string[];
     for (const ln of lines) {
+      this.ensureSpace(16);
+      this.doc.setFont(this.fontFamily, "bold");
+      this.doc.setFontSize(12);
+      this.doc.setTextColor(...NAVY);
       this.doc.text(ln, MARGIN, this.y);
       this.y += 14;
     }
@@ -132,12 +140,14 @@ class MinimalPdfBuilder {
     const useMuted = opts?.muted || isEmptyVal;
     this.doc.setFont(this.fontFamily, useItalic ? "italic" : "normal");
     this.doc.setFontSize(11);
-    this.doc.setTextColor(...(useMuted ? TEXT_GRAY : TEXT_BLACK));
 
     const lineHeight = 12.65; // 11pt * 1.15
     const lines = this.doc.splitTextToSize(text, CONTENT_W - indent) as string[];
     for (const line of lines) {
       this.ensureSpace(lineHeight + 2);
+      this.doc.setFont(this.fontFamily, useItalic ? "italic" : "normal");
+      this.doc.setFontSize(11);
+      this.doc.setTextColor(...(useMuted ? TEXT_GRAY : TEXT_BLACK));
       this.doc.text(line, MARGIN + indent, this.y);
       this.y += lineHeight;
     }
@@ -172,6 +182,9 @@ class MinimalPdfBuilder {
         const restLines = this.doc.splitTextToSize(remaining, CONTENT_W - indent) as string[];
         for (const rl of restLines) {
           this.ensureSpace(lineHeight + 2);
+          this.doc.setFont(this.fontFamily, isMissing ? "italic" : "normal");
+          this.doc.setFontSize(11);
+          this.doc.setTextColor(...(isMissing ? TEXT_GRAY : TEXT_BLACK));
           this.doc.text(rl, MARGIN + indent, this.y);
           this.y += lineHeight;
         }
@@ -271,6 +284,8 @@ class MinimalPdfBuilder {
     const m = this.model;
     const statusLabel = m.meta.hasSimulationData
       ? `SIMULASI | ${m.meta.status}`
+      : m.meta.isTestBranch
+      ? `UJI SINTETIS | ${m.meta.status}`
       : m.meta.approvalNote
       ? `${m.meta.status} (${m.meta.approvalNote})`
       : m.meta.status;
@@ -315,7 +330,7 @@ function isFilled(val: string | null | undefined): boolean {
 }
 
 function renderThemeDetail(b: MinimalPdfBuilder, t: FgdReportThemeDetail, index: number) {
-  const markerSuffix = t.isDraftUnapproved ? " (Draf)" : "";
+  const markerSuffix = t.isRejected ? " [DITOLAK]" : t.isDraftUnapproved ? " (Draf)" : "";
 
   b.ensureSpace(70);
   b.doc.setFont(b.fontFamily, "bold");
@@ -459,6 +474,29 @@ export function renderPdfReport(
   if (f.section3ByAspect.otherTopics.length > 0) {
     b.addSubHeading("Kelompok Bahasan Lainnya");
     f.section3ByAspect.otherTopics.forEach((t, idx) => renderThemeDetail(b, t, idx));
+  }
+  if (f.rejectedHistory && f.rejectedHistory.length > 0) {
+    b.addSubHeading("Riwayat Tema Ditolak (Tidak Masuk Prioritas Aktif)");
+    for (const rh of f.rejectedHistory) {
+      b.addParagraph(`- ${rh.themeName} [${rh.status}] — Aspek: ${rh.aspek} (kutipan disaring)`, { muted: true });
+    }
+  }
+
+  if (f.rankingV3) {
+    b.addSubHeading(`Ringkasan Gabungan V3 (${f.rankingV3.mode})`);
+    b.addParagraph(f.rankingV3.methodology_note, { muted: true });
+    b.addParagraph(
+      `Kekuatan (Hijau): ${f.rankingV3.strengths.slice(0, 5).map((x) => `${x.theme_category} (${x.card_groups.strengths_green}H)`).join(", ") || "belum tersedia"}`
+    );
+    b.addParagraph(
+      `Masalah (Kuning): ${f.rankingV3.problems.slice(0, 5).map((x) => `${x.theme_category} (${x.card_groups.problems_yellow}K)`).join(", ") || "belum tersedia"}`
+    );
+    b.addParagraph(
+      `Usulan (Biru): ${f.rankingV3.proposals.slice(0, 5).map((x) => `${x.theme_category} (${x.card_groups.improvements_blue}B)`).join(", ") || "belum tersedia"}`
+    );
+    b.addParagraph(
+      `Prioritas Stiker: ${f.rankingV3.sticker_priorities.slice(0, 5).map((x) => `${x.theme_category} (${x.total_stickers} stiker)`).join(", ") || "belum tersedia"}`
+    );
   }
 
   // 4. Perbandingan Antar Kelompok

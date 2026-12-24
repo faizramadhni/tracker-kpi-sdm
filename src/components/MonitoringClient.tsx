@@ -210,7 +210,7 @@ export default function MonitoringClient({ user }: { user: ClientUser }) {
           <span>
             Penutupan Survei:{" "}
             <strong className="font-medium text-[#191919] tabular-nums">
-              {settings.survey_close_date || "2026-12-09"}
+              {settings.survey_close_date || "Belum ditetapkan"}
             </strong>
           </span>
         </div>

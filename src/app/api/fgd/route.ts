@@ -17,11 +17,14 @@ import {
 } from "@/lib/fgd-governance";
 import {
   computeCrossSessionThemeRanking,
+  computeCrossSessionThemeRankingV2,
+  computeCrossSessionThemeRankingV3,
   isThemeCompleteForApproval,
   normalizeThemeSourceLabel,
   normalizeTriangulationStatus,
   THEME_MAPPING_SUGGESTIONS,
   type ThemeVoteRow,
+  type ThemeVoteRowV2,
 } from "@/lib/fgd-ranking";
 import { computeSessionCompleteness } from "@/lib/fgd-efficiency";
 
@@ -269,6 +272,8 @@ export async function GET(req: NextRequest) {
     bukti?: string | null;
     analysis_source?: string | null;
     linked_survey_items?: string | null;
+    is_superseded?: number;
+    evidence_verification_status?: string | null;
     group_name: string;
   }>(
     `
@@ -276,14 +281,15 @@ export async function GET(req: NextRequest) {
       FROM fgd_qualitative_themes t
       JOIN fgd_sessions s ON t.session_id = s.id
       JOIN fgd_job_groups g ON s.group_id = g.id
-      WHERE t.deleted_at IS NULL
+      WHERE t.deleted_at IS NULL AND COALESCE(t.is_superseded, 0) = 0
       ORDER BY t.session_id ASC, t.id DESC
     `
   );
 
-  const voteRows = await queryAll<ThemeVoteRow & { plan_code?: string | null }>(
+  const voteRows = await queryAll<ThemeVoteRowV2 & { plan_code?: string | null }>(
     `SELECT v.session_id, s.plan_code, v.theme_id, v.theme_category,
-            v.cards_green, v.cards_yellow, v.cards_blue, v.stickers, v.tradeoff_votes
+            v.cards_green, v.cards_yellow, v.cards_blue, v.stickers, v.tradeoff_votes,
+            v.sticker_record_status
      FROM fgd_theme_votes v
      LEFT JOIN fgd_sessions s ON v.session_id = s.id`
   );
@@ -326,6 +332,83 @@ export async function GET(req: NextRequest) {
     activeSessionsForRanking.length || 1,
     sessionPlanMap
   );
+
+  const rankingV2Themes = themes.map((t) => ({
+    id: t.id,
+    session_id: t.session_id,
+    plan_code: sessionPlanMap[t.session_id],
+    theme_category: t.theme_category,
+    frequency: t.frequency,
+    csi_dimension: t.csi_dimension,
+    mapped_aspect: t.mapped_aspect,
+    action_category: t.action_category,
+    anonymized_quote: t.quote_approved === 1 ? sanitizePiiFromText(t.anonymized_quote || "", []) : "",
+    quote_approved: t.quote_approved,
+    mapping_status: t.mapping_status,
+    theme_status: t.theme_status,
+    source_type: t.source_type,
+    analysis_source: t.analysis_source,
+    team_urgency_score: t.team_urgency_score,
+    consensus_level: t.consensus_level,
+    is_superseded: t.is_superseded,
+    is_simulation: (t as { is_simulation?: number }).is_simulation,
+    evidence_verification_status: t.evidence_verification_status,
+  }));
+
+  const sessionMetasForV2 = rawSessions.map((s) => ({
+    id: Number(s.id),
+    status: String(s.status || "Terjadwal"),
+    is_simulation: Number(s.is_simulation || 0),
+  }));
+
+  const rankedThemesV2Official = computeCrossSessionThemeRankingV2({
+    themes: rankingV2Themes,
+    votes: voteRows,
+    sessions: sessionMetasForV2,
+    mode: "OFFICIAL_RESULTS",
+    isRealMode,
+    sessionPlanCodeMap: sessionPlanMap,
+  });
+
+  const rankedThemesV2Working =
+    user.role === "VISITOR"
+      ? rankedThemesV2Official
+      : computeCrossSessionThemeRankingV2({
+          themes: rankingV2Themes,
+          votes: voteRows,
+          sessions: sessionMetasForV2,
+          mode: "WORKING_ANALYSIS",
+          isRealMode,
+          sessionPlanCodeMap: sessionPlanMap,
+        });
+
+  const sessionMetasForV3 = rawSessions.map((s) => ({
+    id: Number(s.id),
+    status: String(s.status || "TERJADWAL"),
+    is_simulation: Number(s.is_simulation || 0),
+    job_level: s.group_name ? String(s.group_name) : null,
+  }));
+
+  const rankedThemesV3Official = computeCrossSessionThemeRankingV3({
+    themes: rankingV2Themes,
+    votes: voteRows,
+    sessions: sessionMetasForV3,
+    mode: "OFFICIAL_RESULTS",
+    isRealMode,
+    sessionPlanCodeMap: sessionPlanMap,
+  });
+
+  const rankedThemesV3Working =
+    user.role === "VISITOR"
+      ? rankedThemesV3Official
+      : computeCrossSessionThemeRankingV3({
+          themes: rankingV2Themes,
+          votes: voteRows,
+          sessions: sessionMetasForV3,
+          mode: "WORKING_ANALYSIS",
+          isRealMode,
+          sessionPlanCodeMap: sessionPlanMap,
+        });
 
   // ATURAN KERAHASIAAN: Konten mentah FGD (transkrip, observasi, kartu, tema mentah, kutipan belum disetujui, catatan) hanya untuk SUPER_ADMIN dan ADMIN
   const transcripts = isAdminOrSuper
@@ -454,6 +537,14 @@ export async function GET(req: NextRequest) {
     notes: isAdminOrSuper ? notes : [],
     themes: safeThemes,
     rankedThemes,
+    rankedThemesV2: {
+      official: rankedThemesV2Official,
+      working: rankedThemesV2Working,
+    },
+    rankedThemesV3: {
+      official: rankedThemesV3Official,
+      working: rankedThemesV3Working,
+    },
     votes: isAdminOrSuper ? voteRows : [],
     mappingSuggestions: isAdminOrSuper ? THEME_MAPPING_SUGGESTIONS : [],
     transcripts,

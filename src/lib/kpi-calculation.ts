@@ -20,12 +20,137 @@ export const SURVEY_ASPECT_COLS: Array<{ headerMatch: string; dimension: string 
   },
 ];
 
+export const ITEM_TO_DIMENSION_MAP: Record<string, string> = {
+  Q1: "Organisasi",
+  Q2: "Organisasi",
+  Q3: "Organisasi",
+  Q4: "Organisasi",
+  Q5: "Pekerjaan",
+  Q6: "Pekerjaan",
+  Q7: "Pekerjaan",
+  Q8: "Pekerjaan",
+  Q9: "Pekerjaan",
+  Q10: "Pekerjaan",
+  Q11: "Pengembangan Diri & Karir",
+  Q12: "Pengembangan Diri & Karir",
+  Q13: "Pengembangan Diri & Karir",
+  Q14: "Pengembangan Diri & Karir",
+  Q15: "Pengembangan Diri & Karir",
+  Q16: "Lingkungan Kerja",
+  Q17: "Lingkungan Kerja",
+  Q18: "Lingkungan Kerja",
+  Q19: "Lingkungan Kerja",
+  Q20: "Benefit & Kompensasi",
+  Q21: "Benefit & Kompensasi",
+  Q22: "Benefit & Kompensasi",
+  Q23: "Komitmen & Nilai Perusahaan",
+  Q24: "Komitmen & Nilai Perusahaan",
+  Q25: "Komitmen & Nilai Perusahaan",
+};
+
 export interface RespondentSurveyRow {
   unit: string;
   csiPct?: number;
   qScores?: number[];
+  qItemMap?: Record<string, number | null>;
   enpsCat?: string;
   aspects: Record<string, number>;
+}
+
+export interface SurveyItemAggregate {
+  qCode: string;
+  dimension: string;
+  validN: number;
+  totalRespondents: number;
+  avgScore: number | null;
+  satisfiedPct: number | null;
+}
+
+export function findSimakQItemColumnIndices(
+  header: string[]
+): Array<{ idx: number; qCode: string }> {
+  const qItemIndices: Array<{ idx: number; qCode: string }> = [];
+  for (let qNum = 1; qNum <= 25; qNum++) {
+    const qCode = `Q${qNum}`;
+    // Matches "Q1", "Q01", "[Q1] teks...", "Q1. teks...", "Q1 - teks..." by header name (never by fixed column index)
+    const re = new RegExp(`^(?:\\[\\s*)?q\\s*0?${qNum}(?:\\s*\\])?(?:\\b|\\s|:|-|\\.)`, "i");
+    const idx = header.findIndex((c) => re.test(String(c || "").trim()));
+    if (idx !== -1) qItemIndices.push({ idx, qCode });
+  }
+  return qItemIndices;
+}
+
+export function parseSimakQItemRow(
+  cols: string[],
+  qItemIndices: Array<{ idx: number; qCode: string }>
+): { qItemMap: Record<string, number | null>; completeScores: number[] } {
+  const qItemMap: Record<string, number | null> = {};
+  const completeScores: number[] = [];
+  for (const qi of qItemIndices) {
+    const rawCell = (cols[qi.idx] || "").trim();
+    if (!rawCell || rawCell === "-") {
+      qItemMap[qi.qCode] = null;
+    } else {
+      const parsedVal = Number(rawCell.replace(",", "."));
+      if (Number.isFinite(parsedVal) && parsedVal >= 1 && parsedVal <= 5) {
+        qItemMap[qi.qCode] = parsedVal;
+        completeScores.push(parsedVal);
+      } else {
+        qItemMap[qi.qCode] = null;
+      }
+    }
+  }
+  return { qItemMap, completeScores };
+}
+
+/**
+ * Menghitung agregat per butir Q1–Q25 secara dinamis.
+ * Sel kosong atau "-" bernilai null dan TIDAK pernah diubah menjadi 0 maupun diimputasi.
+ */
+export function computeItemAggregatesFromRespondents(
+  respondents: RespondentSurveyRow[]
+): SurveyItemAggregate[] {
+  const totalRespondents = respondents.length;
+  const out: SurveyItemAggregate[] = [];
+
+  for (let i = 1; i <= 25; i++) {
+    const qCode = `Q${i}`;
+    const dimension = ITEM_TO_DIMENSION_MAP[qCode] || "Lainnya";
+    const validVals: number[] = [];
+
+    for (const r of respondents) {
+      let val: number | null = null;
+      if (r.qItemMap && qCode in r.qItemMap) {
+        val = r.qItemMap[qCode];
+      } else if (Array.isArray(r.qScores) && r.qScores.length === 25) {
+        val = r.qScores[i - 1];
+      }
+      if (typeof val === "number" && Number.isFinite(val) && val >= 1 && val <= 5) {
+        validVals.push(val);
+      }
+    }
+
+    const validN = validVals.length;
+    const avgScore =
+      validN > 0
+        ? Number((validVals.reduce((a, b) => a + b, 0) / validN).toFixed(2))
+        : null;
+    const satisfiedPct =
+      validN > 0
+        ? Number(((validVals.filter((v) => v >= 4).length / validN) * 100).toFixed(1))
+        : null;
+
+    out.push({
+      qCode,
+      dimension,
+      validN,
+      totalRespondents,
+      avgScore,
+      satisfiedPct,
+    });
+  }
+
+  return out;
 }
 
 export interface AspectStat {

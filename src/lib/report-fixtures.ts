@@ -91,7 +91,7 @@ export function createEdgeCaseSimulationFixture(): ReportModelInput {
         group_name: "Level F",
         theme_category: "Kompensasi dan Penyesuaian Tunjangan Kesejahteraan Asatidz serta Pegawai Non-Pendidik Tahun Anggaran Mendatang",
         csi_dimension: "Benefit & Kompensasi",
-        linked_survey_items: "Q18, Q19, Q20",
+        linked_survey_items: "Q20, Q21, Q22",
         anonymized_quote: "Pembicara 1: Ustadz Ahmad (ahmad@dareliman.or.id) menyampaikan bahwa وَاَعِدُّوْا لَهُمْ — penyesuaian tunjangan sangat diharapkan. Kalimat kedua tentang transparansi slip gaji. Kalimat ketiga harus terpotong oleh batas dua kalimat.",
         quote_approved: 1,
         impact_note: "Motivasi kerja menurun pada beberapa unit.",

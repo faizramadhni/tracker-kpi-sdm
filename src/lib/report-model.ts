@@ -7,7 +7,9 @@ import {
 import { normalizeThemeStatus } from "./fgd-governance";
 import {
   computeCrossSessionThemeRanking,
+  computeCrossSessionThemeRankingV3,
   normalizeTriangulationStatus,
+  type RankingV3Result,
 } from "./fgd-ranking";
 import {
   computeOfficialKpiSummary,
@@ -37,6 +39,35 @@ export const BELUM_TERSEDIA = "BELUM TERSEDIA";
 export const BELUM_DITETAPKAN = "BELUM DITETAPKAN";
 export const BELUM_DIGALI = "BELUM DIGALI";
 export const WATERMARK_SIMULASI = "SIMULASI - BUKAN HASIL NYATA";
+
+function isThemeRejected(th: {
+  theme_status?: string | null;
+  mapping_status?: string | null;
+}): boolean {
+  const tStatus = String(th.theme_status || "").trim().toUpperCase();
+  const mStatus = String(th.mapping_status || "").trim().toUpperCase();
+  return tStatus === "DITOLAK" || mStatus === "DITOLAK";
+}
+
+function isQuoteExportAllowed(th: {
+  quote_approved?: number | null;
+  anonymized_quote?: string | null;
+  theme_status?: string | null;
+  mapping_status?: string | null;
+}): boolean {
+  if (th.quote_approved !== 1 || !th.anonymized_quote?.trim()) return false;
+  if (isThemeRejected(th)) return false;
+  return true;
+}
+
+function extractNormalizedGroupKey(rawName?: string | null, rawCode?: string | null): string {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (code) return code.replace(/^LEVEL\s+/i, "").trim();
+  const name = String(rawName || "").trim();
+  const m = name.match(/\bLevel\s+([A-H](?:\s*[-&]\s*[A-H])?)/i);
+  if (m) return m[1].replace(/\s+/g, "").replace("&", "-").toUpperCase();
+  return name.toLowerCase();
+}
 
 export interface RawSurveyAggregateInput {
   round: string;
@@ -118,6 +149,7 @@ export interface RawThemeVoteInput {
   cards_blue: number;
   stickers: number;
   tradeoff_votes?: number;
+  sticker_record_status?: string | null;
 }
 
 export interface RawFgdRecommendationInput {
@@ -147,6 +179,7 @@ export interface RawReviewTrailInput {
   lastApprovedAt: string | null;
   aiFieldsModified: number;
   aiFieldsRejected: number;
+  isStaleVersion?: boolean;
 }
 
 export interface RawPriorityIssueInput {
@@ -213,7 +246,8 @@ export interface ReportModelInput {
   themeVotes?: RawThemeVoteInput[];
   fgdRecommendations?: RawFgdRecommendationInput[];
   teamObservationsSummary?: RawTeamObservationSummaryInput[];
-  reviewTrail?: RawReviewTrailInput;
+  reviewTrail?: RawReviewTrailInput | null;
+  isTestBranch?: boolean;
 }
 
 export interface TraceabilityMeta {
@@ -346,6 +380,8 @@ export interface ReportModel {
     author: string;
     reviewer: string;
     hasSimulationData: boolean;
+    isTestBranch?: boolean;
+    dataOriginLabel?: string;
     watermarkText: string | null;
     shortHash8: string;
     missingRequiredCount: number;
@@ -473,12 +509,15 @@ export interface FgdReportThemeDetail {
   quotes: string[];
   keyakinan: string;
   isDraftUnapproved: boolean;
+  isRejected?: boolean;
   isMappingUnconfirmed: boolean;
   suggestedNearestAspect?: string;
 }
 
 export interface FgdReportModel {
   title: string;
+  rankingV3?: RankingV3Result;
+  rejectedHistory?: Array<{ themeName: string; aspek: string; status: "DITOLAK" }>;
   section1Summary: {
     sessionCoverageText: string;
     totalParticipants: number;
@@ -783,6 +822,20 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       statusBlockedReason ||
       "Status Final diblokir karena belum ada admin penyetuju aktif yang berbeda dari pengubah terakhir.";
   }
+  if (
+    requestedStatus === "Final" &&
+    ((input.isTestBranch && input.reviewTrail === undefined) ||
+      input.reviewTrail === null ||
+      (input.reviewTrail !== undefined &&
+        (input.reviewTrail.approvers.length === 0 ||
+          !input.reviewTrail.lastApprovedAt ||
+          input.reviewTrail.isStaleVersion === true)))
+  ) {
+    finalStatus = "Draf";
+    statusBlockedReason =
+      statusBlockedReason ||
+      "Status Final diblokir karena belum ada keputusan pengesahan sah untuk versi ini (penyetuju/tanggal kosong atau versi lama).";
+  }
 
   // Survey calculations
   const p1Rows = input.surveyAggregates.filter((r) => r.round === "P1");
@@ -984,7 +1037,16 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
   >();
 
   for (const th of input.themes) {
-    const key = th.theme_category.trim();
+    if (
+      finalStatus === "Final" &&
+      (normalizeThemeStatus(th.theme_status) !== "DISETUJUI" ||
+        String(th.mapping_status || "USULAN").toUpperCase() === "USULAN" ||
+        isThemeRejected(th))
+    ) {
+      continue;
+    }
+    const rawKey = th.theme_category.trim();
+    const key = isThemeRejected(th) ? `[DITOLAK] ${rawKey}` : rawKey;
     let g = themeGrouped.get(key);
     if (!g) {
       g = {
@@ -1010,7 +1072,7 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
     if (th.impact_note?.trim()) g.impacts.add(sanitizePiiFromText(th.impact_note, piiDir));
     if (th.root_cause_note?.trim()) g.rootCauses.add(sanitizePiiFromText(th.root_cause_note, piiDir));
     if (th.proposed_solution?.trim()) g.solutions.add(sanitizePiiFromText(th.proposed_solution, piiDir));
-    if (th.quote_approved === 1 && th.anonymized_quote?.trim()) {
+    if (isQuoteExportAllowed(th) && th.anonymized_quote?.trim()) {
       const cleanQuote = limitToTwoSentences(sanitizePiiFromText(th.anonymized_quote, piiDir));
       if (cleanQuote) g.approvedQuotes.push(cleanQuote);
     }
@@ -1246,8 +1308,13 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
   const representedLevels = Array.from(
     new Set(input.sessions.map((sess) => sess.group_name))
   );
+  const representedGroupKeys = new Set(
+    input.sessions.map((sess) => extractNormalizedGroupKey(sess.group_name, sess.group_code))
+  );
   const unrepresentedLevels = input.plannedGroupNames.filter(
-    (name) => !representedLevels.includes(name)
+    (name) =>
+      !representedLevels.includes(name) &&
+      !representedGroupKeys.has(extractNormalizedGroupKey(name))
   );
   const sessionsWithoutTranscriptCount = input.sessions.filter(
     (sess) => !sess.has_transcript
@@ -1429,8 +1496,16 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
       author: "Bidang SDM / HC Yayasan Dar el-Iman",
       reviewer: "Kepala Bidang SDM",
       hasSimulationData,
+      isTestBranch: Boolean(input.isTestBranch),
+      dataOriginLabel: hasSimulationData
+        ? "SIMULASI"
+        : input.isTestBranch
+        ? "UJI (DATA SINTETIS TERISOLASI)"
+        : "NYATA",
       watermarkText: hasSimulationData
         ? WATERMARK_SIMULASI
+        : input.isTestBranch
+        ? "UJI SINTETIS - CABANG TERISOLASI"
         : statusBlockedReason
         ? "DRAF - BELUM LOLOS GERBANG TINJAUAN"
         : null,
@@ -1674,12 +1749,21 @@ function buildFgdReportSection(params: {
   const isFinal = finalStatus === "Final";
 
   // Filter tema sesuai status laporan:
-  // Final hanya memuat DISETUJUI & bukan USULAN; Draf memuat semuanya dengan penanda.
+  // Tema DITOLAK tidak pernah masuk prioritas aktif, ranking, atau total stiker (dipertahankan di rejectedHistory).
+  const rejectedHistory = input.themes
+    .filter((t) => isThemeRejected(t))
+    .map((t) => ({
+      themeName: t.theme_category,
+      aspek: t.mapped_aspect || t.csi_dimension || "belum tersedia",
+      status: "DITOLAK" as const,
+    }));
+
   const eligibleThemes = input.themes.filter((t) => {
+    if (isThemeRejected(t)) return false;
     const tStatus = normalizeThemeStatus(t.theme_status);
     const mStatus = String(t.mapping_status || "USULAN").toUpperCase();
     if (isFinal) {
-      return tStatus === "DISETUJUI" && mStatus !== "USULAN" && mStatus !== "DITOLAK";
+      return tStatus === "DISETUJUI" && mStatus !== "USULAN";
     }
     return true;
   });
@@ -1701,16 +1785,48 @@ function buildFgdReportSection(params: {
       mapped_aspect: t.mapped_aspect,
       action_category: t.action_category,
       anonymized_quote:
-        t.quote_approved === 1 && t.anonymized_quote
+        isQuoteExportAllowed(t) && t.anonymized_quote
           ? sanitizePiiFromText(t.anonymized_quote, piiDirectory)
           : "",
-      quote_approved: t.quote_approved,
+      quote_approved: isQuoteExportAllowed(t) ? 1 : 0,
       mapping_status: t.mapping_status,
     })),
     votes.map((v) => ({ ...v, tradeoff_votes: Number(v.tradeoff_votes || 0) })),
     Math.max(1, input.sessions.length),
     sessionPlanMap
   );
+
+  const rankingV3 = computeCrossSessionThemeRankingV3({
+    themes: eligibleThemes.map((t) => ({
+      id: t.id,
+      session_id: t.session_id,
+      theme_category: t.theme_category,
+      frequency: 0,
+      csi_dimension: t.csi_dimension,
+      mapped_aspect: t.mapped_aspect,
+      action_category: t.action_category,
+      anonymized_quote:
+        isQuoteExportAllowed(t) && t.anonymized_quote
+          ? sanitizePiiFromText(t.anonymized_quote, piiDirectory)
+          : "",
+      quote_approved: isQuoteExportAllowed(t) ? 1 : 0,
+      theme_status: t.theme_status,
+      mapping_status: t.mapping_status,
+      source_type: t.source_type,
+      analysis_source: t.analysis_source,
+      is_superseded: 0,
+    })),
+    votes: votes.map((v) => ({ ...v, tradeoff_votes: Number(v.tradeoff_votes || 0) })),
+    sessions: input.sessions.map((s) => ({
+      id: s.id,
+      status: s.status,
+      is_simulation: s.is_simulation,
+      job_level: s.group_name || null,
+    })),
+    mode: isFinal ? "OFFICIAL_RESULTS" : "WORKING_ANALYSIS",
+    isRealMode: input.sessions.every((s) => Number(s.is_simulation || 0) === 0),
+    sessionPlanCodeMap: sessionPlanMap,
+  });
 
   // Build grouped detail per theme_category
   const themesByCat = new Map<string, RawThemeInput[]>();
@@ -1726,7 +1842,7 @@ function buildFgdReportSection(params: {
     const first = rows[0];
     const approvedQuotes: string[] = [];
     for (const row of rows) {
-      if (row.quote_approved === 1 && row.anonymized_quote) {
+      if (isQuoteExportAllowed(row) && row.anonymized_quote) {
         const cleaned = limitToTwoSentences(
           sanitizePiiFromText(row.anonymized_quote, piiDirectory)
         );
@@ -1735,9 +1851,10 @@ function buildFgdReportSection(params: {
         }
       }
     }
-    const isDraftUnapproved = rows.some(
-      (row) => normalizeThemeStatus(row.theme_status) !== "DISETUJUI"
-    );
+    const isRejected = rows.some((row) => isThemeRejected(row));
+    const isDraftUnapproved =
+      !isRejected &&
+      rows.some((row) => normalizeThemeStatus(row.theme_status) !== "DISETUJUI");
     const isMappingUnconfirmed = rows.some(
       (row) => String(row.mapping_status || "USULAN").toUpperCase() === "USULAN"
     );
@@ -1763,6 +1880,7 @@ function buildFgdReportSection(params: {
       keyakinan:
         rows.map((x) => x.keyakinan?.trim()).find(Boolean) || "belum tersedia",
       isDraftUnapproved,
+      isRejected,
       isMappingUnconfirmed,
       suggestedNearestAspect: !matchSixAspect(first?.mapped_aspect || first?.csi_dimension)
         ? suggestNearestAspect(r.theme_category, first?.mapped_aspect || first?.csi_dimension)
@@ -1871,7 +1989,7 @@ function buildFgdReportSection(params: {
     input.settings.report_survey_ref && !isUnsetParam(input.settings.report_survey_ref)
       ? input.settings.report_survey_ref.trim()
       : params.officialSatisfiedPct !== null && params.officialN !== null
-      ? `Survei Putaran 1 (${params.snapshotDisplay}): ${formatPctId(params.officialSatisfiedPct, 1)} pegawai puas (CSI >= 80%, N = ${formatNumberId(params.officialN, 0)})`
+      ? `Survei Putaran 1 (${params.snapshotDisplay}): ${formatPctId(params.officialSatisfiedPct)} pegawai puas (CSI >= 80%, N = ${formatNumberId(params.officialN, 0)})`
       : "belum tersedia";
 
   const sessionDataSources = input.sessions.map((sess) => {
@@ -1900,6 +2018,8 @@ function buildFgdReportSection(params: {
 
   return {
     title: "Laporan Hasil FGD Kepuasan Kerja - Pendalaman Survei Putaran 1",
+    rankingV3,
+    rejectedHistory: !isFinal ? rejectedHistory : [],
     section1Summary: {
       sessionCoverageText: `${input.sessions.length} dari ${Math.max(params.plannedTotal, input.sessions.length)} sesi terencana`,
       totalParticipants: params.totalParticipants,

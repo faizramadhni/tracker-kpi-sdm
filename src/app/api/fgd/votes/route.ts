@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
     const cardsBlue = Math.max(0, Number(body.cards_blue || 0));
     const stickers = Math.max(0, Number(body.stickers || 0));
     const tradeoffVotes = Math.max(0, Number(body.tradeoff_votes || 0));
+    const stickerRecordStatus = stickers > 0 ? "RECORDED_VALUE" : "RECORDED_ZERO";
 
     if (!sessionId || !themeCategory) {
       return NextResponse.json(
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
          SET theme_id = COALESCE(?, theme_id),
              cards_green = ?, cards_yellow = ?, cards_blue = ?,
              stickers = ?, tradeoff_votes = ?,
+             sticker_record_status = ?,
              entered_by = ?, entered_at = NOW()
          WHERE id = ?`,
         [
@@ -61,6 +63,7 @@ export async function POST(req: NextRequest) {
           cardsBlue,
           stickers,
           tradeoffVotes,
+          stickerRecordStatus,
           user.name,
           existing.id,
         ]
@@ -68,8 +71,8 @@ export async function POST(req: NextRequest) {
     } else {
       await execute(
         `INSERT INTO fgd_theme_votes
-         (session_id, theme_id, theme_category, cards_green, cards_yellow, cards_blue, stickers, tradeoff_votes, entered_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (session_id, theme_id, theme_category, cards_green, cards_yellow, cards_blue, stickers, tradeoff_votes, sticker_record_status, entered_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           sessionId,
           themeId,
@@ -79,6 +82,7 @@ export async function POST(req: NextRequest) {
           cardsBlue,
           stickers,
           tradeoffVotes,
+          stickerRecordStatus,
           user.name,
         ]
       );

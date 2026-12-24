@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { execute, logAudit, queryAll, queryOne } from "@/lib/db";
+import { execute, logAudit, queryAll, queryOne, withTransaction } from "@/lib/db";
 import {
   analyzeFgdTranscript,
   anonymizeTranscriptText,
@@ -218,106 +218,129 @@ export async function POST(req: NextRequest) {
     );
 
     const nextVersion = existing ? Number(existing.version) + 1 : 1;
-    if (existing) {
-      await execute(
-        "UPDATE fgd_transcripts SET is_current = 0 WHERE session_id = ?",
-        [sessionId]
-      );
-    }
-
-    const res = await execute(
-      `INSERT INTO fgd_transcripts
-       (session_id, source_filename, anonymized_text, pii_masked_count, word_count,
-        segment_count, analysis_json, team_observation_notes, team_consensus_level,
-        team_urgency_score, extra_mask_words, version, is_current, uploaded_by, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, NOW())`,
-      [
-        sessionId,
-        sourceFilename,
-        anonymizedText,
-        maskedCount,
-        analysis.word_count,
-        analysis.segment_count,
-        JSON.stringify(analysis),
-        teamObservationNotes || null,
-        teamConsensusLevel,
-        teamUrgencyScore,
-        extraMaskWordsRaw || null,
-        nextVersion,
-        user.name,
-      ]
-    );
-    const transcriptId = Number(res.insertId);
-
     const segments = splitTranscriptSegments(anonymizedText);
-    for (const seg of segments) {
-      await execute(
-        "INSERT INTO fgd_transcript_segments (transcript_id, seq, text) VALUES (?, ?, ?)",
-        [transcriptId, seg.seq, seg.text]
-      );
-    }
-
-    // Sumber Primer: Otomatis sinkronkan kandidat tema dari transkrip ke fgd_qualitative_themes
-    // Hapus tema otomatis sebelumnya pada sesi yang sama agar re-upload tidak menduplikasi (tema MANUAL tetap aman)
-    await execute(
-      "DELETE FROM fgd_qualitative_themes WHERE session_id = ? AND source_type IN ('TRANSKRIP', 'TRIANGULASI', 'TRANSKRIP_OBSERVASI')",
-      [sessionId]
-    );
-
     const autoSourceType = "TRANSKRIP_OBSERVASI";
     let autoSavedThemesCount = 0;
 
-    for (const cand of analysis.theme_candidates) {
-      const otherSessions = await queryAll<{ session_id: number }>(
-        "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?) AND session_id != ?",
-        [cand.theme_category, sessionId]
-      );
-      const isStrongTheme = otherSessions.length >= 1 ? 1 : 0;
-      const relevanceScore = 0;
-
-      const quote =
-        cand.candidate_quotes[0] ||
-        `Tema "${cand.theme_category}" dibahas dalam diskusi sesi.`;
-      const solution = cand.candidate_solutions[0] || null;
-      const autoSituasi = cand.candidate_quotes[0] || null;
-      const autoBukti = JSON.stringify({ segments: [1], cards: [] });
-
-      await execute(
-        `INSERT INTO fgd_qualitative_themes
-         (session_id, theme_category, frequency, sticker_count, anonymized_quote,
-          situasi, impact_note, root_cause_note, proposed_solution, bukti, action_category, is_strong_theme,
-          csi_dimension, mapped_aspect, linked_survey_items, mapped_items, source_type, team_urgency_score, consensus_level, relevance_score,
-          mapping_status, theme_status)
-         VALUES (?, ?, ?, 0, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USULAN', 'DRAF')`,
-        [
-          sessionId,
-          cand.theme_category,
-          Math.max(1, cand.mention_count),
-          quote,
-          autoSituasi,
-          solution,
-          autoBukti,
-          cand.suggested_action_category,
-          isStrongTheme,
-          cand.csi_dimension,
-          cand.theme_category === "Atasan" ? null : cand.csi_dimension,
-          cand.suggested_survey_items,
-          cand.suggested_survey_items,
-          autoSourceType,
-          teamUrgencyScore,
-          teamConsensusLevel,
-          relevanceScore,
-        ]
-      );
-
-      if (otherSessions.length >= 1) {
-        await execute(
-          "UPDATE fgd_qualitative_themes SET is_strong_theme = 1 WHERE LOWER(theme_category) = LOWER(?)",
-          [cand.theme_category]
+    const transcriptId = await withTransaction(async (conn) => {
+      if (existing) {
+        await conn.execute(
+          "UPDATE fgd_transcripts SET is_current = 0 WHERE session_id = ?",
+          [sessionId]
         );
       }
-      autoSavedThemesCount += 1;
-    }
+
+      const [res] = await conn.execute(
+        `INSERT INTO fgd_transcripts
+         (session_id, source_filename, anonymized_text, pii_masked_count, word_count,
+          segment_count, analysis_json, team_observation_notes, team_consensus_level,
+          team_urgency_score, extra_mask_words, version, is_current, uploaded_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, NOW())`,
+        [
+          sessionId,
+          sourceFilename,
+          anonymizedText,
+          maskedCount,
+          analysis.word_count,
+          analysis.segment_count,
+          JSON.stringify(analysis),
+          teamObservationNotes || null,
+          teamConsensusLevel,
+          teamUrgencyScore,
+          extraMaskWordsRaw || null,
+          nextVersion,
+          user.name,
+        ]
+      );
+      const newTranscriptId = Number((res as { insertId: number }).insertId);
+
+      for (const seg of segments) {
+        await conn.execute(
+          "INSERT INTO fgd_transcript_segments (transcript_id, seq, text) VALUES (?, ?, ?)",
+          [newTranscriptId, seg.seq, seg.text]
+        );
+      }
+
+      // Perlindungan Histori: arsipkan (is_superseded = 1) HANYA kandidat DRAF otomatis versi lama;
+      // tema DISETUJUI dan tema MANUAL tetap dipertahankan utuh tanpa DELETE.
+      await conn.execute(
+        `UPDATE fgd_qualitative_themes
+         SET is_superseded = 1
+         WHERE session_id = ?
+           AND source_type IN ('TRANSKRIP', 'TRIANGULASI', 'TRANSKRIP_OBSERVASI')
+           AND COALESCE(theme_status, 'DRAF') = 'DRAF'
+           AND deleted_at IS NULL`,
+        [sessionId]
+      );
+
+      for (const cand of analysis.theme_candidates) {
+        const [otherRows] = await conn.query(
+          "SELECT DISTINCT session_id FROM fgd_qualitative_themes WHERE LOWER(theme_category) = LOWER(?) AND session_id != ? AND COALESCE(is_superseded, 0) = 0 AND deleted_at IS NULL",
+          [cand.theme_category, sessionId]
+        );
+        const otherSessions = Array.isArray(otherRows) ? otherRows : [];
+        const isStrongTheme = otherSessions.length >= 1 ? 1 : 0;
+        const relevanceScore = 0;
+
+        const firstVerified = cand.verified_quotes[0];
+        const quote =
+          firstVerified?.quote_text ||
+          cand.candidate_quotes[0] ||
+          `Tema "${cand.theme_category}" memerlukan verifikasi bukti segmen.`;
+        const solution = cand.candidate_solutions[0] || null;
+        const autoSituasi = firstVerified?.quote_text || cand.candidate_quotes[0] || null;
+        const actualSegRefs = cand.matched_segment_seqs || [];
+        const autoBukti = JSON.stringify({
+          transcript_id: newTranscriptId,
+          segments: actualSegRefs,
+          cards: [],
+        });
+        const evidenceVerifStatus =
+          firstVerified && actualSegRefs.length > 0 ? "TERVERIFIKASI" : "PERLU_VERIFIKASI";
+
+        await conn.execute(
+          `INSERT INTO fgd_qualitative_themes
+           (session_id, transcript_id, transcript_version, is_superseded, evidence_verification_status,
+            theme_category, frequency, sticker_count, anonymized_quote,
+            situasi, impact_note, root_cause_note, proposed_solution, bukti, action_category, is_strong_theme,
+            csi_dimension, mapped_aspect, linked_survey_items, mapped_items, source_type, team_urgency_score, consensus_level, relevance_score,
+            mapping_status, theme_status)
+           VALUES (?, ?, ?, 0, ?, ?, ?, 0, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USULAN', 'DRAF')`,
+          [
+            sessionId,
+            newTranscriptId,
+            nextVersion,
+            evidenceVerifStatus,
+            cand.theme_category,
+            Math.max(1, cand.mention_count),
+            quote,
+            autoSituasi,
+            solution,
+            autoBukti,
+            cand.suggested_action_category,
+            isStrongTheme,
+            cand.csi_dimension,
+            cand.theme_category === "Atasan" ? null : cand.csi_dimension,
+            cand.suggested_survey_items,
+            cand.suggested_survey_items,
+            autoSourceType,
+            teamUrgencyScore,
+            teamConsensusLevel,
+            relevanceScore,
+          ]
+        );
+
+        if (otherSessions.length >= 1) {
+          await conn.execute(
+            "UPDATE fgd_qualitative_themes SET is_strong_theme = 1 WHERE LOWER(theme_category) = LOWER(?) AND deleted_at IS NULL",
+            [cand.theme_category]
+          );
+        }
+        autoSavedThemesCount += 1;
+      }
+
+      return newTranscriptId;
+    });
 
     await logAudit({
       userId: user.userId,

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:fgd:acceptance": "node scripts/fgd-acceptance.mjs",
     "prepare": "node -e \"try{if(require('fs').existsSync('.git'))require('child_process').execSync('git config core.hooksPath .githooks')}catch{}\""
   },
   "dependencies": {

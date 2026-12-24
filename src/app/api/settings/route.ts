@@ -30,6 +30,7 @@ export async function PATCH(req: NextRequest) {
       "fgd_data_mode",
       "transcript_retention_days",
       "ai_draft_enabled",
+      "ai_two_layer_enabled",
       "ai_provider",
       "ai_model",
     ];

@@ -16,6 +16,9 @@ export interface ThemeCandidateResult {
   suggested_action_category: "A" | "B" | "C" | "D";
   mention_count: number;
   segment_count: number;
+  matched_segment_seqs: number[];
+  verified_quotes: Array<{ segment_seq: number; quote_text: string }>;
+  evidence_status: "TERVERIFIKASI" | "PERLU_VERIFIKASI";
   matched_keywords: string[];
   candidate_quotes: string[];
   candidate_solutions: string[];
@@ -553,6 +556,9 @@ export function calculateThemeRelevanceScore(params: {
   return stickers + crossBonus;
 }
 
+const MEANINGFUL_SHORT_STATEMENT_RE =
+  /\b(tidak adil|belum jelas|sudah baik|tidak setuju|setuju|kurang jelas|sangat berat|kurang nyaman|sering terlambat|belum ada|tidak sesuai|sudah bagus|perlu perbaikan)\b/i;
+
 export function splitTranscriptSegments(
   anonymizedText: string
 ): Array<{ seq: number; text: string }> {
@@ -560,8 +566,29 @@ export function splitTranscriptSegments(
   const rawSegments = normalized
     .split(/\n+|(?<=[.!?])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 15);
+    .filter((s) => s.length >= 15 || (s.length >= 6 && MEANINGFUL_SHORT_STATEMENT_RE.test(s)));
   return rawSegments.map((text, idx) => ({ seq: idx + 1, text }));
+}
+
+export function validateCandidateEvidenceAgainstSegments(
+  quoteText: string,
+  segmentSeqs: number[],
+  segments: Array<{ seq: number; text: string }>
+): { valid: boolean; matchedSeqs: number[]; status: "TERVERIFIKASI" | "PERLU_VERIFIKASI" } {
+  const q = quoteText.trim();
+  if (!q || segmentSeqs.length === 0) {
+    return { valid: false, matchedSeqs: [], status: "PERLU_VERIFIKASI" };
+  }
+  const segMap = new Map(segments.map((s) => [s.seq, s.text]));
+  const matchedSeqs = segmentSeqs.filter((seq) => {
+    const segText = segMap.get(seq);
+    return Boolean(segText && segText.includes(q));
+  });
+  return {
+    valid: matchedSeqs.length > 0,
+    matchedSeqs,
+    status: matchedSeqs.length > 0 ? "TERVERIFIKASI" : "PERLU_VERIFIKASI",
+  };
 }
 
 export function analyzeFgdTranscript(
@@ -576,7 +603,7 @@ export function analyzeFgdTranscript(
   const wordCount = words.length;
 
   // Pecah menjadi segmen bermakna (berdasarkan baris atau kalimat)
-  const rawSegments = splitTranscriptSegments(normalized).map((s) => s.text);
+  const numberedSegments = splitTranscriptSegments(normalized);
 
   const consensusLevel = (teamInput?.consensusLevel || "SEBAGIAN").toUpperCase();
   const urgencyScore = Math.min(5, Math.max(1, Number(teamInput?.urgencyScore || 3)));
@@ -586,10 +613,17 @@ export function analyzeFgdTranscript(
 
   for (const rule of THEME_RULES) {
     let mentionCount = 0;
-    const matchedSegments: Array<{ text: string; hits: number; hasProblem: boolean; hasSolution: boolean }> = [];
+    const matchedSegments: Array<{
+      seq: number;
+      text: string;
+      hits: number;
+      hasProblem: boolean;
+      hasSolution: boolean;
+    }> = [];
     const matchedKeywordsSet = new Set<string>();
 
-    for (const seg of rawSegments) {
+    for (const segObj of numberedSegments) {
+      const seg = segObj.text;
       const lowerSeg = seg.toLowerCase();
       let segHits = 0;
 
@@ -607,15 +641,31 @@ export function analyzeFgdTranscript(
       if (segHits > 0) {
         const hasProblem = PROBLEM_INDICATORS.some((ind) => lowerSeg.includes(ind));
         const hasSolution = SOLUTION_INDICATORS.some((ind) => lowerSeg.includes(ind));
-        matchedSegments.push({ text: seg, hits: segHits, hasProblem, hasSolution });
+        matchedSegments.push({
+          seq: segObj.seq,
+          text: seg,
+          hits: segHits,
+          hasProblem,
+          hasSolution,
+        });
       }
     }
 
     if (mentionCount > 0) {
-      const quoteSegments = [...matchedSegments]
-        .sort((a, b) => Number(b.hasProblem) - Number(a.hasProblem) || b.hits - a.hits)
-        .slice(0, 3)
-        .map((s) => (s.text.length > 500 ? `${s.text.slice(0, 497)}...` : s.text));
+      const sortedMatched = [...matchedSegments].sort(
+        (a, b) => Number(b.hasProblem) - Number(a.hasProblem) || b.hits - a.hits
+      );
+      const topMatched = sortedMatched.slice(0, 3);
+      const quoteSegments = topMatched.map((s) =>
+        s.text.length > 500 ? `${s.text.slice(0, 497)}...` : s.text
+      );
+      const verifiedQuotes = topMatched.map((s) => ({
+        segment_seq: s.seq,
+        quote_text: s.text,
+      }));
+      const matchedSegmentSeqs = Array.from(
+        new Set(matchedSegments.map((s) => s.seq))
+      ).sort((a, b) => a - b);
 
       const solutionSegments = matchedSegments
         .filter((s) => s.hasSolution)
@@ -628,6 +678,10 @@ export function analyzeFgdTranscript(
         .filter(Boolean);
 
       const preliminaryScore = 0;
+      const evidenceStatus: "TERVERIFIKASI" | "PERLU_VERIFIKASI" =
+        verifiedQuotes.length > 0 && matchedSegmentSeqs.length > 0
+          ? "TERVERIFIKASI"
+          : "PERLU_VERIFIKASI";
 
       themeCandidates.push({
         theme_category: rule.category,
@@ -636,6 +690,9 @@ export function analyzeFgdTranscript(
         suggested_action_category: rule.defaultAction,
         mention_count: mentionCount,
         segment_count: matchedSegments.length,
+        matched_segment_seqs: matchedSegmentSeqs,
+        verified_quotes: verifiedQuotes,
+        evidence_status: evidenceStatus,
         matched_keywords: Array.from(matchedKeywordsSet).slice(0, 8),
         candidate_quotes: quoteSegments,
         candidate_solutions: solutionSegments,
@@ -672,7 +729,7 @@ export function analyzeFgdTranscript(
 
   return {
     word_count: wordCount,
-    segment_count: rawSegments.length,
+    segment_count: numberedSegments.length,
     top_keywords: topKeywords,
     theme_candidates: themeCandidates,
     summary_highlights: summaryHighlights,

@@ -61,6 +61,32 @@ export async function renderXlsxReport(model: ReportModel): Promise<Buffer> {
       keyakinan: det?.keyakinan || "belum tersedia",
     });
   }
+  if (f.rankingV3) {
+    wsTema.addRow({});
+    wsTema.addRow({
+      tema: `Ringkasan Gabungan V3 (${f.rankingV3.mode})`,
+      aspek: f.rankingV3.methodology_note,
+    });
+    for (const x of f.rankingV3.items) {
+      wsTema.addRow({
+        tema: x.theme_category,
+        aspek: x.csi_dimensions.join(", ") || "-",
+        butir: `Hijau=${x.card_groups.strengths_green}, Kuning=${x.card_groups.problems_yellow}, Biru=${x.card_groups.improvements_blue}`,
+        status_pemetaan: x.has_all_stickers
+          ? x.total_stickers === 0
+            ? "Stiker=0 (tercatat)"
+            : `Stiker=${x.total_stickers}`
+          : x.stickers_detail.some(
+              (s) => s.sticker_record_status === "RECORDED_VALUE" || s.sticker_record_status === "RECORDED_ZERO"
+            )
+          ? `Stiker=sebagian (${x.total_stickers})`
+          : "Stiker=belum diisi",
+        cakupan: `Sesi=${x.session_count} | Level=${x.job_levels.join(",") || "-"}`,
+        kartu: x.total_cards,
+        keyakinan: x.has_critical_signal ? "KRITIS" : "NORMAL",
+      });
+    }
+  }
   styleMinimalHeader(wsTema);
 
   // Sheet 2: Matriks Tema x Sesi
@@ -109,7 +135,10 @@ export async function renderXlsxReport(model: ReportModel): Promise<Buffer> {
   wsMeta.addRows([
     { kunci: "Judul Laporan", nilai: f.title },
     { kunci: "Status Dokumen", nilai: model.meta.status },
-    { kunci: "Status Data", nilai: model.meta.hasSimulationData ? "SIMULASI" : "NYATA" },
+    {
+      kunci: "Status Data",
+      nilai: model.meta.dataOriginLabel || (model.meta.hasSimulationData ? "SIMULASI" : "NYATA"),
+    },
     { kunci: "Tanggal Snapshot Survei", nilai: f.section2BasisMethod.snapshotDate },
     { kunci: "N Responden Survei", nilai: f.section2BasisMethod.nDisplay },
     { kunci: "Rujukan Angka Resmi Survei", nilai: f.section2BasisMethod.surveyRefSetting },

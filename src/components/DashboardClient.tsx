@@ -546,9 +546,18 @@ export default function DashboardClient() {
           </div>
 
           {mainTasks.some((t) => t.schedule_warning) && (
-            <div className="mt-4 p-3 rounded-[8px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535]">
-              <span className="font-semibold">Peringatan Jadwal:</span>{" "}
-              {mainTasks.find((t) => t.schedule_warning)?.schedule_warning}
+            <div className="mt-4 p-3 rounded-[8px] bg-[#FAF4E8] border border-[#EDE0C2] text-[12px] text-[#B98535] space-y-1">
+              {Array.from(
+                new Set(
+                  mainTasks
+                    .map((t) => t.schedule_warning)
+                    .filter((w): w is string => Boolean(w))
+                )
+              ).map((warning, idx) => (
+                <p key={idx}>
+                  <span className="font-semibold">Peringatan Jadwal:</span> {warning}
+                </p>
+              ))}
             </div>
           )}
         </div>

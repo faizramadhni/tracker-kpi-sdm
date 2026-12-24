@@ -1,6 +1,10 @@
 import mysql, { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { hashPassword } from "./auth-utils";
 import { importFgdSeedIfNeeded } from "./fgd-seed";
+import {
+  FGD_NATIVE_REVIEW_LOG_DDL,
+  FGD_V2_PHASE1_TABLES_DDL,
+} from "./fgd-ai-v2-ddl";
 
 export type UserRole =
   | "SUPER_ADMIN"
@@ -501,6 +505,7 @@ const SCHEMA_STATEMENTS: string[] = [
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  ...FGD_V2_PHASE1_TABLES_DDL,
 ];
 
 async function ensureColumn(
@@ -633,6 +638,96 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureIndex(pool, "fgd_theme_votes", "idx_fgd_votes_theme_id", "theme_id");
   await ensureIndex(pool, "fgd_transcript_segments", "idx_fgd_segments_transcript_id", "transcript_id");
   await ensureIndex(pool, "survey_aggregate_results", "idx_survey_agg_unit_id", "unit_id");
+  await ensureIndex(pool, "fgd_analysis_runs", "idx_fgd_runs_session_id", "session_id");
+  await ensureIndex(pool, "fgd_analysis_runs", "idx_fgd_runs_status", "status");
+  await ensureIndex(pool, "fgd_system1_findings", "idx_fgd_s1_run_id", "run_id");
+  await ensureIndex(pool, "fgd_system2_verifications", "idx_fgd_s2_run_id", "run_id");
+
+  await ensureColumn(pool, "fgd_system1_findings", "secondary_aspect_code", "VARCHAR(5) NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "employee_experience", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "expressed_expectation", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "proposed_improvement", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "contradicting_evidence_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "evidence_strength", "VARCHAR(20) NOT NULL DEFAULT 'SEDANG'");
+  await ensureColumn(pool, "fgd_system1_findings", "analytical_confidence", "VARCHAR(20) NOT NULL DEFAULT 'SEDANG'");
+  await ensureColumn(pool, "fgd_system1_findings", "uncertainty_notes", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "finding_status", "VARCHAR(20) NOT NULL DEFAULT 'DRAF'");
+  await ensureColumn(pool, "fgd_system1_findings", "finding_scope", "VARCHAR(20) NOT NULL DEFAULT 'CHUNK'");
+  await ensureColumn(pool, "fgd_system1_findings", "discussion_depth_score", "INT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_system1_findings", "is_ai_priority", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_system1_findings", "ai_priority_rank", "INT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "ai_priority_rationale", "TEXT NULL");
+
+  await ensureColumn(pool, "fgd_system2_verifications", "hypothesis_id", "VARCHAR(64) NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "system1_finding_id", "INT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "origin_layer", "VARCHAR(20) NOT NULL DEFAULT 'SYSTEM_1'");
+  await ensureColumn(pool, "fgd_system2_verifications", "idempotency_key", "VARCHAR(128) NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "contextual_evidence_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "source_segment_refs_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "verification_reason", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "limitation_notes", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "rca_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "cross_dimension_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "triangulation_status", "VARCHAR(30) NOT NULL DEFAULT 'BELUM_DAPAT_DINILAI'");
+  await ensureColumn(pool, "fgd_system2_verifications", "triangulation_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "recommendations_json", "MEDIUMTEXT NULL");
+  await ensureColumn(pool, "fgd_system2_verifications", "evidence_recheck_flagged", "TINYINT NOT NULL DEFAULT 0");
+
+  await ensureColumn(pool, "fgd_analysis_runs", "ratification_status", "VARCHAR(30) NOT NULL DEFAULT 'BELUM_DISAHKAN'");
+  await ensureColumn(pool, "fgd_analysis_runs", "ratified_by", "INT NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "ratified_by_role", "VARCHAR(30) NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "ratified_at", "DATETIME NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "ratification_notes", "TEXT NULL");
+
+  await ensureColumn(pool, "fgd_system2_review_logs", "run_version", "INT NOT NULL DEFAULT 1");
+  await ensureColumn(pool, "fgd_system2_review_logs", "reviewer_role", "VARCHAR(30) NOT NULL DEFAULT 'ADMIN'");
+
+  await ensureColumn(pool, "fgd_qualitative_themes", "transcript_id", "INT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "transcript_version", "INT NULL");
+  await ensureColumn(pool, "fgd_qualitative_themes", "is_superseded", "TINYINT NOT NULL DEFAULT 0");
+  await ensureColumn(pool, "fgd_qualitative_themes", "evidence_verification_status", "VARCHAR(30) NOT NULL DEFAULT 'PERLU_VERIFIKASI'");
+  await ensureColumn(pool, "fgd_theme_votes", "sticker_record_status", "VARCHAR(20) NOT NULL DEFAULT 'UNKNOWN'");
+
+  // Tahap A: Native System 1 persistence & versioning (reuse fgd_analysis_runs & fgd_system1_findings)
+  await ensureColumn(pool, "fgd_analysis_runs", "analysis_source", "VARCHAR(30) NOT NULL DEFAULT 'EXTERNAL_AI'");
+  await ensureColumn(pool, "fgd_analysis_runs", "transcript_version", "INT NOT NULL DEFAULT 1");
+  await ensureColumn(pool, "fgd_analysis_runs", "taxonomy_version", "VARCHAR(50) NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "dictionary_version", "VARCHAR(50) NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "engine_version", "VARCHAR(50) NULL");
+  await ensureColumn(pool, "fgd_analysis_runs", "input_fingerprint", "VARCHAR(128) NULL");
+  await ensureIndex(pool, "fgd_analysis_runs", "idx_fgd_runs_fingerprint", "input_fingerprint");
+
+  await ensureColumn(pool, "fgd_system1_findings", "review_reason", "VARCHAR(100) NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "human_review_status", "VARCHAR(20) NOT NULL DEFAULT 'DRAF'");
+  await ensureColumn(pool, "fgd_system1_findings", "human_review_notes", "TEXT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "reviewed_by", "INT NULL");
+  await ensureColumn(pool, "fgd_system1_findings", "reviewed_at", "DATETIME NULL");
+
+  await pool.execute(FGD_NATIVE_REVIEW_LOG_DDL);
+
+  // Tahap A: Item-level Q1-Q25 aggregate table (no individual employee scores)
+  await pool.execute(
+    `CREATE TABLE IF NOT EXISTS survey_item_aggregates (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      round VARCHAR(10) NOT NULL,
+      unit_id INT NULL,
+      q_code VARCHAR(10) NOT NULL,
+      dimension VARCHAR(100) NOT NULL,
+      valid_n INT NOT NULL DEFAULT 0,
+      total_respondents INT NOT NULL DEFAULT 0,
+      avg_score DECIMAL(5,2) NULL,
+      satisfied_pct DECIMAL(5,2) NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY idx_survey_item_round_q (round, q_code),
+      KEY idx_survey_item_unit (round, unit_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+  );
+
+  await pool.execute(
+    `INSERT IGNORE INTO system_settings (\`key\`, value, description)
+     VALUES ('ai_two_layer_enabled', '0', 'Feature flag aktivasi analisis FGD dua lapisan (System 1 & System 2), default nonaktif')`
+  );
 
   await ensureColumn(pool, "priority_issues", "golongan", "VARCHAR(10) NULL");
   await ensureColumn(pool, "priority_issues", "start_date", "VARCHAR(30) NULL");
@@ -644,6 +739,11 @@ async function createSchema(pool: Pool): Promise<void> {
 
   // Impor idempoten seed FGD (UPSERT_BY_CODE) tanpa menyentuh data employees/survei
   await importFgdSeedIfNeeded(pool);
+
+  // Bersihkan peringatan jadwal statis lama agar selalu dihitung dinamis
+  await pool.execute(
+    "UPDATE workplan_tasks SET schedule_warning = NULL WHERE code = '17' AND schedule_warning LIKE 'Jadwal tidak sinkron: data menunjukkan survei dibuka 12 Sep%'"
+  );
 
   // Pastikan CHECK constraint tabel users mengizinkan peran VISITOR
   const [chkRows] = await pool.query<RowDataPacket[]>(
@@ -732,7 +832,7 @@ async function seedDatabase(pool: Pool): Promise<void> {
     ["14", "Susun draf kuesioner dan form digital", "Draf instrumen & form", "Staf SDM", "2026-10-01", "2026-10-31", "SELESAI", null, null, null, "https://simak.dareliman.or.id/draf-kuesioner"],
     ["15", "Uji coba instrumen ke kelompok kecil", "Instrumen tervalidasi", "Staf SDM", "2026-10-01", "2026-10-31", "BELUM", "14", null, null, null],
     ["16", "Sosialisasi tujuan survei dan jaminan kerahasiaan", "Materi sosialisasi", "Kabag Legal & Personalia", "2026-10-01", "2026-10-31", "SELESAI", null, null, null, "https://drive.dareliman.or.id/materi-sosialisasi"],
-    ["17", "Survei Putaran 1", "Data mentah survei", "Staf SDM", "2026-10-01", "2026-11-30", "BERJALAN", "13,16", null, "Jadwal tidak sinkron: data menunjukkan survei dibuka 12 Sep dan ditutup 9 Des 2026", null],
+    ["17", "Survei Putaran 1", "Data mentah survei", "Staf SDM", "2026-10-01", "2026-11-30", "BERJALAN", "13,16", null, null, null],
     ["18", "Olah data, laporan, rencana tindak lanjut per unit", "Laporan survei & rencana aksi", "Kabag Legal & Personalia", "2026-11-01", "2026-11-30", "BELUM", "17", "D", null, null],
     ["19", "Eksekusi tindak lanjut (quick wins) dan pulse survey/FGD per level jabatan", "Laporan tindak lanjut", "Staf SDM", "2026-12-01", "2027-03-31", "BELUM", "18", "C", null, null],
     ["20", "Survei Putaran 2", "Data mentah survei", "Staf SDM", "2027-05-01", "2027-05-31", "BELUM", "19", null, null, null],
