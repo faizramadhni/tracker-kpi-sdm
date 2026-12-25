@@ -591,8 +591,8 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
          VALUES ('P1', NULL, 'Q1', 'Organisasi', 12, 15, 4.00, 80.0)`
       );
       execSync(
-        `node -r "${preloadPath}" -e "const db = require('${path.join(outDist, "lib", "db.js").replace(/\\/g, "/")}'); (async () => { await db.getDb(); process.exit(0); })()"`,
-        { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: b14Db, AT_ALIAS_SRC_DIR: path.join(process.cwd(), "src") } }
+        `node -r "${preloadPath}" -e "const db = require('${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}'); (async () => { await db.getDb(); process.exit(0); })()"`,
+        { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: b14Db, AT_ALIAS_SRC_DIR: path.join(outDist, "src") } }
       );
       const [[b14Row]] = await b14RootPool.query(`SELECT period_key, scope_key, valid_n FROM \`${b14Db}\`.survey_item_aggregates WHERE q_code = 'Q1'`);
       assert.equal(b14Row.period_key, null, "Data historis tanpa verifikasi tidak boleh diasumsikan periode tertentu");
