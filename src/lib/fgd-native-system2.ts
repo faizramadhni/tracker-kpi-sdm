@@ -14,6 +14,7 @@
 import type { AspectCode } from "./fgd-ai-v2-types";
 import type { ReconciledNativeTheme } from "./fgd-native-reconciler";
 import {
+  buildCsiSnapshotForFingerprint,
   triangulateNativeTopic,
   type NativeTriangulationResult,
 } from "./fgd-native-system2-triangulation";
@@ -95,6 +96,7 @@ export interface NativeSystem2RunResult extends NativeSystem2Output {
     s1DictionaryVersion: string;
     s2EngineVersion: string;
     csiPeriodLabel: string;
+    csiSnapshotHash?: string;
   };
   sourceCoverage: {
     totalSegments: number;
@@ -202,11 +204,16 @@ function scanSegmentComplementary(
     /\b(?:tidak\s+ada\s+masalah|tidak\s+ada\s+kendala|ndak\s+ado\s+masalah|indak\s+ado\s+masalah)\b/i.test(low)
   ) {
     const isSalary = /\b(?:gaji|tunjangan|slip|pembayaran)\b/i.test(low);
+    const salaryItems = /\btunjangan\b/i.test(low)
+      ? ["Q21"]
+      : /\b(?:slip|pembayaran|kebijakan|sistem)\b/i.test(low)
+      ? ["Q22"]
+      : ["Q20"];
     signals.push({
       signalId: `S2-NOCOMP-${seq}`,
       segmentSeq: seq,
       aspectCode: isSalary ? "B" : "O",
-      canonicalTopicId: isSalary ? "B-01" : "O-01",
+      canonicalTopicId: isSalary ? (/\btunjangan\b/i.test(low) ? "B-02" : "B-01") : "O-01",
       themeName: isSalary ? "Gaji & Ketepatan Pembayaran" : "Komunikasi & Kebijakan",
       polarity: "NO_COMPLAINT_ONLY",
       ruleCode: "S2_NO_COMPLAINT_NOT_PRAISE",
@@ -215,7 +222,7 @@ function scanSegmentComplementary(
       spatialTag,
       sourceQuote: trimmed,
       isFacilitatorPrompt: false,
-      linkedSurveyItems: isSalary ? ["Q20-Q22"] : ["Q1-Q4"],
+      linkedSurveyItems: isSalary ? salaryItems : ["Q1-Q4"],
       authority: "SDM",
     });
   }
@@ -241,7 +248,7 @@ function scanSegmentComplementary(
       spatialTag,
       sourceQuote: trimmed,
       isFacilitatorPrompt: false,
-      linkedSurveyItems: isTime ? ["Q5-Q10"] : isTunj ? ["Q20-Q22"] : ["Q1-Q4"],
+      linkedSurveyItems: isTime ? ["Q5-Q10"] : isTunj ? ["Q21"] : ["Q1-Q4"],
       authority: "SDM",
     });
   }
@@ -605,6 +612,7 @@ export function runNativeSystem2(input: NativeSystem2Input): NativeSystem2RunRes
       findingPolarity: triPolarity,
       linkedSurveyItems: linkedItems,
       csiAggregates: input.csiAggregates,
+      minCellN: input.csiAggregates?.minCellN,
     });
 
     const triangulationStatus: NativeS2TriangulationStatus =
@@ -779,6 +787,10 @@ export function runNativeSystem2(input: NativeSystem2Input): NativeSystem2RunRes
       s1DictionaryVersion: input.nativeSystem1Result.dictionaryVersion,
       s2EngineVersion: NATIVE_S2_ENGINE_VERSION,
       csiPeriodLabel: input.csiAggregates?.periodLabel || "BELUM_TERSEDIA",
+      csiSnapshotHash: buildCsiSnapshotForFingerprint(
+        input.csiAggregates,
+        input.csiAggregates?.minCellN ?? 5
+      ),
     },
     sourceCoverage: {
       totalSegments: orderedSegs.length,

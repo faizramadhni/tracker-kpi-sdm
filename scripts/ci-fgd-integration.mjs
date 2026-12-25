@@ -62,6 +62,7 @@ async function assertRequiredSchemaColumns(pool, dbName) {
     fgd_system1_findings: ["id", "run_id", "aspect_code", "theme_label"],
     fgd_system2_verifications: ["id", "run_id", "verification_status"],
     fgd_native_review_logs: ["id", "run_id", "reviewer_id", "action"],
+    survey_item_aggregates: ["id", "period_key", "round", "unit_id", "q_code", "dimension", "valid_n", "total_respondents", "avg_score", "satisfied_pct", "scope_key"],
   };
 
   const [rows] = await pool.query(
@@ -135,6 +136,7 @@ async function main() {
       nativePersistence: "NOT TESTED",
       idempotencyAndVersioning: "NOT TESTED",
       upgradeFrom5cfc133: "NOT TESTED",
+      q1q25BackfillAndMigration: "NOT TESTED",
       httpSixRoles: "NOT TESTED",
       browserE2E: "NOT TESTED",
     },
@@ -461,6 +463,146 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
       VISITOR: { execute: rVisitExec.status, ratify: rVisitRatify.status, rawTranscript: rVisitTrans.status },
     };
     summary.parts.httpSixRoles = "PASS";
+
+    // --- PART 4: Q1-Q25 Schema Migration (from b14ce94), Safe Backfill, Concurrency, Rollback & Official KPI Protection ---
+    const { previewSimakQ1ToQ25Buffer, applyQ1ToQ25BackfillTransaction } = await import("./preview-q1-q25-backfill.mjs");
+    const XLSX = (await import("xlsx")).default;
+    const synthHeader = ["Unit Kerja", "CSI Index", ...Array.from({ length: 25 }, (_, i) => `[Q${i + 1}] Butir ${i + 1}`)];
+    const synthRows = [
+      synthHeader,
+      ...Array.from({ length: 6 }, () => ["Unit Uji", "80", ...Array(25).fill("4")]),
+      ...Array.from({ length: 2 }, () => ["Unit Uji", "70", ...Array(25).fill("-")]),
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(synthRows), "Respon Pegawai");
+    const synthBuf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+    const synthPreview = previewSimakQ1ToQ25Buffer(synthBuf);
+    assert.equal(synthPreview.items.length, 25);
+    assert.equal(synthPreview.items[0].validN, 6);
+    assert.equal(synthPreview.items[0].totalRespondents, 8);
+
+    const bfPool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: MYSQL_DB });
+    try {
+      // Seed official KPI rows + another period + another unit to prove isolation
+      await bfPool.query("INSERT IGNORE INTO units (id, name, active_employees) VALUES (1, 'Unit Lain Uji', 10)");
+      await bfPool.query(
+        `INSERT INTO survey_aggregate_results (round, unit_id, job_level, dimension, respondent_count, avg_csi, satisfied_pct)
+         VALUES ('P1', NULL, NULL, 'Keseluruhan', 8, 77.5, 75.0)`
+      );
+      await bfPool.query(
+        `INSERT INTO survey_import_metadata (round, period_key, snapshot_date, source_label, total_respondents, is_simulation)
+         VALUES ('P1', '2026-2027', '2026-12-10', 'Synthetic', 8, 1)`
+      );
+      await bfPool.query(
+        `INSERT INTO survey_item_aggregates (period_key, round, unit_id, q_code, dimension, valid_n, total_respondents, avg_score, satisfied_pct)
+         VALUES ('2025-2026', 'P1', NULL, 'Q1', 'Organisasi', 10, 10, 4.10, 80.0),
+                ('2026-2027', 'P1', 1, 'Q1', 'Organisasi', 6, 6, 3.90, 75.0)`
+      );
+
+      // 1) Initial 25-row apply
+      const r1 = await applyQ1ToQ25BackfillTransaction(bfPool, { preview: synthPreview, periodKey: "2026-2027", round: "P1" });
+      assert.equal(r1.action, "INSERTED_25");
+
+      // 2) Idempotent re-apply
+      const r2 = await applyQ1ToQ25BackfillTransaction(bfPool, { preview: synthPreview, periodKey: "2026-2027", round: "P1" });
+      assert.equal(r2.action, "NOOP_IDENTICAL");
+
+      // 3) Concurrent apply on fresh period 2027-2028
+      const [c1, c2] = await Promise.all([
+        applyQ1ToQ25BackfillTransaction(bfPool, { preview: synthPreview, periodKey: "2027-2028", round: "P1" }),
+        applyQ1ToQ25BackfillTransaction(bfPool, { preview: synthPreview, periodKey: "2027-2028", round: "P1" }),
+      ]);
+      const actions = [c1.action, c2.action].sort();
+      assert.deepEqual(actions, ["INSERTED_25", "NOOP_IDENTICAL"]);
+
+      // 4) Reject partial data (2024-2025 has 1 row)
+      await bfPool.query(
+        `INSERT INTO survey_item_aggregates (period_key, round, unit_id, q_code, dimension, valid_n, total_respondents, avg_score, satisfied_pct)
+         VALUES ('2024-2025', 'P1', NULL, 'Q1', 'Organisasi', 5, 5, 4.00, 80.0)`
+      );
+      await assert.rejects(
+        () => applyQ1ToQ25BackfillTransaction(bfPool, { preview: synthPreview, periodKey: "2024-2025", round: "P1" }),
+        /parsial|duplikat/i
+      );
+
+      // 5) Reject differing aggregate
+      const alteredPreview = {
+        ...synthPreview,
+        items: synthPreview.items.map((it, idx) => (idx === 0 ? { ...it, avgScore: 4.99 } : it)),
+      };
+      await assert.rejects(
+        () => applyQ1ToQ25BackfillTransaction(bfPool, { preview: alteredPreview, periodKey: "2026-2027", round: "P1" }),
+        /berbeda/i
+      );
+
+      // 6) Mid-transaction rollback check (2028-2029)
+      await assert.rejects(
+        () => applyQ1ToQ25BackfillTransaction(bfPool, { preview: synthPreview, periodKey: "2028-2029", round: "P1", simulateFailAfterCount: 5 }),
+        /SIMULATED_MID_TX_FAILURE/
+      );
+      const [[rbCount]] = await bfPool.query(
+        "SELECT COUNT(*) as cnt FROM survey_item_aggregates WHERE period_key = '2028-2029' AND round = 'P1' AND unit_id IS NULL"
+      );
+      assert.equal(Number(rbCount.cnt), 0, "Rollback gagal: sisa baris ditemukan pada 2028-2029");
+
+      // 7) Verify other period, other unit & official KPI untouched
+      const [[otherPeriod]] = await bfPool.query(
+        "SELECT valid_n, avg_score FROM survey_item_aggregates WHERE period_key = '2025-2026' AND round = 'P1' AND unit_id IS NULL AND q_code = 'Q1'"
+      );
+      const [[otherUnit]] = await bfPool.query(
+        "SELECT valid_n, avg_score FROM survey_item_aggregates WHERE period_key = '2026-2027' AND round = 'P1' AND unit_id = 1 AND q_code = 'Q1'"
+      );
+      const [[kpiCheck]] = await bfPool.query(
+        "SELECT respondent_count, avg_csi, satisfied_pct FROM survey_aggregate_results WHERE round = 'P1' AND unit_id IS NULL AND dimension = 'Keseluruhan' ORDER BY id DESC LIMIT 1"
+      );
+      assert.equal(Number(otherPeriod.valid_n), 10);
+      assert.equal(Number(otherUnit.valid_n), 6);
+      assert.equal(Number(kpiCheck.respondent_count), 8);
+      assert.equal(Number(kpiCheck.avg_csi), 77.5);
+    } finally {
+      await bfPool.end();
+    }
+
+    // 8) Upgrade check from b14ce94 survey_item_aggregates schema (without period_key / scope_key)
+    const b14Db = `${MYSQL_DB}_b14`;
+    const b14RootPool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD });
+    try {
+      await b14RootPool.query(`DROP DATABASE IF EXISTS \`${b14Db}\``);
+      await b14RootPool.query(`CREATE DATABASE \`${b14Db}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+      await b14RootPool.query(
+        `CREATE TABLE \`${b14Db}\`.survey_item_aggregates (
+          id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          round VARCHAR(10) NOT NULL,
+          unit_id INT NULL,
+          q_code VARCHAR(10) NOT NULL,
+          dimension VARCHAR(100) NOT NULL,
+          valid_n INT NOT NULL DEFAULT 0,
+          total_respondents INT NOT NULL DEFAULT 0,
+          avg_score DECIMAL(5,2) NULL,
+          satisfied_pct DECIMAL(5,2) NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          KEY idx_survey_item_round_q (round, q_code),
+          KEY idx_survey_item_unit (round, unit_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+      );
+      await b14RootPool.query(
+        `INSERT INTO \`${b14Db}\`.survey_item_aggregates (round, unit_id, q_code, dimension, valid_n, total_respondents, avg_score, satisfied_pct)
+         VALUES ('P1', NULL, 'Q1', 'Organisasi', 12, 15, 4.00, 80.0)`
+      );
+      execSync(
+        `node -r "${preloadPath}" -e "const db = require('${path.join(outDist, "lib", "db.js").replace(/\\/g, "/")}'); (async () => { await db.getDb(); process.exit(0); })()"`,
+        { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: b14Db, AT_ALIAS_SRC_DIR: path.join(process.cwd(), "src") } }
+      );
+      const [[b14Row]] = await b14RootPool.query(`SELECT period_key, scope_key, valid_n FROM \`${b14Db}\`.survey_item_aggregates WHERE q_code = 'Q1'`);
+      assert.equal(b14Row.period_key, null, "Data historis tanpa verifikasi tidak boleh diasumsikan periode tertentu");
+      assert.equal(b14Row.scope_key, null);
+      assert.equal(Number(b14Row.valid_n), 12);
+    } finally {
+      await b14RootPool.end();
+    }
+
+    summary.parts.q1q25BackfillAndMigration = "PASS";
   } finally {
     serverProc.kill("SIGKILL");
   }

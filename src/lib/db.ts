@@ -1,4 +1,5 @@
 import mysql, { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { resolveSurveyPeriodKey } from "./kpi-calculation";
 import { hashPassword } from "./auth-utils";
 import { importFgdSeedIfNeeded } from "./fgd-seed";
 import {
@@ -709,6 +710,7 @@ async function createSchema(pool: Pool): Promise<void> {
   await pool.execute(
     `CREATE TABLE IF NOT EXISTS survey_item_aggregates (
       id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      period_key VARCHAR(40) NULL,
       round VARCHAR(10) NOT NULL,
       unit_id INT NULL,
       q_code VARCHAR(10) NOT NULL,
@@ -717,12 +719,53 @@ async function createSchema(pool: Pool): Promise<void> {
       total_respondents INT NOT NULL DEFAULT 0,
       avg_score DECIMAL(5,2) NULL,
       satisfied_pct DECIMAL(5,2) NULL,
+      scope_key VARCHAR(80) GENERATED ALWAYS AS (
+        IF(
+          period_key IS NULL,
+          NULL,
+          CONCAT(period_key, '|', round, '|', IFNULL(CAST(unit_id AS CHAR), 'YAYASAN'), '|', q_code)
+        )
+      ) STORED,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       KEY idx_survey_item_round_q (round, q_code),
-      KEY idx_survey_item_unit (round, unit_id)
+      KEY idx_survey_item_unit (round, unit_id),
+      KEY idx_survey_item_period_round (period_key, round),
+      UNIQUE KEY uq_survey_item_scope (scope_key),
+      CONSTRAINT fk_survey_item_unit FOREIGN KEY (unit_id) REFERENCES units(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
   );
+  await ensureColumn(pool, "survey_import_metadata", "period_key", "VARCHAR(40) NULL");
+  await ensureColumn(pool, "survey_item_aggregates", "period_key", "VARCHAR(40) NULL");
+  await ensureColumn(
+    pool,
+    "survey_item_aggregates",
+    "scope_key",
+    "VARCHAR(80) GENERATED ALWAYS AS (IF(period_key IS NULL, NULL, CONCAT(period_key, '|', round, '|', IFNULL(CAST(unit_id AS CHAR), 'YAYASAN'), '|', q_code))) STORED"
+  );
+  await ensureIndex(pool, "survey_item_aggregates", "idx_survey_item_period_round", "period_key");
+  await ensureUniqueIndex(pool, "survey_item_aggregates", "uq_survey_item_scope", "scope_key");
+  const [fkItemRows] = await pool.query<RowDataPacket[]>(
+    `SELECT CONSTRAINT_NAME
+     FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = 'survey_item_aggregates'
+       AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+       AND CONSTRAINT_NAME = 'fk_survey_item_unit'`
+  );
+  if (fkItemRows.length === 0) {
+    const [orphanRows] = await pool.query<RowDataPacket[]>(
+      `SELECT COUNT(*) as cnt
+       FROM survey_item_aggregates sia
+       LEFT JOIN units u ON sia.unit_id = u.id
+       WHERE sia.unit_id IS NOT NULL AND u.id IS NULL`
+    );
+    if (Number(orphanRows[0]?.cnt || 0) === 0) {
+      await pool.query(
+        "ALTER TABLE survey_item_aggregates ADD CONSTRAINT fk_survey_item_unit FOREIGN KEY (unit_id) REFERENCES units(id)"
+      );
+    }
+  }
   await pool.execute(
     `INSERT IGNORE INTO system_settings (\`key\`, value, description)
      VALUES ('ai_two_layer_enabled', '0', 'Feature flag aktivasi analisis FGD dua lapisan (System 1 & System 2), default nonaktif')`
@@ -1043,6 +1086,38 @@ export async function withTransaction<T>(
   } finally {
     conn.release();
   }
+}
+
+export async function resolveActiveSurveyPeriodKey(
+  round: "P1" | "P2" = "P1",
+  explicitPeriodKey?: string | null
+): Promise<string> {
+  if (explicitPeriodKey && explicitPeriodKey.trim()) {
+    return resolveSurveyPeriodKey({ explicitPeriodKey });
+  }
+  const settingRows = await queryAll<RowDataPacket & { key: string; value: string | null }>(
+    "SELECT `key`, value FROM system_settings WHERE `key` IN ('survey_period_key', 'survey_cycle', 'survey_close_date', 'survey_p2_date')"
+  );
+  const map = new Map<string, string>();
+  for (const r of settingRows) {
+    if (r.value) map.set(String(r.key), String(r.value));
+  }
+  const settingExplicit = map.get("survey_period_key") || map.get("survey_cycle") || null;
+  if (settingExplicit) {
+    return resolveSurveyPeriodKey({ explicitPeriodKey: settingExplicit });
+  }
+  const metaRow = await queryOne<RowDataPacket & { period_key: string | null; snapshot_date: string | null }>(
+    "SELECT period_key, snapshot_date FROM survey_import_metadata WHERE round = ? ORDER BY id DESC LIMIT 1",
+    [round]
+  );
+  if (metaRow?.period_key) {
+    return resolveSurveyPeriodKey({ explicitPeriodKey: String(metaRow.period_key) });
+  }
+  const closeDate = round === "P2" ? map.get("survey_p2_date") || map.get("survey_close_date") : map.get("survey_close_date");
+  return resolveSurveyPeriodKey({
+    closeDate: closeDate || null,
+    snapshotDate: metaRow?.snapshot_date || null,
+  });
 }
 
 export async function logAudit(params: {

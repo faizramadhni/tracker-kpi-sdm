@@ -4,8 +4,10 @@
  * Respects disclosure control and distinguishes dimension-level vs item-level validity.
  */
 
+import { createHash } from "node:crypto";
 import type { AspectCode } from "./fgd-ai-v2-types";
 import type { NativeSystem2Input } from "./fgd-native-system2-contract";
+import { ITEM_SHORT_LABEL_MAP } from "./kpi-calculation";
 
 export type NativeS2TriangulationVerdict =
   | "MENGUATKAN"
@@ -142,9 +144,21 @@ export function triangulateNativeTopic(params: {
     notes += " Pembandingan hanya pada tingkat dimensi (data rincian butir Q1–Q25 tidak tersedia atau pemetaan berupa rentang).";
   } else {
     const itemDesc = matchedItems
-      .map((m) => `${m.qCode}: validN=${m.validN}, rerata=${m.avgScore}`)
+      .map((m) => {
+        const lbl = ITEM_SHORT_LABEL_MAP[m.qCode.toUpperCase()];
+        return lbl
+          ? `${m.qCode} (${lbl}): validN=${m.validN}, rerata=${m.avgScore}`
+          : `${m.qCode}: validN=${m.validN}, rerata=${m.avgScore}`;
+      })
       .join("; ");
     notes += ` Data butir valid: ${itemDesc}.`;
+  }
+
+  const scopeType = params.csiAggregates.scopeType ?? "YAYASAN";
+  if (scopeType === "YAYASAN") {
+    notes += " Cakupan agregat tingkat Yayasan (konteks pembanding lintas unit, bukan skor khusus satu level jabatan).";
+  } else if (params.csiAggregates.unitName) {
+    notes += ` Cakupan unit: ${params.csiAggregates.unitName}.`;
   }
 
   return {
@@ -157,4 +171,52 @@ export function triangulateNativeTopic(params: {
     matchedItems,
     notes,
   };
+}
+
+/**
+ * Menghasilkan ringkasan deterministik & terurut atas seluruh agregat CSI + Q1-Q25
+ * untuk kebutuhan input_fingerprint Native System 2.
+ * Perubahan urutan baris tidak mengubah hash; perubahan substansi data/periode/disclosure mengubah hash.
+ */
+export function buildCsiSnapshotForFingerprint(
+  csiAggregates: NativeSystem2Input["csiAggregates"],
+  minCellN = 5
+): string {
+  if (!csiAggregates) return "BELUM_TERSEDIA";
+  const floor = Math.max(5, minCellN);
+  const aspects = [...(csiAggregates.aspects || [])]
+    .map((a) => ({
+      dimension: String(a.dimension || "").trim(),
+      n: Number(a.respondentCount || 0),
+      avg: a.avgCsiPct !== null && a.avgCsiPct !== undefined ? Number(Number(a.avgCsiPct).toFixed(2)) : null,
+      sat: a.satisfiedPct !== null && a.satisfiedPct !== undefined ? Number(Number(a.satisfiedPct).toFixed(2)) : null,
+      suppressed: Number(a.respondentCount || 0) < floor,
+    }))
+    .sort((a, b) => a.dimension.toLowerCase().localeCompare(b.dimension.toLowerCase()));
+
+  const items = [...(csiAggregates.itemsQ1ToQ25 || [])]
+    .map((it) => ({
+      qCode: String(it.qCode || "").trim().toUpperCase(),
+      validN: Number(it.validN || 0),
+      totalRespondents: Number(it.totalRespondents || 0),
+      avgScore: it.avgScore !== null && it.avgScore !== undefined ? Number(Number(it.avgScore).toFixed(2)) : null,
+      satisfiedPct:
+        it.satisfiedPct !== null && it.satisfiedPct !== undefined ? Number(Number(it.satisfiedPct).toFixed(2)) : null,
+      suppressed: Number(it.validN || 0) < floor,
+    }))
+    .sort((a, b) => a.qCode.localeCompare(b.qCode));
+
+  const canonical = {
+    periodKey: String(csiAggregates.periodKey || csiAggregates.periodLabel || "UNKNOWN").trim(),
+    round: csiAggregates.round,
+    scopeType: csiAggregates.scopeType ?? (csiAggregates.unitId ? "UNIT" : "YAYASAN"),
+    unitId: csiAggregates.unitId ?? null,
+    minCellN: floor,
+    totalRespondents: Number(csiAggregates.totalRespondents || 0),
+    hasItemsQ1ToQ25: items.length > 0,
+    aspects,
+    items,
+  };
+
+  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }

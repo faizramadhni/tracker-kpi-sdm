@@ -41,7 +41,12 @@ export interface NativeSystem2Input {
   stickerVotes: NativeSystem2StickerInput[];
   csiAggregates: {
     round: "P1" | "P2";
+    periodKey?: string;
     periodLabel: string;
+    scopeType?: "YAYASAN" | "UNIT";
+    unitId?: number | null;
+    unitName?: string | null;
+    minCellN?: number;
     totalRespondents: number;
     aspects: NativeSystem2CsiAspectAggregate[];
     itemsQ1ToQ25: SurveyItemAggregate[];

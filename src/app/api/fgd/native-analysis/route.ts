@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { RowDataPacket } from "mysql2/promise";
 import { requireApiUser } from "@/lib/auth";
-import { logAudit, queryAll, queryOne, withTransaction } from "@/lib/db";
+import { logAudit, queryAll, queryOne, resolveActiveSurveyPeriodKey, withTransaction } from "@/lib/db";
 import { getFgdV2Permissions } from "@/lib/fgd-ai-v2-rbac";
 import { runNativeSystem1 } from "@/lib/fgd-native-system1";
 import { runNativeSystem2 } from "@/lib/fgd-native-system2";
@@ -109,6 +109,11 @@ async function executeNativeAnalysisForSession(
            AND LOWER(dimension) NOT IN ('keseluruhan', 'overall', 'total')`
       );
       if (aggRows.length === 0) return null;
+      const periodKey = await resolveActiveSurveyPeriodKey("P1");
+      const minSetting = await queryOne<RowDataPacket & { value: string | null }>(
+        "SELECT value FROM system_settings WHERE `key` = 'min_respondent_threshold'"
+      );
+      const minCellN = Math.max(5, Number(minSetting?.value || 5) || 5);
       const itemRows = await queryAll<
         RowDataPacket & {
           q_code: string;
@@ -121,11 +126,17 @@ async function executeNativeAnalysisForSession(
       >(
         `SELECT q_code, dimension, valid_n, total_respondents, avg_score, satisfied_pct
          FROM survey_item_aggregates
-         WHERE round = 'P1' AND unit_id IS NULL`
+         WHERE round = 'P1' AND unit_id IS NULL AND period_key = ?
+         ORDER BY q_code ASC`,
+        [periodKey]
       );
       return {
         round: "P1" as const,
-        periodLabel: "Survei P1",
+        periodKey,
+        periodLabel: `Survei P1 (${periodKey})`,
+        scopeType: "YAYASAN" as const,
+        unitId: null,
+        minCellN,
         totalRespondents: Math.max(...aggRows.map((a) => Number(a.respondent_count || 0)), 0),
         aspects: aggRows.map((a) => ({
           dimension: a.dimension,

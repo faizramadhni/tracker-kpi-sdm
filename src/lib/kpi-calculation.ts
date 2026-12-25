@@ -623,3 +623,40 @@ export function mergeSmallUnitCells<T extends UnitAggregateRow>(
 
   return [...passthrough, ...mergedRows];
 }
+
+export const ITEM_SHORT_LABEL_MAP: Record<string, string> = {
+  Q20: "Besaran gaji",
+  Q21: "Paket benefit dan tunjangan",
+  Q22: "Kebijakan dan sistem pengupahan",
+};
+
+/**
+ * Menentukan identitas siklus/periode survei secara dinamis (siklus Jul–Jun Yayasan),
+ * tanpa hardcode DEFAULT '2026-2027'.
+ */
+export function resolveSurveyPeriodKey(params?: {
+  explicitPeriodKey?: string | null;
+  closeDate?: string | null;
+  snapshotDate?: string | null;
+  fallbackDate?: Date;
+}): string {
+  const explicit = String(params?.explicitPeriodKey ?? "").trim();
+  if (/^\d{4}-\d{4}$/.test(explicit) || /^[A-Za-z0-9_-]{4,40}$/.test(explicit)) {
+    return explicit;
+  }
+
+  const candidateDate = String(params?.closeDate ?? params?.snapshotDate ?? "").trim();
+  const isoMatch = candidateDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    if (Number.isFinite(year) && Number.isFinite(month) && month >= 1 && month <= 12) {
+      return month >= 7 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+    }
+  }
+
+  const d = params?.fallbackDate ?? new Date();
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  return m >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+}

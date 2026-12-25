@@ -9,6 +9,7 @@ import {
   computeSurveyAggregatesFromRespondents,
   findSimakQItemColumnIndices,
   parseSimakQItemRow,
+  resolveSurveyPeriodKey,
   type RespondentSurveyRow,
 } from "@/lib/kpi-calculation";
 
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest) {
   try {
     const contentType = req.headers.get("content-type") || "";
     let round: "P1" | "P2" = "P1";
+    let explicitPeriodKey: string | null = null;
     let parsed: string[][] = [];
     let sourceLabel = "CSV";
 
@@ -116,6 +118,8 @@ export async function POST(req: NextRequest) {
       const formData = await req.formData();
       const file = formData.get("file");
       round = formData.get("round") === "P2" ? "P2" : "P1";
+      const pk = formData.get("periodKey");
+      if (typeof pk === "string" && pk.trim()) explicitPeriodKey = pk.trim();
 
       if (!(file instanceof File)) {
         return NextResponse.json(
@@ -337,14 +341,28 @@ export async function POST(req: NextRequest) {
         { label: "90-100", min: 90, max: 100, count: respondents.filter((r) => r.csiPct >= 90).length, isThresholdBin: false },
       ];
 
+      const [settingRows] = await conn.query<RowDataPacket[]>(
+        "SELECT `key`, value FROM system_settings WHERE `key` IN ('survey_period_key', 'survey_cycle', 'survey_close_date', 'survey_p2_date')"
+      );
+      const settingMap = new Map<string, string>();
+      for (const sr of settingRows) {
+        if (sr.value) settingMap.set(String(sr.key), String(sr.value));
+      }
+      const periodKey = resolveSurveyPeriodKey({
+        explicitPeriodKey: explicitPeriodKey || settingMap.get("survey_period_key") || settingMap.get("survey_cycle") || null,
+        closeDate: round === "P2" ? settingMap.get("survey_p2_date") || settingMap.get("survey_close_date") : settingMap.get("survey_close_date"),
+        snapshotDate: new Date().toISOString().slice(0, 10),
+      });
+
       await conn.execute(
         `INSERT INTO survey_import_metadata
-         (round, snapshot_date, source_label, total_respondents, complete_25_count,
+         (round, period_key, snapshot_date, source_label, total_respondents, complete_25_count,
           satisfied_official_count, missing_item_count, duplicate_count,
           exact_threshold_count, csi_histogram_json, is_simulation)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
         [
           round,
+          periodKey,
           new Date().toISOString().slice(0, 10),
           sourceLabel,
           totalN,
@@ -358,17 +376,17 @@ export async function POST(req: NextRequest) {
       );
 
       await conn.execute(
-        "DELETE FROM survey_item_aggregates WHERE round = ?",
-        [round]
+        "DELETE FROM survey_item_aggregates WHERE round = ? AND period_key = ? AND unit_id IS NULL",
+        [round, periodKey]
       );
 
       const overallItems = computeItemAggregatesFromRespondents(respondents);
       for (const it of overallItems) {
         await conn.execute(
           `INSERT INTO survey_item_aggregates
-           (round, unit_id, q_code, dimension, valid_n, total_respondents, avg_score, satisfied_pct)
-           VALUES (?, NULL, ?, ?, ?, ?, ?, ?)`,
-          [round, it.qCode, it.dimension, it.validN, it.totalRespondents, it.avgScore, it.satisfiedPct]
+           (period_key, round, unit_id, q_code, dimension, valid_n, total_respondents, avg_score, satisfied_pct)
+           VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+          [periodKey, round, it.qCode, it.dimension, it.validN, it.totalRespondents, it.avgScore, it.satisfiedPct]
         );
       }
 

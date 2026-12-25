@@ -54,7 +54,7 @@ export async function persistNativeSystem1Run(params: {
     s1Versions: s2Result
       ? `${s2Result.sourceLock.s1TaxonomyVersion}:${s2Result.sourceLock.s1DictionaryVersion}`
       : undefined,
-    csiSnapshot: s2Result?.sourceLock.csiPeriodLabel,
+    csiSnapshot: s2Result?.sourceLock.csiSnapshotHash || s2Result?.sourceLock.csiPeriodLabel,
   });
 
   if (!params.forceNewVersion) {
