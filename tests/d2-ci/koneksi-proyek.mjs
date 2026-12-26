@@ -38,12 +38,27 @@ export async function pilihSesi(page, sessionId, { attemptOnly = false } = {}) {
     await sessionBtn.click({ timeout: 10000 });
     return;
   }
-  if (!(await target.isVisible()) && !(await sessionBtn.isVisible())) {
-    await page.locator("button", {hasText:/Analisis Tema/i}).first().click({timeout:15000});
+  const analisisTab = page.locator("button", { hasText: /Analisis Tema/i }).first();
+  await analisisTab.waitFor({ state: "visible", timeout: 15000 });
+  // Ensure /api/fgd data finished loading (and ignore transient hydration delays)
+  const loadingIndicator = page.locator("text=/Memuat data FGD/i");
+  if (await loadingIndicator.isVisible().catch(() => false)) {
+    await loadingIndicator.waitFor({ state: "hidden", timeout: 15000 });
   }
-  await target.or(sessionBtn).first().waitFor({state:"visible",timeout:15000});
-  if (!(await target.isVisible())) await sessionBtn.click();
-  await ready.waitFor({state:"visible",timeout:15000});
+  await target.or(sessionBtn).first().isVisible().catch(() => false);
+  if (!(await target.isVisible().catch(() => false)) && !(await sessionBtn.isVisible().catch(() => false))) {
+    await analisisTab.click({ timeout: 15000 });
+    await page.locator("text=/Pilih Sesi FGD atau Ringkasan Gabungan/i").first().waitFor({ state: "visible", timeout: 15000 });
+  }
+  if (!(await target.or(sessionBtn).first().isVisible().catch(() => false))) {
+    const visibleIds = await page.locator('[data-testid^="fgd-session-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    throw new Error(
+      `Sesi fgd-session-${sessionId} tidak terlihat pada URL ${page.url()}. Visible: ${JSON.stringify(visibleIds)}. Snippet: ${bodyText.slice(0, 300)}`
+    );
+  }
+  if (!(await target.isVisible().catch(() => false))) await sessionBtn.click();
+  await ready.waitFor({ state: "visible", timeout: 15000 });
 }
 
 /**
