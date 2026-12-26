@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClientUser } from "./AppShell";
 import FgdProtocolTab, { FgdProtocolConfigs } from "./FgdProtocolTab";
 import FgdSessionPlanTab, {
@@ -20,6 +20,7 @@ import FgdThemeUnifiedEditorModal, {
   type ThemeEditorItem,
 } from "./FgdThemeUnifiedEditorModal";
 import FgdAiTwoLayerPanel from "./FgdAiTwoLayerPanel";
+import FgdD2PanelCard from "./FgdD2PanelCard";
 import type {
   EmployeeCandidate,
   GroupRecommendationResult,
@@ -277,6 +278,16 @@ interface FgdTheme {
 }
 
 export default function FgdClient({ user }: { user: ClientUser }) {
+  const d2DirtyRef = useRef(false);
+  const onD2Dirty = useCallback((dirty: boolean) => {
+    d2DirtyRef.current = dirty;
+  }, []);
+  function izinkanKeluarPanelD2() {
+    if (!d2DirtyRef.current) return true;
+    if (!window.confirm("Ada isian D1/D2 yang belum disimpan. Tinggalkan isian ini?")) return false;
+    d2DirtyRef.current = false;
+    return true;
+  }
   const [tab, setTab] = useState<
     "protocol" | "plans" | "questions" | "groups" | "sessions" | "themes" | "ai_v2"
   >("protocol");
@@ -920,7 +931,11 @@ export default function FgdClient({ user }: { user: ClientUser }) {
         ].map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key as typeof tab)}
+            onClick={() => {
+              if (t.key === tab) return;
+              if (tab === "themes" && !izinkanKeluarPanelD2()) return;
+              setTab(t.key as typeof tab);
+            }}
             className={`px-3 py-1.5 text-[12px] font-medium rounded-[6px] transition-colors cursor-pointer ${
               tab === t.key
                 ? "bg-[#FFFFFF] text-[#25313D] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
@@ -2495,7 +2510,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                       <button
                         key={s.id}
                         type="button"
+                        data-testid={`fgd-session-${s.id}`}
                         onClick={() => {
+                          if (activeThemeMode === s.id) return;
+                          if (!izinkanKeluarPanelD2()) return;
                           setSelectedThemeSession(s.id);
                           setTSessionId(String(s.id));
                         }}
@@ -2548,7 +2566,11 @@ export default function FgdClient({ user }: { user: ClientUser }) {
 
                   <button
                     type="button"
-                    onClick={() => setSelectedThemeSession("ALL")}
+                    onClick={() => {
+                      if (activeThemeMode === "ALL") return;
+                      if (!izinkanKeluarPanelD2()) return;
+                      setSelectedThemeSession("ALL");
+                    }}
                     className={`text-left p-3 rounded-[10px] border transition-all ${
                       activeThemeMode === "ALL"
                         ? "border-[#B98535] bg-[#FAF4E8] text-[#25313D] ring-1 ring-[#B98535]"
@@ -2574,6 +2596,18 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 </div>
               </div>
 
+              {activeThemeSessionObj && (
+                <FgdD2PanelCard
+                  key={activeThemeSessionObj.id}
+                  sessionId={activeThemeSessionObj.id}
+                  sessionLabel={`${activeThemeSessionObj.plan_code ? `${activeThemeSessionObj.plan_code} — ` : ""}Sesi #${activeThemeSessionObj.id} (${activeThemeSessionObj.group_name})`}
+                  defaultParticipants={activeThemeSessionObj.participant_count ?? 0}
+                  canEdit={canEdit}
+                  onNotify={(text) => setMsg(text)}
+                  onDirtyChange={onD2Dirty}
+                />
+              )}
+
               <FgdTranscriptAnalysisPanel
                 activeSessionId={activeThemeMode}
                 activeSessionLabel={
@@ -2590,7 +2624,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 unlocked={unlocked}
                 onRefresh={() => loadData()}
                 onNotify={(text) => setMsg(text)}
-                onGoToSessions={() => setTab("sessions")}
+                onGoToSessions={() => {
+                  if (!izinkanKeluarPanelD2()) return;
+                  setTab("sessions");
+                }}
                 onApplyCandidate={(cand: AppliedThemeCandidate) => {
                   setTSessionId(cand.session_id);
                   setTCat(

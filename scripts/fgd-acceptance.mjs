@@ -106,7 +106,20 @@ async function main() {
 
   if (fs.existsSync("ci-integration-summary.json")) {
     const s = JSON.parse(fs.readFileSync("ci-integration-summary.json", "utf8"));
-    const allPass = Object.values(s.parts || {}).every((v) => v === "PASS");
+    const required = ["mysqlEmpty", "nativePersistence", "idempotencyAndVersioning", "upgradeFrom5cfc133",
+      "q1q25BackfillAndMigration", "httpSixRoles", "fgdD2Live", "browserE2E"];
+    const allPass = required.every((k) => s.parts?.[k] === "PASS") &&
+      Object.values(s.parts || {}).every((v) => v === "PASS") && s.d2?.status === "PASS";
+    if (allPass) {
+      const { periksaD2 } = await import("../tests/d2-ci/gerbang-d2.mjs");
+      const hosted = process.env.GITHUB_ACTIONS === "true";
+      const head = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
+      if (hosted && head !== process.env.GITHUB_SHA) throw new Error("SHA kandidat tidak sesuai.");
+      const run = hosted ? process.env.GITHUB_RUN_ID + "-" + process.env.GITHUB_RUN_ATTEMPT : "0-1";
+      periksaD2(s.d2, head, run);
+    } else {
+      console.error("Bukti CI kurang atau gagal:", required.filter(k => s.parts?.[k] !== "PASS"), s.d2?.status);
+    }
     if (!allPass) integrationFailed = true;
   } else {
     integrationFailed = true;

@@ -6,6 +6,7 @@ import {
   FGD_NATIVE_REVIEW_LOG_DDL,
   FGD_V2_PHASE1_TABLES_DDL,
 } from "./fgd-ai-v2-ddl";
+import { FGD_D2_PANEL_TABLES_DDL } from "./fgd-d2-ddl";
 
 export type UserRole =
   | "SUPER_ADMIN"
@@ -705,6 +706,9 @@ async function createSchema(pool: Pool): Promise<void> {
   await ensureColumn(pool, "fgd_system1_findings", "reviewed_at", "DATETIME NULL");
 
   await pool.execute(FGD_NATIVE_REVIEW_LOG_DDL);
+  for (const ddl of FGD_D2_PANEL_TABLES_DDL) {
+    await pool.execute(ddl);
+  }
 
   // Tahap A: Item-level Q1-Q25 aggregate table (no individual employee scores)
   await pool.execute(

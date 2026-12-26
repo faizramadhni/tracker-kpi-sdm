@@ -405,6 +405,80 @@ export async function renderDocxReport(
       "Ringkasan Draf AI",
       `${f.section8LimitationsAppendices.reviewTrail.aiFieldsModified} diubah, ${f.section8LimitationsAppendices.reviewTrail.aiFieldsRejected} ditolak`
     ),
+    makeHeading1("Panel D2 & Voting Peserta"),
+    ...((f.d2Sessions ?? []).length === 0
+      ? [makePara("Prioritas peserta belum tercatat")]
+      : (f.d2Sessions ?? []).flatMap((d2) => {
+          const nameOf = (tid: string) =>
+            d2.themeNames?.[tid] ? `${d2.themeNames[tid]} (${tid})` : tid;
+          const badge = d2.simulation
+            ? d2.ratificationStatus === "RATIFIED"
+              ? "SIMULASI"
+              : "SIMULASI • DRAF"
+            : d2.ratificationStatus === "RATIFIED"
+            ? "DISAHKAN"
+            : "DRAF";
+          const recordedVals = Object.values(d2.stickers).filter((v): v is number => typeof v === "number");
+          const recordedSum = recordedVals.reduce((a, b) => a + b, 0);
+          const unrecordedCount = Object.values(d2.stickers).filter((v) => v === null || v === undefined).length;
+          const stickerTotalText =
+            unrecordedCount > 0
+              ? `${recordedSum}/${d2.expectedTotalStickers} tercatat (${Math.max(0, d2.expectedTotalStickers - recordedSum)} belum tercatat; ${unrecordedCount} tema kosong)`
+              : `${d2.actualTotalStickers ?? recordedSum}/${d2.expectedTotalStickers}`;
+          const blocks: Array<Paragraph | Table> = [
+            makeHeading2(`${d2.sessionLabel || `Sesi #${d2.sessionId ?? "-"}`} — v${d2.panelVersion ?? 1} [${badge}]`),
+            makeLabeledPara("Status Urutan Stiker", `${d2.orderStatus} (Peserta: ${d2.participants}, Total: ${stickerTotalText})`),
+            makeMinimalTable(
+              ["Tema (ID)", "Stiker", "Jalur Kritis"],
+              Object.entries(d2.stickers).map(([tid, val]) => [
+                nameOf(tid),
+                val === null || val === undefined ? "—" : String(val),
+                d2.criticalIds.includes(tid) ? "Ya" : "Tidak",
+              ])
+            ),
+          ];
+          if (d2.runoffTrace && d2.runoffTrace.length > 0) {
+            blocks.push(
+              makeLabeledPara(
+                "Putaran Pemilihan Ulang",
+                d2.runoffTrace
+                  .map((rt) => `Putaran ${rt.roundIndex + 1}: ` + Object.entries(rt.votes).map(([k, v]) => `${nameOf(k)}=${v}`).join(", "))
+                  .join(" | ")
+              )
+            );
+          }
+          if (d2.top3.length > 0) {
+            blocks.push(
+              makeLabeledPara(
+                "Urutan Pendalaman (17/10/8 menit)",
+                d2.top3.map((tid, i) => `${i + 1}. ${nameOf(tid)}`).join(" → ")
+              )
+            );
+          }
+          if (d2.finalVotes) {
+            blocks.push(
+              makeLabeledPara(
+                "Rekap Pilihan Akhir",
+                `${Object.entries(d2.finalVotes).map(([k, v]) => `${nameOf(k)}: ${v}`).join(" | ")} (Status: ${d2.finalStatus})`
+              )
+            );
+          }
+          if (d2.finalLeaders.length > 0) {
+            blocks.push(
+              makeLabeledPara(
+                d2.finalStatus === "SERI" ? "Pemenang Seri Pilihan Akhir" : "Pemenang Pilihan Akhir",
+                d2.finalLeaders.map((tid) => nameOf(tid)).join(" & ")
+              )
+            );
+          }
+          if (d2.alasanPilihanAkhir && d2.finalStatus !== "BELUM_ADA") {
+            blocks.push(makeLabeledPara("Alasan Pilihan Akhir", d2.alasanPilihanAkhir));
+          }
+          if (d2.keberatan) {
+            blocks.push(makeLabeledPara("Keberatan / Pendapat Berbeda", d2.keberatan));
+          }
+          return blocks;
+        })),
   ];
 
   const doc = new Document({

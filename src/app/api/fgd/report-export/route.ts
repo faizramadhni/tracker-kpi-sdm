@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
+import { getFgdV2Permissions } from "@/lib/fgd-ai-v2-rbac";
 import { queryAll, queryOne, logAudit } from "@/lib/db";
 import {
   buildReportModel,
+  type ReportModelInput,
   RawEmployeePiiInput,
   RawPriorityIssueInput,
   RawSessionInput,
@@ -25,8 +27,23 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const format = (searchParams.get("format") || "pdf").toLowerCase();
     const useFixture = searchParams.get("fixture") === "edge";
+    const exportMode = (searchParams.get("mode") || "").toLowerCase();
+    const idParam = searchParams.get("session_id");
+    const filterSessionId = idParam === null ? null : Number(idParam);
+    if (searchParams.getAll("session_id").length > 1 ||
+        (idParam !== null && (!/^[1-9][0-9]*$/.test(idParam) || !Number.isSafeInteger(filterSessionId))) ||
+        searchParams.getAll("mode").length > 1 ||
+        (searchParams.has("mode") && !["official", "working"].includes(exportMode)) ||
+        (useFixture && (idParam !== null || exportMode !== ""))) {
+      return NextResponse.json({ error: "Parameter ekspor tidak valid." }, { status: 400 });
+    }
+    const isWorkingMode = exportMode === "working";
+    const perms = getFgdV2Permissions(user.role);
+    if ((filterSessionId !== null || exportMode !== "") && !perms.canViewRuns) {
+      return NextResponse.json({ error: "Ekspor sesi tidak diizinkan." }, { status: 403 });
+    }
 
-    let modelInput;
+    let modelInput: ReportModelInput;
     if (useFixture && ["SUPER_ADMIN", "ADMIN", "KOORDINATOR", "STAF_SDM"].includes(user.role)) {
       modelInput = createEdgeCaseSimulationFixture();
     } else {
@@ -35,6 +52,12 @@ export async function GET(req: NextRequest) {
       );
       const settings: Record<string, string> = {};
       for (const s of settingsRows) settings[s.key] = s.value;
+      const isRealMode = settings.fgd_data_mode === "REAL";
+      if (exportMode === "official" && !isRealMode) {
+        return NextResponse.json({ error: "Mode resmi memerlukan data nyata." }, { status: 409 });
+      }
+      if (isWorkingMode) settings.report_status = "Draf";
+      const useOfficialQuery = isRealMode && !isWorkingMode;
 
       const empTotals = await queryOne<{ cnt: number }>(
         "SELECT COUNT(*) as cnt FROM employees WHERE is_active = 1 AND employment_status = 'Aktif'"
@@ -192,16 +215,32 @@ export async function GET(req: NextRequest) {
         lastModifierRow?.updated_by ?? null
       );
 
-      const isRealMode = settings.fgd_data_mode === "REAL";
-      const filteredSessions = isRealMode
-        ? sessions.filter((s) => Number(s.is_simulation) !== 1)
-        : sessions;
-      const simSessionIdSet = new Set(
-        sessions.filter((s) => Number(s.is_simulation) === 1).map((s) => s.id)
+      // The session list, evidence and panel share the same access boundary.
+      const excluded = new Set((await queryAll<{ session_id: number }>(
+        "SELECT session_id FROM fgd_session_exclusions WHERE user_id = ?", [user.userId]
+      )).map((r) => Number(r.session_id)));
+      const assigned = perms.requiresSessionAssignment ? new Set((await queryAll<{ session_id: number }>(
+        "SELECT session_id FROM fgd_session_access WHERE user_id = ?", [user.userId]
+      )).map((r) => Number(r.session_id))) : null;
+      const filteredSessions = sessions.filter((s) =>
+        (!isRealMode || Number(s.is_simulation) === 0) &&
+        (filterSessionId === null || Number(s.id) === filterSessionId) &&
+        !excluded.has(Number(s.id)) && (!assigned || assigned.has(Number(s.id)))
       );
-      const filteredThemes = isRealMode
-        ? themes.filter((t) => Number(t.is_simulation) !== 1 && !simSessionIdSet.has(t.session_id))
-        : themes;
+      if (filterSessionId !== null && !filteredSessions.length) {
+        return NextResponse.json({ error: "Sesi tidak tersedia." }, { status: 404 });
+      }
+      const allowedSessionIds = new Set(filteredSessions.map((s) => Number(s.id)));
+      const simulationById = new Map(filteredSessions.map((s) => [Number(s.id), Number(s.is_simulation)] as const));
+      const filteredThemes = themes.filter((t) =>
+        allowedSessionIds.has(Number(t.session_id)) && (!isRealMode || Number(t.is_simulation) === 0)
+      );
+      const themeIds = new Set(filteredThemes.map((t) => Number(t.id)));
+      const scoped = filterSessionId !== null || assigned !== null ||
+        sessions.some((s) => excluded.has(Number(s.id)));
+      const allowedRecommendations = fgdRecommendations.filter((r) =>
+        r.theme_id === null ? !scoped : themeIds.has(Number(r.theme_id))
+      );
 
       modelInput = {
         generatedAtIso: new Date().toISOString(),
@@ -219,16 +258,14 @@ export async function GET(req: NextRequest) {
           has_observation: Boolean((s as unknown as { has_observation?: number }).has_observation),
         })),
         themes: filteredThemes,
-        priorityIssues,
+        priorityIssues: scoped ? [] : priorityIssues,
         piiDirectory,
         gatesPassedAll,
         hasDistinctReviewer: adminApproval.hasDistinctApprover,
         singleAdminApproved: adminApproval.singleAdminApproved,
-        themeVotes: isRealMode
-          ? themeVotes.filter((v) => !simSessionIdSet.has(v.session_id))
-          : themeVotes,
-        fgdRecommendations,
-        teamObservationsSummary: obsSummaryRows.map((o) => ({
+        themeVotes: themeVotes.filter((v) => allowedSessionIds.has(Number(v.session_id))),
+        fgdRecommendations: allowedRecommendations,
+        teamObservationsSummary: obsSummaryRows.filter((o) => allowedSessionIds.has(Number(o.session_id))).map((o) => ({
           session_id: o.session_id,
           plan_code: o.plan_code || `FGD-${o.session_id}`,
           consensus_level: o.team_consensus_level || "belum tersedia",
@@ -243,6 +280,126 @@ export async function GET(req: NextRequest) {
           aiFieldsRejected: Number(aiRejRow?.cnt || 0),
         },
       };
+      let d2Sessions: Array<{
+        sessionId: number;
+        sessionLabel: string;
+        panelVersion: number;
+        simulation: boolean;
+        participants: number;
+        countsCheckedTwice: boolean;
+        orderStatus: string;
+        canConfirmOrder: boolean;
+        top3: string[];
+        finalStatus: string;
+        finalLeaders: string[];
+        finalVotes: Record<string, number> | null;
+        stickers: Record<string, number | null>;
+        themeNames: Record<string, string>;
+        runoffTrace: Array<{
+          roundIndex: number;
+          tiedIds: string[];
+          votes: Record<string, number>;
+          valid: boolean;
+          reason?: string;
+        }>;
+        criticalIds: string[];
+        expectedTotalStickers: number;
+        actualTotalStickers: number | null;
+        alasanPilihanAkhir?: string;
+        keberatan?: string;
+        reviewStatus: string;
+        ratificationStatus: string;
+      }> = [];
+      try {
+        const d2Rows = !perms.canViewRuns || allowedSessionIds.size === 0 ? [] : await queryAll<{
+          session_id: number;
+          panel_version: number;
+          is_simulation: number;
+          participants: number;
+          counts_checked_twice: number;
+          panel_themes_json: string;
+          final_votes_json: string | null;
+          notes_json: string | null;
+          order_status: string;
+          can_confirm_order: number;
+          top3_json: string | null;
+          final_status: string;
+          final_leaders_json: string | null;
+          stickers_json: string | null;
+          critical_ids_json: string | null;
+          runoff_trace_json: string | null;
+          review_status: string;
+          ratification_status: string;
+          is_active_version: number;
+        }>(
+          useOfficialQuery
+            ? `SELECT session_id, panel_version, is_simulation, participants, counts_checked_twice,
+                      panel_themes_json, final_votes_json, notes_json, order_status, can_confirm_order,
+                      top3_json, final_status, final_leaders_json, stickers_json, critical_ids_json,
+                      runoff_trace_json, review_status, ratification_status, is_active_version
+               FROM fgd_d2_panel_versions
+               WHERE ratification_status = 'RATIFIED' AND is_simulation = 0
+               ORDER BY session_id ASC, panel_version DESC`
+            : `SELECT session_id, panel_version, is_simulation, participants, counts_checked_twice,
+                      panel_themes_json, final_votes_json, notes_json, order_status, can_confirm_order,
+                      top3_json, final_status, final_leaders_json, stickers_json, critical_ids_json,
+                      runoff_trace_json, review_status, ratification_status, is_active_version
+               FROM fgd_d2_panel_versions
+               WHERE is_active_version = 1
+               ORDER BY session_id ASC, panel_version DESC`
+        );
+        const seenSession = new Set<number>();
+        d2Sessions = d2Rows
+          .filter((r) => {
+            if (!allowedSessionIds.has(Number(r.session_id))) return false;
+            if (Number(r.is_simulation) !== simulationById.get(Number(r.session_id))) return false;
+            if (useOfficialQuery && (Number(r.is_simulation) !== 0 || r.ratification_status !== "RATIFIED")) return false;
+            if (seenSession.has(r.session_id)) return false;
+            seenSession.add(r.session_id);
+            return true;
+          })
+          .map((r) => {
+            const themesArr: Array<{ id: string; name?: string }> = JSON.parse(r.panel_themes_json || "[]");
+            const themeNames: Record<string, string> = {};
+            for (const t of themesArr) themeNames[t.id] = t.name || t.id;
+            const notesObj = JSON.parse(r.notes_json || "{}");
+            const stickersObj: Record<string, number | null> = JSON.parse(r.stickers_json || "{}");
+            const recordedVals = Object.values(stickersObj).filter((v): v is number => typeof v === "number");
+            const actualTotal = recordedVals.length > 0 ? recordedVals.reduce((a, b) => a + b, 0) : null;
+            return {
+              sessionId: r.session_id,
+              sessionLabel: `Sesi #${r.session_id}`,
+              panelVersion: r.panel_version,
+              simulation: Number(r.is_simulation) === 1,
+              participants: r.participants,
+              countsCheckedTwice: r.counts_checked_twice === 1,
+              orderStatus: r.order_status,
+              canConfirmOrder: r.can_confirm_order === 1,
+              top3: JSON.parse(r.top3_json || "[]"),
+              finalStatus: r.final_status,
+              finalLeaders: JSON.parse(r.final_leaders_json || "[]"),
+              finalVotes: r.final_votes_json ? JSON.parse(r.final_votes_json) : null,
+              stickers: stickersObj,
+              themeNames,
+              runoffTrace: JSON.parse(r.runoff_trace_json || "[]"),
+              criticalIds: JSON.parse(r.critical_ids_json || "[]"),
+              expectedTotalStickers: r.participants * 3,
+              actualTotalStickers: actualTotal,
+              alasanPilihanAkhir:
+                r.final_status !== "BELUM_ADA" ? notesObj.alasanPilihanAkhir || undefined : undefined,
+              keberatan: notesObj.keberatan || undefined,
+              reviewStatus: r.review_status,
+              ratificationStatus: r.ratification_status,
+            };
+          });
+      } catch (d2Err: unknown) {
+        const code = (d2Err as { code?: string })?.code;
+        if (code !== "ER_NO_SUCH_TABLE") {
+          throw d2Err;
+        }
+      }
+
+      modelInput.d2Sessions = d2Sessions;
     }
 
     const model = buildReportModel(modelInput);

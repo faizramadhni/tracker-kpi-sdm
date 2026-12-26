@@ -146,7 +146,97 @@ export async function renderXlsxReport(model: ReportModel): Promise<Buffer> {
     { kunci: "Penyetuju", nilai: f.section8LimitationsAppendices.reviewTrail.approvers },
     { kunci: "Catatan Pemeriksa", nilai: f.section8LimitationsAppendices.reviewTrail.singleAdminNote || "-" },
   ]);
+  const d2List = f.d2Sessions ?? [];
+  if (d2List.length === 0) {
+    wsMeta.addRow({ kunci: "Panel D2 & Voting", nilai: "Prioritas peserta belum tercatat" });
+  }
   styleMinimalHeader(wsMeta);
+
+  // Sheet 5: Panel D2 & Voting (ditambahkan saat data D2 tersedia agar kompatibel mundur dengan ekspor lama)
+  if (d2List.length > 0) {
+    const wsD2 = wb.addWorksheet("Panel D2 & Voting");
+    wsD2.columns = [
+      { header: "Sesi", key: "sesi", width: 20 },
+      { header: "Versi", key: "versi", width: 10 },
+      { header: "Status Data", key: "status_data", width: 16 },
+      { header: "Status Urutan", key: "order_status", width: 16 },
+      { header: "Tema ID", key: "tema_id", width: 10 },
+      { header: "Nama Tema", key: "tema_nama", width: 28 },
+      { header: "Stiker", key: "stiker", width: 10 },
+      { header: "Jalur Kritis", key: "kritis", width: 12 },
+      { header: "Top 3 Urutan", key: "top3", width: 32 },
+      { header: "Putaran Ulang", key: "runoffs", width: 34 },
+      { header: "Status Pilihan Akhir", key: "final_status", width: 18 },
+      { header: "Suara Pilihan Akhir", key: "final_votes", width: 30 },
+      { header: "Pemenang Akhir", key: "final_leaders", width: 28 },
+      { header: "Alasan Pilihan Akhir", key: "alasan", width: 34 },
+    ];
+    for (const d2 of d2List) {
+      const nameOf = (tid: string) =>
+        d2.themeNames?.[tid] ? `${d2.themeNames[tid]} (${tid})` : tid;
+      const badge = d2.simulation
+        ? d2.ratificationStatus === "RATIFIED"
+          ? "SIMULASI"
+          : "SIMULASI • DRAF"
+        : d2.ratificationStatus === "RATIFIED"
+        ? "DISAHKAN"
+        : "DRAF";
+      const runoffsText = (d2.runoffTrace ?? [])
+        .map((rt) => `P${rt.roundIndex + 1}: ${Object.entries(rt.votes).map(([k, v]) => `${nameOf(k)}=${v}`).join(", ")}`)
+        .join(" | ");
+      const fvText = d2.finalVotes
+        ? Object.entries(d2.finalVotes).map(([k, v]) => `${nameOf(k)}=${v}`).join(", ")
+        : "";
+      const top3Text = d2.top3.map((tid, i) => `${i + 1}.${nameOf(tid)}`).join(" -> ");
+      const leadersText = d2.finalLeaders.map((tid) => nameOf(tid)).join(" & ");
+      const recordedVals = Object.values(d2.stickers).filter((v): v is number => typeof v === "number");
+      const recordedSum = recordedVals.reduce((a, b) => a + b, 0);
+      const unrecordedCount = Object.values(d2.stickers).filter((v) => v === null || v === undefined).length;
+      const rekapText =
+        unrecordedCount > 0
+          ? `${recordedSum}/${d2.expectedTotalStickers} tercatat (${Math.max(0, d2.expectedTotalStickers - recordedSum)} belum tercatat; ${unrecordedCount} tema kosong)`
+          : `${d2.actualTotalStickers ?? recordedSum}/${d2.expectedTotalStickers}`;
+      const entries = Object.entries(d2.stickers);
+      if (entries.length === 0) {
+        wsD2.addRow({
+          sesi: d2.sessionLabel || `Sesi #${d2.sessionId ?? "-"}`,
+          versi: `v${d2.panelVersion ?? 1}`,
+          status_data: badge,
+          order_status: `${d2.orderStatus} (${rekapText})`,
+          tema_id: "-",
+          tema_nama: "Prioritas peserta belum tercatat",
+          stiker: null,
+          kritis: "-",
+          top3: top3Text,
+          runoffs: runoffsText,
+          final_status: d2.finalStatus,
+          final_votes: fvText,
+          final_leaders: leadersText,
+          alasan: d2.finalStatus !== "BELUM_ADA" ? d2.alasanPilihanAkhir || "" : "",
+        });
+      } else {
+        for (const [tid, val] of entries) {
+          wsD2.addRow({
+            sesi: d2.sessionLabel || `Sesi #${d2.sessionId ?? "-"}`,
+            versi: `v${d2.panelVersion ?? 1}`,
+            status_data: badge,
+            order_status: `${d2.orderStatus} (${rekapText})`,
+            tema_id: tid,
+            tema_nama: d2.themeNames?.[tid] || tid,
+            stiker: val === null || val === undefined ? null : val,
+            kritis: d2.criticalIds.includes(tid) ? "Ya" : "Tidak",
+            top3: top3Text,
+            runoffs: runoffsText,
+            final_status: d2.finalStatus,
+            final_votes: fvText,
+            final_leaders: leadersText,
+            alasan: d2.finalStatus !== "BELUM_ADA" ? d2.alasanPilihanAkhir || "" : "",
+          });
+        }
+      }
+    }
+    styleMinimalHeader(wsD2);
+  }
 
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);

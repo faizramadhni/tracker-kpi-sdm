@@ -10,6 +10,9 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import mysql from "mysql2/promise";
+import { ujiApiD2, cekMysqlD2 } from "../tests/d2-ci/uji-api-d2.mjs";
+import { periksaD2 } from "../tests/d2-ci/gerbang-d2.mjs";
+import { cekSkema, siapkanKosong, rekamRiwayat, pilihAkun, catatTahap } from "../tests/d2-ci/bukti-d2.mjs";
 
 const require = createRequire(import.meta.url);
 const Module = require("node:module");
@@ -62,6 +65,42 @@ async function assertRequiredSchemaColumns(pool, dbName) {
     fgd_system1_findings: ["id", "run_id", "aspect_code", "theme_label"],
     fgd_system2_verifications: ["id", "run_id", "verification_status"],
     fgd_native_review_logs: ["id", "run_id", "reviewer_id", "action"],
+    fgd_d2_panel_versions: [
+      "id",
+      "session_id",
+      "panel_version",
+      "is_simulation",
+      "participants",
+      "counts_checked_twice",
+      "d1_cards_json",
+      "panel_themes_json",
+      "runoffs_json",
+      "final_votes_json",
+      "notes_json",
+      "order_status",
+      "can_confirm_order",
+      "top3_json",
+      "final_status",
+      "final_leaders_json",
+      "stickers_json",
+      "critical_ids_json",
+      "runoff_trace_json",
+      "issues_json",
+      "review_status",
+      "ratification_status",
+      "is_active_version",
+      "revision_reason",
+      "created_by_id",
+      "created_by_name",
+      "created_by_role",
+      "confirmed_by_id",
+      "confirmed_by_name",
+      "confirmed_at",
+      "ratified_by_id",
+      "ratified_by_name",
+      "ratified_at",
+      "created_at",
+    ],
     survey_item_aggregates: ["id", "period_key", "round", "unit_id", "q_code", "dimension", "valid_n", "total_respondents", "avg_score", "satisfied_pct", "scope_key"],
   };
 
@@ -124,7 +163,17 @@ async function loginCookie(baseUrl, username, password) {
 
 async function main() {
   assertIsolatedTestEnv();
-  const candidateSha = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+  const commit = execSync("git rev-parse HEAD", {encoding:"utf8"}).trim();
+  const hosted = process.env.GITHUB_ACTIONS === "true";
+  if (hosted) {
+    assert.equal(process.env.GITHUB_SHA, commit, "HEAD berbeda dari commit GitHub Actions");
+    assert.equal(process.env.GITHUB_REF, "refs/heads/uji/fgd-integrasi");
+  }
+  const run = hosted ? process.env.GITHUB_RUN_ID + "-" + process.env.GITHUB_RUN_ATTEMPT : "0-1";
+  const d2 = {commit,run,source:"MYSQL8_HTTP_PLAYWRIGHT",environment:hosted?"actions":"isolated-local",
+    mysqlChecks:[],status:"NOT TESTED",...Object.fromEntries(["fresh","upgrade","http","browser","exports"].map(k=>[k,{status:"NOT TESTED"}]))};
+  const counts = {fresh:0,upgrade:0};
+  const candidateSha = commit.slice(0, 7);
   const baselineSha = execSync(`git rev-parse --short ${BASELINE_REF}`, { encoding: "utf8" }).trim();
   const outDist = path.join(os.tmpdir(), "tracker-test-dist");
   const upgradeDb = `${MYSQL_DB}_upgrade`;
@@ -142,7 +191,20 @@ async function main() {
     },
     roleMatrix: {},
     repetitionCheck: {},
+    d2,
   };
+  summary.parts.fgdD2Live="NOT TESTED";
+  const flushD2=()=>{
+    fs.writeFileSync("d2-live.json",JSON.stringify(d2,null,2));
+    fs.writeFileSync("ci-integration-summary.json",JSON.stringify(summary,null,2));
+  };
+  flushD2();
+  // Modul penghubung dari repositori. Tanpa ekspor dan browser, jangan mulai menulis ke DB.
+  const { verifikasiEkspor, ujiBrowser } = await import("../tests/d2-ci/adapter-aplikasi.mjs");
+  assert.equal(typeof verifikasiEkspor,"function");
+  assert.equal(typeof ujiBrowser,"function");
+  d2.fresh.status="FAIL";
+  flushD2();
 
   // --- PART 1: Empty MySQL 8 True Double-Init + Native S1/S2 Persistence + Idempotency + Single Active ---
   const conn = await mysql.createConnection({
@@ -150,11 +212,11 @@ async function main() {
     port: MYSQL_PORT,
     user: MYSQL_USER,
     password: MYSQL_PASSWORD,
-    multipleStatements: true,
+    multipleStatements: false,
   });
   try {
-    await conn.query(`DROP DATABASE IF EXISTS \`${MYSQL_DB}\`; CREATE DATABASE \`${MYSQL_DB}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
-    await conn.query(`DROP DATABASE IF EXISTS \`${upgradeDb}\`; CREATE DATABASE \`${upgradeDb}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
+    await siapkanKosong(conn,MYSQL_DB);
+    await siapkanKosong(conn,upgradeDb);
   } finally {
     await conn.end();
   }
@@ -168,9 +230,11 @@ async function main() {
   const authMod = require(path.join(outDist, "src", "lib", "auth-utils.js"));
 
   // True 2x initialization (clear cached promise before second call so schema+seed truly re-execute)
-  await dbMod.getDb();
-  global.__kpiDbInitPromise = undefined;
-  await dbMod.getDb();
+  for (let i=0; i<2; ++i) {
+    if(i) global.__kpiDbInitPromise = undefined;
+    await dbMod.getDb();
+    counts.fresh++;
+  }
 
   const flagRow = await dbMod.queryOne("SELECT value FROM system_settings WHERE `key` = 'ai_two_layer_enabled'");
   assert.equal(String(flagRow?.value ?? "0"), "0", "ai_two_layer_enabled harus tetap 0");
@@ -182,11 +246,18 @@ async function main() {
   let groupFId;
   try {
     await assertRequiredSchemaColumns(pool, MYSQL_DB);
+    d2.fresh=await cekSkema(pool,MYSQL_DB,counts.fresh);
+    flushD2();
 
     const [groups] = await pool.query("SELECT id, code, name FROM fgd_job_groups ORDER BY id ASC");
     assert.ok(groups.length >= 2, "fgd_job_groups harus terisi dari seed");
-    const groupG = groups.find((g) => String(g.code).toUpperCase().includes("G")) || groups[0];
-    const groupF = groups.find((g) => String(g.code).toUpperCase().includes("F")) || groups[1] || groups[0];
+    const groupByCode = (code) => {
+      const found = groups.filter((g) => String(g.code).trim().toUpperCase() === code);
+      assert.equal(found.length, 1, "Periksa kode grup pada seed untuk Level " + code);
+      return found[0];
+    };
+    const groupG = groupByCode("G");
+    const groupF = groupByCode("F");
     groupGId = Number(groupG.id);
     groupFId = Number(groupF.id);
 
@@ -268,6 +339,7 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     NODE_PATH: path.join(process.cwd(), "node_modules"),
   };
   const upPool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: upgradeDb });
+  d2.upgrade.status="FAIL"; flushD2();
   try {
     const nmLink = path.join(baselineDir, "node_modules");
     if (!fs.existsSync(nmLink)) {
@@ -316,11 +388,15 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
        VALUES (601, 501, 'Tema Historis 5cfc133', 'Kutipan historis aman.', 'Benefit & Kompensasi')`
     );
 
-    // Migrate upgradeDb twice with CURRENT code (explicitly clearing __kpiDbInitPromise between calls)
+    const beforeD2 = await rekamRiwayat(upPool);
+    assert.ok(beforeD2.length>0);
+    for (let i=0;i<2;++i) {
     execSync(
-      `node -r "${preloadPath}" -e "const db = require('${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}'); (async () => { await db.getDb(); global.__kpiDbInitPromise = undefined; await db.getDb(); process.exit(0); })()"`,
+      `node -r "${preloadPath}" -e "const db = require('${path.join(outDist, "src", "lib", "db.js").replace(/\\/g, "/")}'); (async () => { await db.getDb(); process.exit(0); })()"`,
       { stdio: "inherit", env: { ...childEnv, MYSQL_DATABASE: upgradeDb, AT_ALIAS_SRC_DIR: path.join(process.cwd(), "src") } }
     );
+      counts.upgrade++;
+    }
 
     await assertRequiredSchemaColumns(upPool, upgradeDb);
     const [histRows] = await upPool.query("SELECT theme_category FROM fgd_qualitative_themes WHERE id = 601");
@@ -328,10 +404,16 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     assert.equal(histRows[0].theme_category, "Tema Historis 5cfc133");
     const [flagRows] = await upPool.query("SELECT value FROM system_settings WHERE `key` = 'ai_two_layer_enabled'");
     assert.equal(String(flagRows[0]?.value ?? "0"), "0", "ai_two_layer_enabled harus tetap 0 setelah upgrade");
+    const afterD2 = await rekamRiwayat(upPool);
+    assert.ok(JSON.stringify(beforeD2)===JSON.stringify(afterD2),"Riwayat uji upgrade berubah");
+    d2.upgrade={...await cekSkema(upPool,upgradeDb,counts.upgrade),baseline:baselineSha,
+      historyBefore:beforeD2.length,historyAfter:afterD2.length,historyIntact:true};
     summary.parts.upgradeFrom5cfc133 = "PASS";
+    flushD2();
   } catch (err) {
     console.error("PART_2_UPGRADE_ERROR:", err?.message || err);
     summary.parts.upgradeFrom5cfc133 = "FAIL";
+    d2.upgrade.status="FAIL"; flushD2();
   } finally {
     await upPool.end();
     fs.rmSync(baselineDir, { recursive: true, force: true });
@@ -340,7 +422,6 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
   // --- PART 3: Live Next.js Server + HTTP 6 Roles + Repetition Scenarios ---
   const testPassHash = authMod.hashPassword("UjiSintetis#2026");
   const srvPool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: MYSQL_DB });
-  try {
     const roles = [
       ["u_super", "SUPER_ADMIN"],
       ["u_admin", "ADMIN"],
@@ -349,6 +430,7 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
       ["u_pimp", "PIMPINAN"],
       ["u_visit", "VISITOR"],
     ];
+  try {
     for (const [uname, role] of roles) {
       await srvPool.query(
         "INSERT INTO users (username, name, role, job_title, password_hash, is_active) VALUES (?, ?, ?, 'Pegawai Uji', ?, 1) ON DUPLICATE KEY UPDATE role=VALUES(role), password_hash=VALUES(password_hash), is_active=1",
@@ -382,14 +464,7 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     assert.equal(unauth.status, 401, "Permintaan tanpa login harus 401");
 
     const cookies = {};
-    for (const [uname, role] of [
-      ["u_super", "SUPER_ADMIN"],
-      ["u_admin", "ADMIN"],
-      ["u_koor", "KOORDINATOR"],
-      ["u_staf", "STAF_SDM"],
-      ["u_pimp", "PIMPINAN"],
-      ["u_visit", "VISITOR"],
-    ]) {
+    for (const [uname, role] of roles) {
       cookies[role] = await loginCookie(baseUrl, uname, "UjiSintetis#2026");
     }
 
@@ -567,8 +642,7 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     const b14Db = `${MYSQL_DB}_b14`;
     const b14RootPool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD });
     try {
-      await b14RootPool.query(`DROP DATABASE IF EXISTS \`${b14Db}\``);
-      await b14RootPool.query(`CREATE DATABASE \`${b14Db}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+      await siapkanKosong(b14RootPool,b14Db);
       await b14RootPool.query(
         `CREATE TABLE \`${b14Db}\`.survey_item_aggregates (
           id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -603,6 +677,114 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     }
 
     summary.parts.q1q25BackfillAndMigration = "PASS";
+
+    // 9) FGD D1/D2 Live MySQL + HTTP 6-Role Integration (uji-api-d2.mjs)
+    const d2Pool = await mysql.createPool({ host: MYSQL_HOST, port: MYSQL_PORT, user: MYSQL_USER, password: MYSQL_PASSWORD, database: MYSQL_DB });
+    try {
+      const [[grp]] = await d2Pool.query("SELECT id FROM fgd_job_groups WHERE id = ?",[groupFId]);
+      assert.ok(grp?.id,"Kelompok F wajib tersedia untuk sesi uji");
+      const mkSess = async (code, isSim) => {
+        const [r] = await d2Pool.query(
+          `INSERT INTO fgd_sessions (group_id, plan_code, session_date, session_time, location, facilitator, notetaker, participant_count, status, is_simulation)
+           VALUES (?, ?, '2026-12-20', '09:00', 'Ruang Uji CI', 'Fasilitator CI', 'Notulen CI', 10, 'Selesai', ?)`,
+          [grp.id, code, isSim ? 1 : 0]
+        );
+        return Number(r.insertId);
+      };
+      // Only the newly created, ephemeral CI database is eligible for this setup.
+      if (hosted) {
+        assert.equal(MYSQL_DB,"tracker_kpi_ci");
+        const [[env]] = await d2Pool.query("SELECT DATABASE() AS dbname");
+        assert.equal(env.dbname,MYSQL_DB);
+        await d2Pool.query("INSERT INTO system_settings (`key`, `value`) VALUES ('fgd_data_mode','REAL') ON DUPLICATE KEY UPDATE `value`='REAL'");
+      }
+      const normalSid = await mkSess("D2-CI-NORM", false);
+      const simSid = await mkSess("D2-CI-SIM", true);
+      const excludedSid = await mkSess("D2-CI-EXCL", false);
+      const unassignedSid = await mkSess("D2-CI-UNAS", false);
+
+      const uidByRole=await pilihAkun(d2Pool,roles,cookies);
+
+      for (const r of ["KOORDINATOR", "STAF_SDM"]) {
+        const uid = uidByRole.get(r);
+        if (uid) {
+          await d2Pool.query(
+            "INSERT INTO fgd_session_access (session_id, user_id, role_in_session) VALUES (?, ?, ?)",
+            [normalSid, uid, r==="KOORDINATOR"?"FASILITATOR":"NOTULEN"]
+          );
+          await d2Pool.query(
+            "INSERT INTO fgd_session_access (session_id, user_id, role_in_session) VALUES (?, ?, ?)",
+            [excludedSid, uid, r==="KOORDINATOR"?"FASILITATOR":"NOTULEN"]
+          );
+        }
+      }
+      for (const [, uid] of uidByRole.entries()) {
+        await d2Pool.query(
+          "INSERT INTO fgd_session_exclusions (session_id, user_id, reason) VALUES (?, ?, 'Uji pengecualian CI D2')",
+          [excludedSid, uid]
+        );
+      }
+
+      const d2Cookies = cookies;
+
+      const d2Request = async ({ role, method, path: reqPath, body }) => {
+        const headers = role
+          ? method === "GET"
+            ? { Cookie: d2Cookies[role] }
+            : postHdr(d2Cookies[role])
+          : method === "GET"
+          ? {}
+          : { "Content-Type": "application/json", Origin: baseUrl };
+        const res = await fetch(`${baseUrl}${reqPath}`, {
+          method,
+          headers,
+          redirect: "manual",
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
+        let json = null;
+        try { json = await res.json(); } catch { json = null; }
+        return { status: res.status, body: json };
+      };
+
+      d2.http.status="FAIL"; flushD2();
+      const d2Http = await ujiApiD2({
+        scope: "MYSQL8_CI_EPHEMERAL",
+        request: d2Request,
+        sessions: {
+          normal: normalSid,
+          simulation: simSid,
+          excluded: excludedSid,
+          unassigned: unassignedSid,
+        },
+        assignedRead: { KOORDINATOR: 200, STAF_SDM: 200 },
+        checkpoint: async (state) => {
+          d2.mysqlChecks.push(await cekMysqlD2(d2Pool, state));
+          if(state.step==="draftV2") {
+            await catatTahap(d2,"exports",()=>verifikasiEkspor({baseUrl,sessionId:normalSid,
+              cookies,request:d2Request,pool:d2Pool,excludedSid,simSid,unassignedSid}),flushD2);
+          }
+        },
+      });
+      d2.http={...d2Http,status:"PASS"};
+      flushD2();
+      const browserSid=await mkSess("D2-CI-UI",false);
+      await catatTahap(d2,"browser",()=>ujiBrowser({baseUrl,sessionId:browserSid,
+        otherSessionId:normalSid,pool:d2Pool,roles}),flushD2);
+      assert.equal(summary.parts.upgradeFrom5cfc133,"PASS");
+      for(const k of ["mysqlEmpty","nativePersistence","idempotencyAndVersioning","q1q25BackfillAndMigration","httpSixRoles"])
+        assert.equal(summary.parts[k],"PASS",k+" tidak lulus");
+      periksaD2(d2,commit,run);
+      d2.status="PASS";
+      summary.parts.fgdD2Live="PASS";
+      flushD2();
+    } catch (e) {
+      d2.status="FAIL"; summary.parts.fgdD2Live="FAIL"; flushD2();
+      throw e;
+    } finally {
+      await d2Pool.end();
+    }
+  } catch(e) {
+    d2.status="FAIL"; flushD2(); throw e;
   } finally {
     serverProc.kill("SIGKILL");
   }

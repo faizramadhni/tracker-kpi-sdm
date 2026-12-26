@@ -624,6 +624,81 @@ export function renderPdfReport(
     b.addLabeledField("Catatan Pemeriksa", f.section8LimitationsAppendices.reviewTrail.singleAdminNote);
   }
 
+  // 8b. Panel D2 & Voting Peserta (terpisah dari peringkat analitis AI)
+  b.addSectionHeading("Panel D2 & Voting Peserta");
+  const d2List = f.d2Sessions ?? [];
+  if (d2List.length === 0) {
+    b.addParagraph("Prioritas peserta belum tercatat");
+  } else {
+    for (const d2 of d2List) {
+      const nameOf = (tid: string) => d2.themeNames?.[tid] ? `${d2.themeNames[tid]} (${tid})` : tid;
+      const badge = d2.simulation
+        ? d2.ratificationStatus === "RATIFIED"
+          ? "SIMULASI"
+          : "SIMULASI • DRAF"
+        : d2.ratificationStatus === "RATIFIED"
+        ? "DISAHKAN"
+        : "DRAF";
+      b.addSubHeading(
+        `${d2.sessionLabel || `Sesi #${d2.sessionId ?? "-"}`} — v${d2.panelVersion ?? 1} [${badge}]`
+      );
+      b.addLabeledField("Status Urutan Stiker", `${d2.orderStatus} (Peserta: ${d2.participants}, Cek 2x: ${d2.countsCheckedTwice ? "Ya" : "Tidak"})`);
+      const recordedVals = Object.values(d2.stickers).filter((v): v is number => typeof v === "number");
+      const recordedSum = recordedVals.reduce((a, b) => a + b, 0);
+      const unrecordedCount = Object.values(d2.stickers).filter((v) => v === null || v === undefined).length;
+      const stickerSummary =
+        unrecordedCount > 0
+          ? `${recordedSum}/${d2.expectedTotalStickers} tercatat (${Math.max(0, d2.expectedTotalStickers - recordedSum)} belum tercatat; ${unrecordedCount} tema kosong)`
+          : `${d2.actualTotalStickers ?? recordedSum}/${d2.expectedTotalStickers}`;
+      b.addLabeledField("Rekap Stiker", stickerSummary);
+      const stickerRows = Object.entries(d2.stickers).map(([tid, val]) => [
+        nameOf(tid),
+        val === null || val === undefined ? "—" : String(val),
+        d2.criticalIds.includes(tid) ? "Ya" : "Tidak",
+      ]);
+      if (stickerRows.length > 0) {
+        b.addTable(
+          [
+            { header: "Tema (ID)", width: 253.54 },
+            { header: "Stiker", width: 100, align: "center" },
+            { header: "Jalur Kritis", width: 100, align: "center" },
+          ],
+          stickerRows
+        );
+      }
+      if (d2.runoffTrace && d2.runoffTrace.length > 0) {
+        const runoffText = d2.runoffTrace
+          .map((rt) => `Putaran ${rt.roundIndex + 1}: ` + Object.entries(rt.votes).map(([k, v]) => `${nameOf(k)}=${v}`).join(", "))
+          .join(" | ");
+        b.addLabeledField("Putaran Pemilihan Ulang", runoffText);
+      }
+      if (d2.top3.length > 0) {
+        b.addLabeledField(
+          "Urutan Pendalaman (17/10/8 menit)",
+          d2.top3.map((tid, i) => `${i + 1}. ${nameOf(tid)}`).join(" → ")
+        );
+      }
+      if (d2.finalVotes) {
+        const fvText = Object.entries(d2.finalVotes).map(([k, v]) => `${nameOf(k)}: ${v}`).join(" | ");
+        b.addLabeledField("Rekap Pilihan Akhir", `${fvText} (Status: ${d2.finalStatus})`);
+      } else {
+        b.addLabeledField("Rekap Pilihan Akhir", `Status: ${d2.finalStatus}`);
+      }
+      if (d2.finalLeaders.length > 0) {
+        b.addLabeledField(
+          d2.finalStatus === "SERI" ? "Pemenang Seri Pilihan Akhir" : "Pemenang Pilihan Akhir",
+          d2.finalLeaders.map((tid) => nameOf(tid)).join(" & ")
+        );
+      }
+      if (d2.alasanPilihanAkhir && d2.finalStatus !== "BELUM_ADA") {
+        b.addLabeledField("Alasan Pilihan Akhir", d2.alasanPilihanAkhir);
+      }
+      if (d2.keberatan) {
+        b.addLabeledField("Keberatan / Pendapat Berbeda", d2.keberatan);
+      }
+    }
+  }
+
   b.finalizeHeadersFooters();
   return Buffer.from(b.doc.output("arraybuffer"));
 }

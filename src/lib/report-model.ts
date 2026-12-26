@@ -248,6 +248,39 @@ export interface ReportModelInput {
   teamObservationsSummary?: RawTeamObservationSummaryInput[];
   reviewTrail?: RawReviewTrailInput | null;
   isTestBranch?: boolean;
+  /** Optional additive D2 panel session summaries from fgd-d2-panel evaluator. */
+  d2Sessions?: D2ReportSessionSummary[];
+}
+
+export interface D2ReportSessionSummary {
+  sessionId: number | string | null;
+  sessionLabel?: string;
+  panelVersion: number | null;
+  simulation: boolean;
+  participants: number;
+  countsCheckedTwice?: boolean;
+  orderStatus: string;
+  canConfirmOrder: boolean;
+  top3: string[];
+  finalStatus: string;
+  finalLeaders: string[];
+  finalVotes: Record<string, number> | null;
+  stickers: Record<string, number | null>;
+  themeNames?: Record<string, string>;
+  runoffTrace?: Array<{
+    roundIndex: number;
+    tiedIds: string[];
+    votes: Record<string, number>;
+    valid: boolean;
+    reason?: string;
+  }>;
+  criticalIds: string[];
+  expectedTotalStickers: number;
+  actualTotalStickers: number | null;
+  alasanPilihanAkhir?: string;
+  keberatan?: string;
+  reviewStatus?: string;
+  ratificationStatus?: string;
 }
 
 export interface TraceabilityMeta {
@@ -517,6 +550,7 @@ export interface FgdReportThemeDetail {
 export interface FgdReportModel {
   title: string;
   rankingV3?: RankingV3Result;
+  d2Sessions?: D2ReportSessionSummary[];
   rejectedHistory?: Array<{ themeName: string; aspek: string; status: "DITOLAK" }>;
   section1Summary: {
     sessionCoverageText: string;
@@ -891,14 +925,17 @@ export function buildReportModel(input: ReportModelInput): ReportModel {
   });
   const satisfiedOfficialCount = kpiSummary.satisfiedCount;
 
-  const officialN = complete25N ?? overallRow?.respondent_count ?? (totalRespondentsN > 0 ? totalRespondentsN : null);
+  const officialN =
+    kpiSummary.totalRespondents ??
+    overallRow?.respondent_count ??
+    (totalRespondentsN > 0 ? totalRespondentsN : null);
   // PENTING: Tidak pernah fallback ke rata-rata 6 dimensi
   const officialSatisfiedPct = kpiSummary.satisfiedPct;
 
   const activePop = input.activeEmployeesCount;
   const lowerBoundPct = kpiSummary.lowerBoundPct;
 
-  const validResponseBasis = complete25N ?? (totalRespondentsN > 0 ? totalRespondentsN : null);
+  const validResponseBasis = officialN;
   const validResponseRatePct =
     validResponseBasis !== null && activePop && activePop > 0
       ? Number(((validResponseBasis / activePop) * 100).toFixed(1))
@@ -1701,9 +1738,19 @@ const SIX_ASPECTS = [
   "Komitmen & Nilai",
 ] as const;
 
+const ASPECT_CODE_TO_SIX_ASPECT: Record<string, string> = {
+  o: "Organisasi",
+  p: "Pekerjaan",
+  k: "Pengembangan Diri & Karir",
+  l: "Lingkungan Kerja",
+  b: "Benefit & Kompensasi",
+  n: "Komitmen & Nilai",
+};
+
 function matchSixAspect(rawAspect: string | null | undefined): string | null {
   const val = String(rawAspect || "").trim().toLowerCase();
   if (!val) return null;
+  if (ASPECT_CODE_TO_SIX_ASPECT[val]) return ASPECT_CODE_TO_SIX_ASPECT[val];
   for (const aspect of SIX_ASPECTS) {
     if (val === aspect.toLowerCase() || val.includes(aspect.toLowerCase())) {
       return aspect;
@@ -1914,11 +1961,11 @@ function buildFgdReportSection(params: {
     });
     return {
       aspek: aspectName,
-      nDisplay: dim ? formatNumberId(dim.n, 0) : "belum tersedia",
+      nDisplay: dim && !dim.suppressed ? formatNumberId(dim.n, 0) : "belum tersedia",
       satisfiedPctDisplay:
-        dim && dim.satisfiedPct !== null ? formatPctId(dim.satisfiedPct, 1) : "belum tersedia",
+        dim && !dim.suppressed && dim.satisfiedPct !== null ? formatPctId(dim.satisfiedPct) : "belum tersedia",
       avgScoreDisplay:
-        dim && dim.avgScoreScale5 !== null ? formatNumberId(dim.avgScoreScale5, 2) : "belum tersedia",
+        dim && !dim.suppressed && dim.avgScoreScale5 !== null ? formatNumberId(dim.avgScoreScale5, 2) : "belum tersedia",
     };
   });
 
@@ -1943,14 +1990,47 @@ function buildFgdReportSection(params: {
   const untestable: Array<{ themeName: string; aspek: string; bukti: string }> = [];
   let unassessedCount = 0;
 
+  const { minCellN: effectiveMinN } = resolveMinCellN(input.settings?.min_respondent_threshold);
+  const isPlaceholderEvidence = (s: string) =>
+    /^(?:belum\s+tersedia|belum\s+ditetapkan|-|n\/a|null|undefined)$/i.test(s.trim());
+
   for (const t of eligibleThemes) {
     const st = normalizeTriangulationStatus(t.status_triangulasi);
     const aspek = t.mapped_aspect || t.csi_dimension || "belum tersedia";
-    const bukti = t.bukti_triangulasi?.trim() || "belum tersedia";
-    if (st === "DIDUKUNG_DATA") aligned.push({ themeName: t.theme_category, aspek, bukti });
-    else if (st === "BELUM_DIDUKUNG") notAligned.push({ themeName: t.theme_category, aspek, bukti });
-    else if (st === "BELUM_DAPAT_DIUJI") untestable.push({ themeName: t.theme_category, aspek, bukti });
-    else unassessedCount += 1;
+    const rawBukti = t.bukti_triangulasi?.trim() || "";
+    let bukti = isPlaceholderEvidence(rawBukti) ? "" : rawBukti;
+    if (!bukti && st === "DIDUKUNG_DATA") {
+      const matchedAspectName = matchSixAspect(aspek);
+      const dim = matchedAspectName
+        ? params.dimensionsTable.find((d) => {
+            const dl = d.dimension.toLowerCase();
+            const al = matchedAspectName.toLowerCase();
+            return dl === al || dl.includes(al) || al.includes(dl);
+          })
+        : undefined;
+      if (dim && !dim.suppressed && dim.n >= effectiveMinN && dim.avgScoreScale5 !== null) {
+        bukti = `${dim.dimension}: N=${formatNumberId(dim.n, 0)}, skor=${formatNumberId(dim.avgScoreScale5, 2)}/5${
+          dim.satisfiedPct !== null ? `, puas=${formatPctId(dim.satisfiedPct)}` : ""
+        } (agregat Yayasan; pembanding tersedia, tidak membatalkan konteks unit/level).`;
+      }
+    }
+    if (st === "DIDUKUNG_DATA") {
+      if (bukti) {
+        aligned.push({ themeName: t.theme_category, aspek, bukti });
+      } else {
+        untestable.push({
+          themeName: t.theme_category,
+          aspek,
+          bukti: "Pembanding belum dapat dinilai (agregat atau bukti survei belum tersedia).",
+        });
+      }
+    } else if (st === "BELUM_DIDUKUNG") {
+      notAligned.push({ themeName: t.theme_category, aspek, bukti: bukti || "belum tersedia" });
+    } else if (st === "BELUM_DAPAT_DIUJI") {
+      untestable.push({ themeName: t.theme_category, aspek, bukti: bukti || "belum tersedia" });
+    } else {
+      unassessedCount += 1;
+    }
   }
 
   // Section 6: Observasi Tim SDM
@@ -2019,6 +2099,7 @@ function buildFgdReportSection(params: {
   return {
     title: "Laporan Hasil FGD Kepuasan Kerja - Pendalaman Survei Putaran 1",
     rankingV3,
+    d2Sessions: input.d2Sessions ?? [],
     rejectedHistory: !isFinal ? rejectedHistory : [],
     section1Summary: {
       sessionCoverageText: `${input.sessions.length} dari ${Math.max(params.plannedTotal, input.sessions.length)} sesi terencana`,

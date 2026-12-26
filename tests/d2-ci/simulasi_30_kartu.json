@@ -1,0 +1,285 @@
+{
+  "id": "C_PILIHAN_AKHIR",
+  "sessionId": 9710,
+  "panelVersion": 1,
+  "simulation": true,
+  "participants": 10,
+  "panel": [
+    {
+      "id": "T01",
+      "name": "Jadwal layanan",
+      "aspect": "P",
+      "stickers": 9,
+      "record": "RECORDED_VALUE",
+      "manualCritical": false
+    },
+    {
+      "id": "T02",
+      "name": "Akses pelatihan",
+      "aspect": "K",
+      "stickers": 7,
+      "record": "RECORDED_VALUE",
+      "manualCritical": false
+    },
+    {
+      "id": "T03",
+      "name": "Tunjangan",
+      "aspect": "B",
+      "stickers": 5,
+      "record": "RECORDED_VALUE",
+      "manualCritical": false
+    },
+    {
+      "id": "T04",
+      "name": "Fasilitas",
+      "aspect": "L",
+      "stickers": 5,
+      "record": "RECORDED_VALUE",
+      "manualCritical": false
+    },
+    {
+      "id": "T05",
+      "name": "Informasi kebijakan",
+      "aspect": "O",
+      "stickers": 3,
+      "record": "RECORDED_VALUE",
+      "manualCritical": false
+    },
+    {
+      "id": "T06",
+      "name": "Akses luar",
+      "aspect": "X",
+      "stickers": 1,
+      "record": "RECORDED_VALUE",
+      "manualCritical": false
+    }
+  ],
+  "countsCheckedTwice": true,
+  "runoffs": [
+    {
+      "T03": 6,
+      "T04": 4
+    }
+  ],
+  "finalVotes": {
+    "T01": 3,
+    "T02": 5,
+    "T03": 2
+  },
+  "purpose": "Sesi sintetis 10 peserta. Gunakan sebagai masukan pengujian. Sesuaikan nama kolom melalui adapter, tanpa mengubah isi ataupun mengirim ke produksi.",
+  "d1Cards": [
+    {
+      "cardNo": 1,
+      "color": "HIJAU",
+      "text": "Jadwal piket pagi sudah ditempel sebelum hari Senin.",
+      "themeId": "T01"
+    },
+    {
+      "cardNo": 2,
+      "color": "HIJAU",
+      "text": "Rekan yang ikut pelatihan membagikan bahan praktik.",
+      "themeId": "T02"
+    },
+    {
+      "cardNo": 3,
+      "color": "HIJAU",
+      "text": "Loket kedua sudah bisa dipakai saat antrean panjang.",
+      "themeId": "T04"
+    },
+    {
+      "cardNo": 4,
+      "color": "HIJAU",
+      "text": "Tunjangan rutin masuk sesuai tanggal.",
+      "themeId": "T03"
+    },
+    {
+      "cardNo": 5,
+      "color": "HIJAU",
+      "text": "Perubahan jadwal pembayaran sekarang dibagikan tertulis.",
+      "themeId": "T05"
+    },
+    {
+      "cardNo": 6,
+      "color": "HIJAU",
+      "text": "Kalau ada yang izin, petugas pengganti biasanya cepat datang.",
+      "themeId": "T01"
+    },
+    {
+      "cardNo": 7,
+      "color": "HIJAU",
+      "text": "Kipas di ruang tunggu sudah menyala lagi.",
+      "themeId": "T04"
+    },
+    {
+      "cardNo": 8,
+      "color": "HIJAU",
+      "text": "Contoh formulir dari kelas praktik membantu pekerjaan saya.",
+      "themeId": "T02"
+    },
+    {
+      "cardNo": 9,
+      "color": "HIJAU",
+      "text": "Petugas di gerbang membantu menyeberangkan anak.",
+      "themeId": "T06"
+    },
+    {
+      "cardNo": 10,
+      "color": "HIJAU",
+      "text": "Ringkasan edaran satu halaman mudah dipahami.",
+      "themeId": "T05"
+    },
+    {
+      "cardNo": 11,
+      "color": "KUNING",
+      "text": "Waktu pelatihan bersamaan dengan jam layanan orang tua.",
+      "themeId": "T02"
+    },
+    {
+      "cardNo": 12,
+      "color": "KUNING",
+      "text": "Pergantian piket mendadak belum masuk ke daftar jaga.",
+      "themeId": "T01"
+    },
+    {
+      "cardNo": 13,
+      "color": "KUNING",
+      "text": "Perhitungan tunjangan saat menggantikan tugas belum jelas.",
+      "themeId": "T03"
+    },
+    {
+      "cardNo": 14,
+      "color": "KUNING",
+      "text": "Kursi tunggu kurang ketika jadwal pembagian rapor.",
+      "themeId": "T04"
+    },
+    {
+      "cardNo": 15,
+      "color": "KUNING",
+      "text": "Dua versi petunjuk masih beredar dalam grup.",
+      "themeId": "T05"
+    },
+    {
+      "cardNo": 16,
+      "color": "KUNING",
+      "text": "Ketika hujan, jalur pejalan kaki di luar pagar tergenang.",
+      "themeId": "T06"
+    },
+    {
+      "cardNo": 17,
+      "color": "KUNING",
+      "text": "Ada yang belum pernah mendapat kesempatan praktik.",
+      "themeId": "T02"
+    },
+    {
+      "cardNo": 18,
+      "color": "KUNING",
+      "text": "Sesudah istirahat petugas di dua loket sering datang bersamaan dan terlambat.",
+      "themeId": "T01"
+    },
+    {
+      "cardNo": 19,
+      "color": "KUNING",
+      "text": "Tugas tambahan kadang belum tercantum di rincian tunjangan.",
+      "themeId": "T03"
+    },
+    {
+      "cardNo": 20,
+      "color": "KUNING",
+      "text": "Tulisan pada nomor antrean sulit dibaca dari belakang.",
+      "themeId": "T04"
+    },
+    {
+      "cardNo": 21,
+      "color": "BIRU",
+      "text": "Buat jadwal cadangan per pekan untuk pergantian piket.",
+      "themeId": "T01"
+    },
+    {
+      "cardNo": 22,
+      "color": "BIRU",
+      "text": "Buka kelas praktik dalam dua gelombang.",
+      "themeId": "T02"
+    },
+    {
+      "cardNo": 23,
+      "color": "BIRU",
+      "text": "Sertakan contoh perhitungan tunjangan pengganti.",
+      "themeId": "T03"
+    },
+    {
+      "cardNo": 24,
+      "color": "BIRU",
+      "text": "Tambahkan beberapa kursi lipat di ruang tunggu.",
+      "themeId": "T04"
+    },
+    {
+      "cardNo": 25,
+      "color": "BIRU",
+      "text": "Tandai edaran terbaru dengan tanggal berlakunya.",
+      "themeId": "T05"
+    },
+    {
+      "cardNo": 26,
+      "color": "BIRU",
+      "text": "Koordinasikan jalur aman saat hujan dengan petugas setempat.",
+      "themeId": "T06"
+    },
+    {
+      "cardNo": 27,
+      "color": "BIRU",
+      "text": "Sediakan giliran praktik bagi yang menjaga loket.",
+      "themeId": "T02"
+    },
+    {
+      "cardNo": 28,
+      "color": "BIRU",
+      "text": "Siapkan jeda lima menit untuk serah terima.",
+      "themeId": "T01"
+    },
+    {
+      "cardNo": 29,
+      "color": "BIRU",
+      "text": "Beri satu jalur konfirmasi untuk selisih tunjangan.",
+      "themeId": "T03"
+    },
+    {
+      "cardNo": 30,
+      "color": "BIRU",
+      "text": "Pindahkan papan antrean ke tempat yang lebih tinggi.",
+      "themeId": "T04"
+    }
+  ],
+  "detailByTheme": {
+    "T01": {
+      "situasi": "Pergantian piket belum masuk jadwal.",
+      "dampak": "Loket sempat kosong.",
+      "dugaanPenyebab": "Perubahan belum tercatat saat serah terima.",
+      "usulan": "Jadwal cadangan per pekan.",
+      "kategoriTindakLanjut": "B",
+      "pendapatBerbeda": "Piket pagi dinilai sudah jelas."
+    },
+    "T02": {
+      "situasi": "Pelatihan bersamaan dengan jam layanan.",
+      "dampak": "Sebagian petugas melewatkan praktik.",
+      "dugaanPenyebab": "Hanya ada satu jadwal kelas.",
+      "usulan": "Dua gelombang dengan petugas pengganti.",
+      "kategoriTindakLanjut": "B",
+      "pendapatBerbeda": "Ada yang mengusulkan cukup dengan rekaman."
+    },
+    "T03": {
+      "situasi": "Hitungan tugas pengganti belum dipahami.",
+      "dampak": "Petugas perlu meminta penjelasan ulang.",
+      "dugaanPenyebab": "Contoh hitung belum tersedia.",
+      "usulan": "Jelaskan dasar perhitungan dan jalur konfirmasi.",
+      "kategoriTindakLanjut": "B",
+      "pendapatBerbeda": "Tunjangan rutin tetap tepat waktu."
+    }
+  },
+  "notes": {
+    "alasanPilihanAkhir": "Akses pelatihan berdampak langsung pada kualitas layanan harian.",
+    "keberatan": "Ada usulan untuk mendahulukan pengaturan jadwal.",
+    "konfirmasiRumusanPeserta": true,
+    "catatanFasilitator": "Rumusan tiap tema telah dibaca ulang dan diperiksa.",
+    "catatanKeluarRuang": ""
+  }
+}
