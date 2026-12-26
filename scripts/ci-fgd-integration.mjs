@@ -256,8 +256,8 @@ async function main() {
       assert.equal(found.length, 1, "Periksa kode grup pada seed untuk Level " + code);
       return found[0];
     };
-    const groupG = groupByCode("G");
-    const groupF = groupByCode("F");
+    const groupG = groupByCode("LVL_G");
+    const groupF = groupByCode("LVL_F");
     groupGId = Number(groupG.id);
     groupFId = Number(groupF.id);
 
