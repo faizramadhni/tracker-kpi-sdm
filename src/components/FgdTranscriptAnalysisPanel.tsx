@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { parseTranscriptAnalysisJsonSafe } from "@/lib/fgd-transcript-shape-guard";
 import {
   FileText,
   Upload,
@@ -172,14 +173,9 @@ export default function FgdTranscriptAnalysisPanel({
     visibleTranscripts[0] ||
     null;
 
-  let parsedAnalysis: TranscriptAnalysisData | null = null;
-  if (activeTranscript?.analysis_json) {
-    try {
-      parsedAnalysis = JSON.parse(activeTranscript.analysis_json) as TranscriptAnalysisData;
-    } catch {
-      parsedAnalysis = null;
-    }
-  }
+  const parsedAnalysis = parseTranscriptAnalysisJsonSafe(
+    activeTranscript?.analysis_json
+  ) as TranscriptAnalysisData | null;
 
   async function handleUploadTranscript(e: React.FormEvent) {
     e.preventDefault();
@@ -878,6 +874,12 @@ export default function FgdTranscriptAnalysisPanel({
               )}
             </div>
           </div>
+
+          {activeTranscript && !parsedAnalysis && (
+            <div className="p-4 text-[12px] text-[#92400E] bg-[#FFFBEB] border-t border-[#FDE68A]">
+              Data analisis transkrip belum lengkap atau perlu ditinjau (hasil kata kunci dan kandidat tema tidak tersedia). Sesi lain tetap dapat dipilih.
+            </div>
+          )}
 
           {activeTranscript && parsedAnalysis && (
             <div className="p-5 space-y-4">
