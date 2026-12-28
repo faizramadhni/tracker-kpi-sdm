@@ -1,5 +1,6 @@
 // Penghubung ke tiga fungsi proyek. Impor ini sengaja wajib sebelum persiapan DB.
 import {loginDanPilihSesi,pilihSesi,unduhLaporan} from "./koneksi-proyek.mjs";
+import {tahapD2} from "./navigasi-d2.mjs";
 import {isiPanel,panelAktif,periksaBacaUlang} from "./isi-panel.mjs";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
@@ -79,6 +80,7 @@ export async function ujiBrowser({baseUrl,sessionId,otherSessionId,roles}){
   try{
     const [admin,p]=await open("ADMIN");
     await isiPanel(p);
+    tahapD2(admin,"reload");
     await admin.reload();
     await pilihSesi(admin,sessionId);
     await p.getByText(/Kerja:\s*v1\b/).waitFor();

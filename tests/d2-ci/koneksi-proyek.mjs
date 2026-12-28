@@ -3,6 +3,7 @@
  * Memanfaatkan autentikasi UI, pemilih sesi FgdClient, dan endpoint /api/fgd/report-export yang ada.
  */
 import assert from "node:assert/strict";
+import { pasangJejakD2, tahapD2, pilihSesiD2 } from "./navigasi-d2.mjs";
 
 const TEST_PASSWORD = process.env.CI_SYNTHETIC_PASSWORD || "UjiSintetis#2026";
 
@@ -11,12 +12,14 @@ const TEST_PASSWORD = process.env.CI_SYNTHETIC_PASSWORD || "UjiSintetis#2026";
  */
 export async function loginDanPilihSesi(page, { baseUrl, role, username, sessionId }) {
   assert.ok(baseUrl && username && sessionId, "Parameter loginDanPilihSesi tidak lengkap.");
+  pasangJejakD2(page, { role, sessionId });
   await page.goto(`${baseUrl}/login`, { waitUntil: "networkidle" });
   await page.fill('input[type="text"]', username);
   await page.fill('input[type="password"]', TEST_PASSWORD);
   await page.click('button[type="submit"]');
   await page.waitForURL((u) => !u.pathname.includes("/login"), { timeout: 15000 });
 
+  tahapD2(page, "buka-fgd");
   await page.goto(`${baseUrl}/fgd`, { waitUntil: "networkidle" });
   await pilihSesi(page, sessionId);
   const meRes = await page.request.get(`${baseUrl}/api/auth/me`, { maxRedirects: 0 });
@@ -29,36 +32,8 @@ export async function loginDanPilihSesi(page, { baseUrl, role, username, session
  * 2. Klik tombol sesi di tab Analisis Tema.
  * Jika attemptOnly=true, cukup pemicu klik untuk menguji dialog konfirmasi perubahan belum disimpan.
  */
-export async function pilihSesi(page, sessionId, { attemptOnly = false } = {}) {
-  assert.ok(Number.isSafeInteger(sessionId) && sessionId > 0);
-  const target = page.locator('[data-testid="d2-panel-' + sessionId + '"]');
-  const ready = page.locator('[data-testid="d2-panel-' + sessionId + '"][data-ready="yes"]');
-  const sessionBtn = page.getByTestId("fgd-session-" + sessionId);
-  if (attemptOnly) {
-    await sessionBtn.click({ timeout: 10000 });
-    return;
-  }
-  const analisisTab = page.locator("button", { hasText: /Analisis Tema/i }).first();
-  await analisisTab.waitFor({ state: "visible", timeout: 15000 });
-  // Ensure /api/fgd data finished loading (and ignore transient hydration delays)
-  const loadingIndicator = page.locator("text=/Memuat data FGD/i");
-  if (await loadingIndicator.isVisible().catch(() => false)) {
-    await loadingIndicator.waitFor({ state: "hidden", timeout: 15000 });
-  }
-  await target.or(sessionBtn).first().isVisible().catch(() => false);
-  if (!(await target.isVisible().catch(() => false)) && !(await sessionBtn.isVisible().catch(() => false))) {
-    await analisisTab.click({ timeout: 15000 });
-    await page.locator("text=/Pilih Sesi FGD atau Ringkasan Gabungan/i").first().waitFor({ state: "visible", timeout: 15000 });
-  }
-  if (!(await target.or(sessionBtn).first().isVisible().catch(() => false))) {
-    const visibleIds = await page.locator('[data-testid^="fgd-session-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
-    const bodyText = await page.locator("body").innerText().catch(() => "");
-    throw new Error(
-      `Sesi fgd-session-${sessionId} tidak terlihat pada URL ${page.url()}. Visible: ${JSON.stringify(visibleIds)}. Snippet: ${bodyText.slice(0, 300)}`
-    );
-  }
-  if (!(await target.isVisible().catch(() => false))) await sessionBtn.click();
-  await ready.waitFor({ state: "visible", timeout: 15000 });
+export async function pilihSesi(page, sessionId, options = {}) {
+  return pilihSesiD2(page, sessionId, options);
 }
 
 /**
