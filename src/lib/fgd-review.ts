@@ -15,7 +15,7 @@ type Segment = { segmentSeq:number; text:string; line?:number|null; lineEnd?:num
 type Survey = {
   scopeLevel?:string; dimensionName?:string|null; dimensionN?:number|null;
   dimensionAvgCsiPct?:number|null; suppressed?:boolean;
-  matchedItems?:{qCode:string; validN:number; avgScore:number; suppressed?:boolean}[];
+  matchedItems?:{qCode:string; validN:number; avgScore:number | null; suppressed?:boolean}[];
 };
 export type ReviewInput = {
   source:Identity & {runKey:string; segments:Segment[]};
