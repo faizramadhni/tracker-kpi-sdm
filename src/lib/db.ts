@@ -7,6 +7,7 @@ import {
   FGD_V2_PHASE1_TABLES_DDL,
 } from "./fgd-ai-v2-ddl";
 import { FGD_D2_PANEL_TABLES_DDL } from "./fgd-d2-ddl";
+import { REVIEW_DDL } from "./fgd-review-snapshot";
 
 export type UserRole =
   | "SUPER_ADMIN"
@@ -508,6 +509,7 @@ const SCHEMA_STATEMENTS: string[] = [
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   ...FGD_V2_PHASE1_TABLES_DDL,
+  REVIEW_DDL,
 ];
 
 async function ensureColumn(

@@ -21,6 +21,7 @@ import FgdThemeUnifiedEditorModal, {
 } from "./FgdThemeUnifiedEditorModal";
 import FgdAiTwoLayerPanel from "./FgdAiTwoLayerPanel";
 import FgdD2PanelCard from "./FgdD2PanelCard";
+import FgdReviewLoader from "./FgdReviewLoader";
 import type {
   EmployeeCandidate,
   GroupRecommendationResult,
@@ -2655,6 +2656,10 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                   el?.scrollIntoView({ behavior: "smooth", block: "center" });
                 }}
               />
+
+              {activeThemeMode !== "ALL" && canEdit && unlocked && !loading && activeThemeSessionObj && (
+                <FgdReviewLoader canRead={canEdit && unlocked} key={activeThemeSessionObj.id} sessionId={activeThemeSessionObj.id} />
+              )}
 
               {activeThemeMode !== "ALL" && canEdit && unlocked && sessions.length > 0 && (
                 <div className="ui-card overflow-hidden">

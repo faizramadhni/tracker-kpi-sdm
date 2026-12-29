@@ -6,12 +6,20 @@
 
 import { randomUUID } from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
-import { queryAll, queryOne, withTransaction, logAudit } from "./db";
+import { queryAll, withTransaction, logAudit } from "./db";
 import {
   computeNativeRunFingerprint,
   type NativeSystem1Result,
 } from "./fgd-native-system1";
 import type { NativeSystem2RunResult } from "./fgd-native-system2";
+import type { EvidenceReviewActor } from "./fgd-evidence-review-server";
+import type { ReviewInput } from "./fgd-review";
+import {
+  saveNewReviewInTransaction,
+  type BoundRun,
+  type ReviewRecord,
+  type SurveyProof,
+} from "./fgd-review-snapshot";
 
 export { computeNativeRunFingerprint };
 
@@ -33,6 +41,14 @@ export interface PersistedNativeRunSummary {
   created_at: string;
 }
 
+export interface NativeReviewSnapshotParam {
+  actor: EvidenceReviewActor;
+  text: string;
+  positions: Array<{ segmentSeq: number; charStart: number; charEnd: number }>;
+  input: ReviewInput;
+  proof: SurveyProof | null;
+}
+
 export async function persistNativeSystem1Run(params: {
   result: NativeSystem1Result;
   s2Result?: NativeSystem2RunResult | null;
@@ -40,6 +56,8 @@ export async function persistNativeSystem1Run(params: {
   userName: string;
   userRole: string;
   forceNewVersion?: boolean;
+  replaceUnindexedRunId?: number;
+  reviewSnapshot?: NativeReviewSnapshotParam | null;
 }): Promise<{ runId: number; runUuid: string; versionNumber: number; reused: boolean }> {
   const { result, s2Result } = params;
   const engineVersion = s2Result ? `v1.2-s1+${s2Result.engineVersion}` : "v1.2-native-s1";
@@ -57,26 +75,35 @@ export async function persistNativeSystem1Run(params: {
     csiSnapshot: s2Result?.sourceLock.csiSnapshotHash || s2Result?.sourceLock.csiPeriodLabel,
   });
 
-  if (!params.forceNewVersion) {
-    const existing = await queryOne<RowDataPacket & { id: number; run_uuid: string; version_number: number }>(
-      `SELECT id, run_uuid, version_number
-       FROM fgd_analysis_runs
-       WHERE session_id = ? AND analysis_source = 'NATIVE' AND input_fingerprint = ? AND status = 'COMPLETED'
-       ORDER BY version_number DESC LIMIT 1`,
-      [result.sessionId, fingerprint]
-    );
-    if (existing) {
-      return {
-        runId: Number(existing.id),
-        runUuid: String(existing.run_uuid),
-        versionNumber: Number(existing.version_number),
-        reused: true,
-      };
-    }
-  }
-
-  const runUuid = randomUUID();
   const created = await withTransaction(async (conn) => {
+    // Serialize new runs for the same session. Recheck the fingerprint inside the transaction.
+    const [locked] = await conn.execute<RowDataPacket[]>(
+      "SELECT id FROM fgd_sessions WHERE id=? FOR UPDATE", [result.sessionId]);
+    if (!locked[0]) throw new Error("REVIEW_VERSION_CONFLICT");
+    if (params.reviewSnapshot) {
+      const snapshot = params.reviewSnapshot;
+      if (snapshot.actor.userId !== params.userId || snapshot.actor.role !== params.userRole ||
+          snapshot.input.s1 !== result || snapshot.input.s2 !== s2Result) throw new Error("REVIEW_VERSION_CONFLICT");
+      const [src] = await conn.execute<RowDataPacket[]>(
+        "SELECT id,version,anonymized_text FROM fgd_transcripts WHERE session_id=? AND is_current=1 ORDER BY id DESC LIMIT 1 FOR UPDATE",
+        [result.sessionId]);
+      if (src[0]?.id !== result.transcriptId || src[0]?.version !== result.transcriptVersion ||
+          src[0]?.anonymized_text !== snapshot.text) throw new Error("REVIEW_VERSION_CONFLICT");
+    }
+    const [previous] = await conn.execute<RowDataPacket[]>(
+      `SELECT r.id,r.run_uuid,r.version_number,r.transcript_id,r.transcript_version,p.run_id AS indexed_run_id
+       FROM fgd_analysis_runs r LEFT JOIN fgd_native_review_snapshots p ON p.run_id=r.id
+       WHERE r.session_id=? AND r.analysis_source='NATIVE' AND r.input_fingerprint=? AND r.status='COMPLETED'
+       ORDER BY r.version_number DESC,r.id DESC LIMIT 1`,[result.sessionId,fingerprint]);
+    const old = previous[0];
+    if (params.replaceUnindexedRunId !== undefined) {
+      if (!params.reviewSnapshot || !old || old.id !== params.replaceUnindexedRunId ||
+          old.indexed_run_id != null || old.transcript_id !== result.transcriptId ||
+          old.transcript_version !== result.transcriptVersion) throw new Error("REVIEW_VERSION_CONFLICT");
+    } else if (!params.forceNewVersion && old) {
+      return {runId:Number(old.id), runUuid:String(old.run_uuid), versionNumber:Number(old.version_number), reused:true};
+    }
+    const runUuid = randomUUID();
     const [verRows] = await conn.execute<RowDataPacket[]>(
       "SELECT COALESCE(MAX(version_number), 0) + 1 as next_ver FROM fgd_analysis_runs WHERE session_id = ?",
       [result.sessionId]
@@ -192,8 +219,46 @@ export async function persistNativeSystem1Run(params: {
       );
     }
 
-    return { runId, runUuid, versionNumber };
+    if (params.reviewSnapshot) {
+      const [sessRows] = await conn.execute<RowDataPacket[]>(
+        "SELECT COALESCE(is_simulation, 0) AS is_simulation FROM fgd_sessions WHERE id = ? LIMIT 1",
+        [result.sessionId]
+      );
+      const isSim = Number(sessRows[0]?.is_simulation || 0) === 1 ? 1 : 0;
+      const boundRun: BoundRun = {
+        id: runId,
+        version_number: versionNumber,
+        session_id: result.sessionId,
+        transcript_id: result.transcriptId,
+        transcript_version: result.transcriptVersion,
+        is_simulation: isSim,
+        input_fingerprint: fingerprint,
+      };
+      const tx = {
+        find: async (sql: string, values: number[]): Promise<ReviewRecord | null> => {
+          const [rows] = await conn.execute<RowDataPacket[]>(sql, values);
+          const row = rows[0] as unknown as ReviewRecord | undefined;
+          return row ?? null;
+        },
+        insert: async (sql: string, values: [number, string, string]): Promise<number> => {
+          const [res] = await conn.execute<ResultSetHeader>(sql, values);
+          return Number(res.affectedRows || 0);
+        },
+      };
+      await saveNewReviewInTransaction(tx, {
+        run: boundRun,
+        actor: params.reviewSnapshot.actor,
+        text: params.reviewSnapshot.text,
+        positions: params.reviewSnapshot.positions,
+        input: params.reviewSnapshot.input,
+        proof: params.reviewSnapshot.proof,
+        reused: false,
+      });
+    }
+
+    return { runId, runUuid, versionNumber, reused:false };
   });
+  if (created.reused) return created;
 
   await logAudit({
     userId: params.userId,
@@ -215,7 +280,7 @@ export async function persistNativeSystem1Run(params: {
     },
   });
 
-  return { ...created, reused: false };
+  return created;
 }
 
 export async function listNativeSystem1Runs(sessionId: number): Promise<PersistedNativeRunSummary[]> {

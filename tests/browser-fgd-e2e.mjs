@@ -74,7 +74,18 @@ async function main() {
 
     const runNativeBtn = page.locator("button", { hasText: /Jalankan Native S1 \+ S2/i }).first();
     await runNativeBtn.waitFor({ state: "visible", timeout: 15000 });
+    const nativePostPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === "/api/fgd/native-analysis" &&
+        res.request().method() === "POST",
+      { timeout: 30000 }
+    );
     await runNativeBtn.click();
+    const nativePostRes = await nativePostPromise;
+    assert.equal(nativePostRes.status(), 200, "POST /api/fgd/native-analysis gagal di browser");
+    const nativePostJson = await nativePostRes.json();
+    const nativeRunId = Number(nativePostJson.persistedRun?.runId || 0);
+    assert.ok(nativeRunId > 0, "persistedRun.runId harus tersedia dari POST Native browser");
 
     // 4. Verify S1 & S2 UI output renders ("Verifikasi Native System 2")
     const s2Heading = page.locator("text=/Verifikasi Native System 2/i").first();
@@ -159,10 +170,21 @@ async function main() {
     assert.ok(allText.includes("Ringkasan Gabungan V3"), "Ringkasan Gabungan V3 tidak ada di ekspor browser!");
     fs.unlinkSync(dlPath);
 
+    // 7. Verify Evidence Review (Tinjauan Bukti SDM) reload persistence & search (zero reanalysis POST)
+    const { cekBacaUlang } = await import("./review-ci/cek-integrasi.mjs");
+    const reviewBrowser = await cekBacaUlang({
+      page,
+      sessionId: 101,
+      runId: nativeRunId,
+      term: "slip gaji",
+    });
+
     // Update ci-integration-summary.json if present
     if (fs.existsSync("ci-integration-summary.json")) {
       const s = JSON.parse(fs.readFileSync("ci-integration-summary.json", "utf8"));
       s.parts.browserE2E = "PASS";
+      s.parts.evidenceReviewBrowser = "PASS";
+      s.evidenceReviewBrowser = reviewBrowser;
       fs.writeFileSync("ci-integration-summary.json", JSON.stringify(s, null, 2));
     }
 

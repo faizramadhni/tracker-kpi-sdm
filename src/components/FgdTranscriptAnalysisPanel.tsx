@@ -144,6 +144,7 @@ export default function FgdTranscriptAnalysisPanel({
   const [nativeS2Result, setNativeS2Result] = useState<NativeSystem2RunResult | null>(null);
   const [nativeReviewOnly, setNativeReviewOnly] = useState(false);
   const [nativeBusy, setNativeBusy] = useState(false);
+  const [nativeLatestRunId, setNativeLatestRunId] = useState<number | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string>(
     sessions[0] ? String(sessions[0].id) : ""
   );
@@ -257,14 +258,26 @@ export default function FgdTranscriptAnalysisPanel({
     }
   }
 
-  async function handleRunNativeSystem1() {
+  async function handleRunNativeSystem1(replaceUnindexedRunId?: number) {
     if (!selectedSessionId) return;
+    if (replaceUnindexedRunId !== undefined) {
+      const ok = window.confirm(
+        `Buat draf analisis baru yang berindeks dari versi acuan #${replaceUnindexedRunId}? Versi lama tidak diubah, tidak diaktifkan, dan tidak disahkan.`
+      );
+      if (!ok) return;
+    }
     setNativeBusy(true);
     try {
+      const payload: { session_id: number; replaceUnindexedRunId?: number } = {
+        session_id: Number(selectedSessionId),
+      };
+      if (replaceUnindexedRunId !== undefined) {
+        payload.replaceUnindexedRunId = replaceUnindexedRunId;
+      }
       const res = await fetch("/api/fgd/native-analysis", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: Number(selectedSessionId) }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -272,6 +285,12 @@ export default function FgdTranscriptAnalysisPanel({
       } else {
         setNativeResult(json.result as NativeSystem1Result);
         setNativeS2Result((json.s2Result as NativeSystem2RunResult) || null);
+        if (Array.isArray(json.history)) {
+          const hist = json.history as Array<{ id: number; version_number: number; is_active?: number }>;
+          setNativeLatestRunId(hist[0]?.id ?? null);
+        } else if (json.persistedRun?.runId) {
+          setNativeLatestRunId(Number(json.persistedRun.runId));
+        }
         onNotify(
           `Native S1 + S2 (Tanpa API) selesai: ${json.result.coverage.totalReconciledThemes} tema S1, ${json.s2Result?.verificationsDetailed?.length ?? 0} verifikasi S2.`
         );
@@ -392,14 +411,26 @@ export default function FgdTranscriptAnalysisPanel({
               : rankedThemes
             ).slice(0, 6).map((rt, idx) => {
               const ext = rt as Partial<RankingV2Result["items"][number]>;
-              async function handleRunNativeSystem1() {
+              async function handleRunNativeSystem1(replaceUnindexedRunId?: number) {
     if (!selectedSessionId) return;
+    if (replaceUnindexedRunId !== undefined) {
+      const ok = window.confirm(
+        `Buat draf analisis baru yang berindeks dari versi acuan #${replaceUnindexedRunId}? Versi lama tidak diubah, tidak diaktifkan, dan tidak disahkan.`
+      );
+      if (!ok) return;
+    }
     setNativeBusy(true);
     try {
+      const payload: { session_id: number; replaceUnindexedRunId?: number } = {
+        session_id: Number(selectedSessionId),
+      };
+      if (replaceUnindexedRunId !== undefined) {
+        payload.replaceUnindexedRunId = replaceUnindexedRunId;
+      }
       const res = await fetch("/api/fgd/native-analysis", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: Number(selectedSessionId) }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -407,6 +438,12 @@ export default function FgdTranscriptAnalysisPanel({
       } else {
         setNativeResult(json.result as NativeSystem1Result);
         setNativeS2Result((json.s2Result as NativeSystem2RunResult) || null);
+        if (Array.isArray(json.history)) {
+          const hist = json.history as Array<{ id: number; version_number: number; is_active?: number }>;
+          setNativeLatestRunId(hist[0]?.id ?? null);
+        } else if (json.persistedRun?.runId) {
+          setNativeLatestRunId(Number(json.persistedRun.runId));
+        }
         onNotify(
           `Native S1 + S2 (Tanpa API) selesai: ${json.result.coverage.totalReconciledThemes} tema S1, ${json.s2Result?.verificationsDetailed?.length ?? 0} verifikasi S2.`
         );
@@ -711,14 +748,26 @@ export default function FgdTranscriptAnalysisPanel({
                 Berjalan mandiri di server tanpa AI_API_KEY (normalisasi bahasa Indonesia/informal/Minangkabau, negasi per klausa, taksonomi O/P/K/L/B/N/X). Seluruh hasil berstatus DRAF.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={nativeBusy || !selectedSessionId}
-              onClick={handleRunNativeSystem1}
-              className="px-3 py-1.5 rounded-[9px] bg-[#191919] text-white text-[12px] font-medium hover:bg-[#4089B8] disabled:opacity-40 cursor-pointer"
-            >
-              {nativeBusy ? "Memproses..." : "Jalankan Native S1 + S2 (Tanpa API)"}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={nativeBusy || !selectedSessionId}
+                onClick={() => handleRunNativeSystem1()}
+                className="px-3 py-1.5 rounded-[9px] bg-[#191919] text-white text-[12px] font-medium hover:bg-[#4089B8] disabled:opacity-40 cursor-pointer"
+              >
+                {nativeBusy ? "Memproses..." : "Jalankan Native S1 + S2 (Tanpa API)"}
+              </button>
+              {nativeLatestRunId && (
+                <button
+                  type="button"
+                  disabled={nativeBusy || !selectedSessionId}
+                  onClick={() => handleRunNativeSystem1(nativeLatestRunId)}
+                  className="px-3 py-1.5 rounded-[9px] bg-white border border-[#DCE6EE] text-[#25313D] text-[12px] font-medium hover:border-[#191919] disabled:opacity-40 cursor-pointer"
+                >
+                  Buat Draf Berindeks Baru (#{nativeLatestRunId})
+                </button>
+              )}
+            </div>
           </div>
 
           {nativeResult && (
@@ -954,14 +1003,26 @@ export default function FgdTranscriptAnalysisPanel({
                       const activeQuote = cand.candidate_quotes[qIdx] || cand.candidate_quotes[0] || "";
                       const activeSolution = cand.candidate_solutions[0] || "";
 
-                      async function handleRunNativeSystem1() {
+                      async function handleRunNativeSystem1(replaceUnindexedRunId?: number) {
     if (!selectedSessionId) return;
+    if (replaceUnindexedRunId !== undefined) {
+      const ok = window.confirm(
+        `Buat draf analisis baru yang berindeks dari versi acuan #${replaceUnindexedRunId}? Versi lama tidak diubah, tidak diaktifkan, dan tidak disahkan.`
+      );
+      if (!ok) return;
+    }
     setNativeBusy(true);
     try {
+      const payload: { session_id: number; replaceUnindexedRunId?: number } = {
+        session_id: Number(selectedSessionId),
+      };
+      if (replaceUnindexedRunId !== undefined) {
+        payload.replaceUnindexedRunId = replaceUnindexedRunId;
+      }
       const res = await fetch("/api/fgd/native-analysis", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: Number(selectedSessionId) }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -969,6 +1030,12 @@ export default function FgdTranscriptAnalysisPanel({
       } else {
         setNativeResult(json.result as NativeSystem1Result);
         setNativeS2Result((json.s2Result as NativeSystem2RunResult) || null);
+        if (Array.isArray(json.history)) {
+          const hist = json.history as Array<{ id: number; version_number: number; is_active?: number }>;
+          setNativeLatestRunId(hist[0]?.id ?? null);
+        } else if (json.persistedRun?.runId) {
+          setNativeLatestRunId(Number(json.persistedRun.runId));
+        }
         onNotify(
           `Native S1 + S2 (Tanpa API) selesai: ${json.result.coverage.totalReconciledThemes} tema S1, ${json.s2Result?.verificationsDetailed?.length ?? 0} verifikasi S2.`
         );

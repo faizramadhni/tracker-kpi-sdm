@@ -272,6 +272,13 @@ async function main() {
        VALUES (201, 101, 'uji_integrasi.txt', 'Gaji pokok belum sesuai beban kerja. Usul evaluasi slip gaji.', '{}', 'Admin Uji')
        ON DUPLICATE KEY UPDATE source_filename='uji_integrasi.txt'`
     );
+    const [existingSegs201] = await pool.query("SELECT COUNT(*) AS cnt FROM fgd_transcript_segments WHERE transcript_id = 201");
+    if (Number(existingSegs201[0].cnt) === 0) {
+      await pool.query(
+        "INSERT INTO fgd_transcript_segments (transcript_id, seq, text) VALUES (201, 1, ?), (201, 2, ?)",
+        ["Gaji pokok belum sesuai beban kerja.", "Usul evaluasi slip gaji."]
+      );
+    }
     summary.parts.mysqlEmpty = "PASS";
 
     const segs = [
@@ -488,6 +495,44 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     const adminJson = await rAdmin.json();
     const runId = Number(adminJson.persistedRun?.runId || adminJson.history?.[0]?.id || 0);
     assert.ok(runId > 0, "Native analysis runId harus tersedia setelah POST");
+
+    // Verify Evidence Review (Tinjauan Bukti SDM) live against real MySQL + 6 roles + anonymous
+    const { cekAksesTinjauan } = await import("../tests/review-ci/cek-integrasi.mjs");
+    let indexedRunId = runId;
+    const preCheck = await fetch(`${baseUrl}/api/fgd/evidence-review?session_id=101&run_id=${runId}`, {
+      headers: { Cookie: cookies.ADMIN },
+    });
+    if (preCheck.status === 409) {
+      // Legacy run from Part 1 (persisted without reviewSnapshot) must remain 409; create explicit draft
+      const draftRes = await fetch(`${baseUrl}/api/fgd/native-analysis`, {
+        method: "POST",
+        headers: postHdr(cookies.ADMIN),
+        body: JSON.stringify({ session_id: 101, replaceUnindexedRunId: runId }),
+      });
+      assert.equal(draftRes.status, 200, `Explicit draft failed: ${draftRes.status}`);
+      const draftJson = await draftRes.json();
+      indexedRunId = Number(draftJson.persistedRun?.runId || 0);
+      assert.ok(indexedRunId > 0 && indexedRunId !== runId, "Draft runId must differ from legacy runId");
+      const dupDraftRes = await fetch(`${baseUrl}/api/fgd/native-analysis`, {
+        method: "POST",
+        headers: postHdr(cookies.ADMIN),
+        body: JSON.stringify({ session_id: 101, replaceUnindexedRunId: runId }),
+      });
+      assert.equal(dupDraftRes.status, 409, "Duplicate replaceUnindexedRunId must return 409");
+      const stillLegacy = await fetch(`${baseUrl}/api/fgd/evidence-review?session_id=101&run_id=${runId}`, {
+        headers: { Cookie: cookies.ADMIN },
+      });
+      assert.equal(stillLegacy.status, 409, "Legacy unindexed run must stay 409");
+    }
+    const reviewAccess = await cekAksesTinjauan({
+      baseUrl,
+      cookies,
+      sessionId: 101,
+      runId: indexedRunId,
+      lines: ["Gaji pokok belum sesuai beban kerja.", "Usul evaluasi slip gaji."],
+    });
+    summary.evidenceReview = reviewAccess;
+    summary.parts.evidenceReviewLive = "PASS";
 
     // PIMPINAN can ratify via PATCH, KOORDINATOR/STAF_SDM/VISITOR get 403
     const ratifyBody = JSON.stringify({ action: "RATIFY_RUN", run_id: runId, ratification_status: "DISAHKAN" });

@@ -9,12 +9,40 @@ import {
   listNativeSystem1Runs,
   persistNativeSystem1Run,
   promoteNativeS2ToQualitativeTheme,
+  type NativeReviewSnapshotParam,
 } from "@/lib/fgd-native-persistence";
+import type { UserRole } from "@/lib/db";
+
+/**
+ * Computes sequential UTF-16 [charStart, charEnd) positions inside anonymized_text
+ * without altering segmentation behavior. Returns null if any segment cannot be
+ * matched strictly in order (never fabricates offsets or line numbers).
+ */
+function computeSequentialSegmentPositions(
+  anonymizedText: string,
+  segments: Array<{ seq: number; text: string }>
+): Array<{ segmentSeq: number; charStart: number; charEnd: number }> | null {
+  if (!segments.length || !anonymizedText.trim()) return null;
+  const ordered = [...segments].sort((a, b) => a.seq - b.seq);
+  const out: Array<{ segmentSeq: number; charStart: number; charEnd: number }> = [];
+  let cursor = 0;
+  for (const seg of ordered) {
+    if (!Number.isSafeInteger(seg.seq) || seg.seq <= 0 || !seg.text?.trim()) return null;
+    const idx = anonymizedText.indexOf(seg.text, cursor);
+    if (idx === -1 || anonymizedText.slice(cursor, idx).trim()) return null;
+    const end = idx + seg.text.length;
+    if (anonymizedText.slice(idx, end) !== seg.text) return null;
+    out.push({ segmentSeq: seg.seq, charStart: idx, charEnd: end });
+    cursor = end;
+  }
+  return anonymizedText.slice(cursor).trim() ? null : out;
+}
 
 async function executeNativeAnalysisForSession(
   sessionId: number,
   user: { userId: number; name: string; role: string },
-  isPost: boolean
+  isPost: boolean,
+  replaceUnindexedRunId?: number
 ) {
   const excluded = await queryOne<{ id: number }>(
     "SELECT id FROM fgd_session_exclusions WHERE session_id = ? AND user_id = ?",
@@ -47,8 +75,8 @@ async function executeNativeAnalysisForSession(
     }
   }
 
-  const transcript = await queryOne<{ id: number; version: number }>(
-    `SELECT id, COALESCE(version, 1) as version
+  const transcript = await queryOne<{ id: number; version: number; anonymized_text: string }>(
+    `SELECT id, COALESCE(version, 1) as version, anonymized_text
      FROM fgd_transcripts
      WHERE session_id = ? AND COALESCE(is_current, 1) = 1
      ORDER BY id DESC LIMIT 1`,
@@ -159,46 +187,86 @@ async function executeNativeAnalysisForSession(
 
   let persistedRun: { runId: number; runUuid: string; versionNumber: number; reused: boolean } | null = null;
   if (isPost) {
+    const positions =
+      typeof transcript.anonymized_text === "string" && transcript.anonymized_text.length > 0
+        ? computeSequentialSegmentPositions(transcript.anonymized_text, segments)
+        : null;
+    if (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+    }
+    if (!positions) {
+      return NextResponse.json({
+        code: "SEGMENT_SOURCE_MISMATCH",
+        error: "Segmen dan transkrip belum cocok. Analisis baru tidak disimpan."
+      }, { status: 422 });
+    }
+    // No provable link between the historical dimension rows and a survey cycle in this schema.
+    // Preserve the existing Native computation; withhold comparison numbers in the new panel.
+    const reviewSnapshot: NativeReviewSnapshotParam = {
+      actor: { userId: user.userId, role: user.role as UserRole, isExcluded: Boolean(excluded) },
+      text: transcript.anonymized_text, positions, proof: null,
+      input: {
+        source: { sessionId, transcriptId: transcript.id, transcriptVersion: Number(transcript.version),
+          runKey: "pending", segments: segments.map(s => ({ segmentSeq: s.seq, text: s.text })) },
+        s1: result, s2: s2Result,
+        context: { foundationSnapshot: false, minN: 5, itemData: "UNKNOWN" },
+      },
+    };
+
     persistedRun = await persistNativeSystem1Run({
       result,
       s2Result,
       userId: user.userId,
       userName: user.name,
       userRole: user.role,
+      reviewSnapshot,
+      replaceUnindexedRunId,
     });
   }
   const history = await listNativeSystem1Runs(sessionId);
 
-  // Redact raw quotes/unclassified text for PIMPINAN (who cannot view raw transcript)
-  const safeResult = perms.canViewUnredactedQuotes
-    ? result
-    : {
-        ...result,
-        reconciledThemes: result.reconciledThemes.map((t) => ({
-          ...t,
-          positiveQuotes: [],
-          problemQuotes: [],
-          suggestionQuotes: [],
-          expectationQuotes: [],
-          allEvidenceQuotes: [],
-        })),
-      };
-  const safeS2 = perms.canViewUnredactedQuotes
-    ? s2Result
-    : {
-        ...s2Result,
-        verificationsDetailed: s2Result.verificationsDetailed.map((v) => ({
-          ...v,
-          supportingEvidence: [],
-          contradictingEvidence: [],
-          contextualEvidence: [],
-          rca: {
-            ...v.rca,
-            symptom: "[Kutipan disamarkan untuk peran Agregat/Pimpinan]",
-            participantProposals: [],
-          },
-        })),
-      };
+  // Aggregate readers get a fixed schema. Never spread a raw engine response into this branch.
+  const raw = perms.canViewUnredactedQuotes && (user.role === "ADMIN" || user.role === "SUPER_ADMIN");
+  const identity = {sessionId, transcriptId: transcript.id, transcriptVersion: Number(transcript.version)};
+  const safeResult = raw ? result : {
+    ...identity, coverage: result.coverage, taxonomyVersion: result.taxonomyVersion,
+    dictionaryVersion: result.dictionaryVersion, segmentOutcomes: [],
+    analysisMethod: result.analysisMethod, findingStatus: result.findingStatus,
+    reconciledThemes: result.reconciledThemes.map(t => ({
+      findingId: t.findingId, canonicalTopicId:t.canonicalTopicId, themeName:t.themeName,
+      aspectCode:t.aspectCode, subthemeCode:t.subthemeCode, isSdmAuthority:t.isSdmAuthority,
+      dominantStatementType:t.dominantStatementType, statementTypes:t.statementTypes,
+      classificationStrength:t.classificationStrength, relevanceScore:t.relevanceScore,
+      possibleContradiction:t.possibleContradiction, reviewReasons:[], matchedRuleIds:[],
+      matchedKeywords:[], sourceSegmentRefs:[], sharedEvidenceGroupIds:[], positiveQuotes:[],
+      problemQuotes:[], suggestionQuotes:[], expectationQuotes:[], allEvidenceQuotes:[],
+    })),
+  };
+  const emptyEvidence = {supportingEvidence:[], contradictingEvidence:[], contextualEvidence:[]};
+  const safeS2 = raw ? s2Result : {
+    ...identity, engineVersion:s2Result.engineVersion, sourceCoverage:s2Result.sourceCoverage,
+    analysisMethod:s2Result.analysisMethod, findingStatus:s2Result.findingStatus,
+    sourceLock:s2Result.sourceLock, missedSegmentsReviewed:[], limitations:[],
+    verifications:s2Result.verifications.map(v => ({
+      verificationId:v.verificationId, canonicalTopicId:v.canonicalTopicId, themeName:v.themeName,
+      aspectCode:v.aspectCode, verificationStatus:v.verificationStatus,
+      humanReviewStatus:v.humanReviewStatus, triangulationStatus:v.triangulationStatus,
+      ...emptyEvidence, rcaCandidates:[], linkedSurveyItems:[], triangulationNotes:"",
+    })),
+    verificationsDetailed:s2Result.verificationsDetailed.map(v => ({
+      verificationId:v.verificationId, canonicalTopicId:v.canonicalTopicId, themeName:v.themeName,
+      aspectCode:v.aspectCode, verificationStatus:v.verificationStatus, s2Direction:v.s2Direction,
+      needsHumanReview:v.needsHumanReview, humanReviewStatus:v.humanReviewStatus, authority:v.authority,
+      s1DominantType:v.s1DominantType, originLayer:v.originLayer,
+      contradictionResolution:v.contradictionResolution, preservedClaimTypes:v.preservedClaimTypes,
+      triangulationStatus:v.triangulationStatus,
+      triangulation:{verdict:v.triangulation.verdict, scopeLevel:v.triangulation.scopeLevel, notes:"",
+        dimensionName:null,dimensionN:null,dimensionAvgCsiPct:null,dimensionSatisfiedPct:null,matchedItems:[]},
+      ...emptyEvidence, droppedClaimsWithReason:[], reviewReasons:[], sourceSegmentRefs:[], sharedEvidenceGroupIds:[],
+      rca:{symptom:"Kutipan dibatasi sesuai peran.",quotedImpact:null,possibleCause:"",
+        missingInformation:[], followUpQuestions:[], participantProposals:[],ruleBasedSuggestions:[]},
+    })),
+  };
 
   return NextResponse.json({
     ok: true,
@@ -206,7 +274,7 @@ async function executeNativeAnalysisForSession(
     s2Result: safeS2,
     persistedRun,
     history,
-  });
+  }, { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } });
 }
 
 export async function GET(req: NextRequest) {
@@ -218,11 +286,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Parameter session_id wajib diisi." }, { status: 400 });
   }
 
-  return executeNativeAnalysisForSession(sessionId, user, false);
+  try {
+    return await executeNativeAnalysisForSession(sessionId, user, false);
+  } catch {
+    return NextResponse.json({error:"Analisis belum dapat ditampilkan."},{status:500});
+  }
 }
 
 export async function POST(req: NextRequest) {
-  const { user, errorResponse } = await requireApiUser(["ADMIN"]);
+  const { user, errorResponse } = await requireApiUser(["ADMIN", "SUPER_ADMIN"]);
   if (errorResponse || !user) return errorResponse;
 
   try {
@@ -231,9 +303,15 @@ export async function POST(req: NextRequest) {
     if (!sessionId) {
       return NextResponse.json({ error: "session_id wajib diisi." }, { status: 400 });
     }
-    return executeNativeAnalysisForSession(sessionId, user, true);
+    const target = body.replaceUnindexedRunId;
+    if (target !== undefined && (!Number.isSafeInteger(target) || target <= 0)) {
+      return NextResponse.json({error:"Versi acuan tidak valid."},{status:400});
+    }
+    return await executeNativeAnalysisForSession(sessionId, user, true, target);
   } catch (err) {
-    console.error("Native System 1 error:", err);
+    if (err instanceof Error && err.message === "REVIEW_VERSION_CONFLICT") {
+      return NextResponse.json({code:"VERSION_CONFLICT",error:"Versi telah berubah. Muat ulang daftar."},{status:409});
+    }
     return NextResponse.json(
       { error: "Gagal menjalankan Native System 1." },
       { status: 500 }
@@ -262,6 +340,10 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Versi Native System 1 tidak ditemukan." }, { status: 404 });
     }
 
+    const excluded = await queryOne<{id:number}>(
+      "SELECT id FROM fgd_session_exclusions WHERE session_id=? AND user_id=? LIMIT 1",
+      [run.session_id,user.userId]);
+    if (excluded) return NextResponse.json({error:"Akses sesi ditolak."},{status:403});
     if (action === "REVIEW_FINDING") {
       if (!perms.canReviewAndRatify) {
         return NextResponse.json({ error: "Peran Anda tidak memiliki hak review temuan." }, { status: 403 });
@@ -413,10 +495,9 @@ export async function PATCH(req: NextRequest) {
     }
 
     return NextResponse.json({ error: "Action tidak dikenali." }, { status: 400 });
-  } catch (err) {
-    console.error("Native System 1 PATCH error:", err);
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Gagal memperbarui status Native System 1." },
+      { error: "Gagal memperbarui status Native System 1." },
       { status: 500 }
     );
   }
