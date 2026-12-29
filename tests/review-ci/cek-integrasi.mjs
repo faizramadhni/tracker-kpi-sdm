@@ -46,35 +46,104 @@ export async function cekAksesTinjauan({baseUrl,cookies,sessionId,runId,lines}){
  return {status:'PASS',roles:6,anonymous:true,requests:total,rawInRestricted:0};
 }
 
+// Test fixture only. The app and all its authorization checks stay unchanged.
+// Only the ephemeral GitHub service on this branch may receive temporary test data.
+async function withTestGates(origin,report,readTwice){
+ const e=process.env;
+ assert.ok(e.GITHUB_ACTIONS==='true'&&e.GITHUB_EVENT_NAME==='push'&&
+   e.GITHUB_REF==='refs/heads/uji/fgd-integrasi'&&
+   e.GITHUB_REPOSITORY?.toLowerCase()==='faizramadhni/tracker-kpi-sdm'&&
+   origin==='http://127.0.0.1:3001'&&e.MYSQL_HOST==='127.0.0.1'&&
+   e.MYSQL_PORT==='3306'&&e.MYSQL_DATABASE==='tracker_kpi_ci'&&
+   e.MYSQL_USER&&e.MYSQL_PASSWORD&&!e.DATABASE_URL&&!e.AI_API_KEY,'CI_FIXTURE_REFUSED');
+ const {default:mysql}=await import('mysql2/promise');
+ const db=await mysql.createConnection({host:'127.0.0.1',port:3306,database:'tracker_kpi_ci',
+   user:e.MYSQL_USER,password:e.MYSQL_PASSWORD});
+ try{
+  const [[row]]=await db.query('SELECT DATABASE() AS db');
+  assert.ok(row.db==='tracker_kpi_ci','CI_WRONG_SCHEMA');
+  const gates=async()=>{
+   const [rows]=await db.query("SELECT code,status FROM decision_gates WHERE code IN ('C','D') ORDER BY code");
+   assert.ok(rows.length===2&&rows[0].code==='C'&&rows[1].code==='D'&&
+     rows.every(r=>['BELUM','TERPENUHI'].includes(r.status)),'CI_GATE_ROWS');
+   return rows.map(r=>({code:r.code,status:r.status}));
+  };
+  const before=await gates();
+  const pending=before.filter(r=>r.status==='BELUM').map(r=>r.code);
+  assert.ok(pending.length>0,'CI_GATES_ALREADY_MET_BUT_UI_LOCKED');
+  report.temporaryGates=pending;
+  report.restored=false;
+  const change=async(from,to)=>{
+   const [r]=await db.query("UPDATE decision_gates SET status=? WHERE status=? AND code IN (?)",[to,from,pending]);
+   return r.affectedRows;
+  };
+  const n=await change('BELUM','TERPENUHI');
+  try{
+   assert.equal(n,pending.length,'CI_GATE_CHANGE');
+   assert.ok((await gates()).every(r=>r.status==='TERPENUHI'),'CI_GATE_READBACK');
+   return await readTwice();
+  }finally{
+   await change('TERPENUHI','BELUM');
+   assert.deepEqual(await gates(),before,'CI_GATE_RESTORE');
+   report.restored=true;
+  }
+ }finally{await db.end()}
+}
+
 export async function cekBacaUlang({page,sessionId,runId,term}){
  const origin=local(page.url());
  assert.ok(Number.isSafeInteger(sessionId)&&sessionId>0&&Number.isSafeInteger(runId)&&runId>0);
  assert.ok(typeof term==='string'&&term.length>=3);
  const onPath=req=>new URL(req.url()).pathname==='/api/fgd/native-analysis'&&req.method()==='POST';
- let runs=0;
+ let runs=0,phase='initial';
+ const report={initialUnlocked:null,lockedControl:false,temporaryGates:[],restored:null,
+   reloads:0,sessionSeen:false,buttonCount:null,pageErrors:0};
  const watch=req=>{if(onPath(req))runs++};
+ const errors=()=>{report.pageErrors++};
  page.on('request',watch);
+ page.on('pageerror',errors);
  try{
-  const open=async()=>{
-   await page.reload({waitUntil:'domcontentloaded'});
-   const tab=page.getByRole('button',{name:/^Analisis Tema/}).first();
-   await tab.waitFor({state:'visible'});
-   await tab.click();
+  const button=page.getByRole('button',{name:'Buka Tinjauan Bukti',exact:true});
+  async function selectSession(){
+   phase='fgd-response';
+   const [res]=await Promise.all([
+    page.waitForResponse(r=>{
+     const u=new URL(r.url());
+     return u.origin===origin&&u.pathname==='/api/fgd'&&u.searchParams.has('seed')&&r.request().method()==='GET';
+    }),page.reload({waitUntil:'domcontentloaded'})
+   ]);
+   assert.equal(res.status(),200,'CI_FGD_GET');
+   const body=await res.json();
+   assert.equal(typeof body.fgdExecutionUnlocked,'boolean','CI_FGD_FLAG_MISSING');
+   if(report.initialUnlocked===null)report.initialUnlocked=body.fgdExecutionUnlocked;
+   report.lastUnlocked=body.fgdExecutionUnlocked;
+   report.sessionSeen=Array.isArray(body.sessions)&&body.sessions.some(x=>x.id===sessionId);
+   assert.ok(report.sessionSeen,'CI_SESSION_ABSENT');
+   phase='session';
+   await page.getByRole('button',{name:/^Analisis Tema/}).first().click();
    await page.getByTestId('fgd-session-'+sessionId).click();
-   await page.getByRole('button',{name:'Buka Tinjauan Bukti',exact:true}).click();
+   report.buttonCount=await button.count();
+   return body.fgdExecutionUnlocked;
+  }
+  async function open(alreadySelected=false){
+   if(!alreadySelected)assert.equal(await selectSession(),true,'CI_GATES_STILL_LOCKED');
+   phase='button';
+   await button.click();
+   phase='version';
    const box=page.getByRole('combobox',{name:/Versi analisis/});
    const target=box.locator('option').filter({hasText:new RegExp('#'+runId+'$')});
    await target.waitFor({state:'attached'});
    const key=await target.getAttribute('value');assert.ok(key);
-   const wait=page.waitForResponse(res=>{
+   phase='read';
+   const [res]=await Promise.all([page.waitForResponse(res=>{
     const u=new URL(res.url());
-    return u.origin===origin&&u.pathname==='/api/fgd/evidence-review'&&
+    return u.origin===origin&&u.pathname==='/api/fgd/evidence-review'&&res.request().method()==='GET'&&
       u.searchParams.get('run_id')===String(runId)&&u.searchParams.get('session_id')===String(sessionId);
-   });
-   await box.selectOption(key);
-   const res=await wait;assert.equal(res.status(),200);
+   }),box.selectOption(key)]);
+   assert.equal(res.status(),200);
    const j=await res.json();
-   assert.ok(j.ok&&j.data.runKey===key&&j.data.rows.length>0);
+   assert.ok(j.ok&&j.data.runKey===key&&j.data.sessionId===sessionId&&j.data.rows.length>0);
+   phase='search';
    const panel=page.getByRole('region',{name:'Tinjauan bukti FGD'});
    const search=panel.getByRole('searchbox',{name:'Cari dalam sesi'});
    await search.fill(term);
@@ -84,9 +153,30 @@ export async function cekBacaUlang({page,sessionId,runId,term}){
    await search.fill('zzz-kata-uji-sengaja-tidak-ada-109');
    await panel.getByRole('button',{name:'Tampilkan semua segmen'}).click();
    await panel.locator('article').first().waitFor({state:'visible'});
-   return {runId,seq,count:j.data.rows.length};
+   report.reloads++;
+   return {runId,key,seq,count:j.data.rows.length};
+  }
+  const ready=await selectSession();
+  const twice=async()=>{
+   const a=await open(ready), b=await open();
+   assert.ok(a.key===b.key&&a.seq===b.seq&&a.count===b.count,'CI_VERSION_CHANGED');
+   return a.count;
   };
-  const a=await open(), b=await open();assert.deepEqual(a,b);assert.equal(runs,0);
-  return {status:'PASS',reloads:2,runStable:true,search:true,reanalysis:0,segments:a.count};
- }finally{page.off('request',watch)}
+  if(!ready){
+   phase='locked-control';
+   await page.getByText('terkunci',{exact:true}).first().waitFor({state:'visible'});
+   assert.equal(await button.count(),0,'CI_UNEXPECTED_REVIEW_BUTTON');
+   report.lockedControl=true;
+   phase='fixture';
+  }
+  const count=ready?await twice():await withTestGates(origin,report,twice);
+  phase='final';
+  assert.equal(report.reloads,2);
+  assert.equal(runs,0,'CI_REANALYSIS');
+  assert.equal(report.pageErrors,0,'CI_PAGE_ERROR');
+  return {status:'PASS',...report,runStable:true,search:true,reanalysis:runs,segments:count};
+ }catch(err){
+  console.error('[REVIEW_BROWSER_FAIL]',JSON.stringify({phase,...report,reanalysis:runs}));
+  throw err;
+ }finally{page.off('request',watch);page.off('pageerror',errors)}
 }

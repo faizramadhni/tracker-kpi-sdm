@@ -72,6 +72,7 @@ async function main() {
     await analisisTab.waitFor({ state: "visible", timeout: 15000 });
     await analisisTab.click();
 
+    await page.getByTestId("fgd-session-101").click();
     const runNativeBtn = page.locator("button", { hasText: /Jalankan Native S1 \+ S2/i }).first();
     await runNativeBtn.waitFor({ state: "visible", timeout: 15000 });
     const nativePostPromise = page.waitForResponse(
@@ -84,6 +85,7 @@ async function main() {
     const nativePostRes = await nativePostPromise;
     assert.equal(nativePostRes.status(), 200, "POST /api/fgd/native-analysis gagal di browser");
     const nativePostJson = await nativePostRes.json();
+    assert.equal(nativePostJson.result?.sessionId, 101, "Native harus memakai sesi unggahan");
     const nativeRunId = Number(nativePostJson.persistedRun?.runId || 0);
     assert.ok(nativeRunId > 0, "persistedRun.runId harus tersedia dari POST Native browser");
 
@@ -171,21 +173,27 @@ async function main() {
     fs.unlinkSync(dlPath);
 
     // 7. Verify Evidence Review (Tinjauan Bukti SDM) reload persistence & search (zero reanalysis POST)
-    const { cekBacaUlang } = await import("./review-ci/cek-integrasi.mjs");
-    const reviewBrowser = await cekBacaUlang({
-      page,
-      sessionId: 101,
-      runId: nativeRunId,
-      term: "slip gaji",
-    });
-
-    // Update ci-integration-summary.json if present
-    if (fs.existsSync("ci-integration-summary.json")) {
-      const s = JSON.parse(fs.readFileSync("ci-integration-summary.json", "utf8"));
-      s.parts.browserE2E = "PASS";
+    const file = "ci-integration-summary.json";
+    const s = JSON.parse(fs.readFileSync(file, "utf8"));
+    assert.equal(s.parts.evidenceReviewLive, "PASS", "Missing live evidence review checks");
+    // Save the original steps independently. A failed review still fails the job.
+    s.parts.browserE2E = "PASS";
+    s.parts.evidenceReviewBrowser = "NOT TESTED";
+    const save = () => fs.writeFileSync(file, JSON.stringify(s, null, 2));
+    save();
+    try {
+      const { cekBacaUlang } = await import("./review-ci/cek-integrasi.mjs");
+      s.evidenceReviewBrowser = await cekBacaUlang({
+        page, sessionId: 101, runId: nativeRunId, term: "slip gaji",
+      });
+      assert.equal(s.evidenceReviewBrowser.status, "PASS");
       s.parts.evidenceReviewBrowser = "PASS";
-      s.evidenceReviewBrowser = reviewBrowser;
-      fs.writeFileSync("ci-integration-summary.json", JSON.stringify(s, null, 2));
+    } catch (err) {
+      s.parts.evidenceReviewBrowser = "FAIL";
+      s.evidenceReviewBrowser = { status: "FAIL" };
+      throw err;
+    } finally {
+      save();
     }
 
     console.log("BROWSER_E2E_FULL_FLOW_PASS");
