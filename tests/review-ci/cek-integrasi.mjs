@@ -48,14 +48,14 @@ export async function cekAksesTinjauan({baseUrl,cookies,sessionId,runId,lines}){
 
 // Test fixture only. The app and all its authorization checks stay unchanged.
 // Only the ephemeral GitHub service on this branch may receive temporary test data.
-async function withTestGates(origin,report,readTwice){
+export async function withReviewGates(origin,report,task){
  const e=process.env;
  assert.ok(e.GITHUB_ACTIONS==='true'&&e.GITHUB_EVENT_NAME==='push'&&
    e.GITHUB_REF==='refs/heads/uji/fgd-integrasi'&&
    e.GITHUB_REPOSITORY?.toLowerCase()==='faizramadhni/tracker-kpi-sdm'&&
-   origin==='http://127.0.0.1:3001'&&e.MYSQL_HOST==='127.0.0.1'&&
+   ['http://127.0.0.1:3000','http://127.0.0.1:3001'].includes(origin)&&e.MYSQL_HOST==='127.0.0.1'&&
    e.MYSQL_PORT==='3306'&&e.MYSQL_DATABASE==='tracker_kpi_ci'&&
-   e.MYSQL_USER&&e.MYSQL_PASSWORD&&!e.DATABASE_URL&&!e.AI_API_KEY,'CI_FIXTURE_REFUSED');
+   e.MYSQL_USER&&e.MYSQL_PASSWORD&&!e.DATABASE_URL&&!e.MYSQL_URL&&!e.AI_API_KEY,'CI_FIXTURE_REFUSED');
  const {default:mysql}=await import('mysql2/promise');
  const db=await mysql.createConnection({host:'127.0.0.1',port:3306,database:'tracker_kpi_ci',
    user:e.MYSQL_USER,password:e.MYSQL_PASSWORD});
@@ -69,25 +69,56 @@ async function withTestGates(origin,report,readTwice){
    return rows.map(r=>({code:r.code,status:r.status}));
   };
   const before=await gates();
-  const pending=before.filter(r=>r.status==='BELUM').map(r=>r.code);
-  assert.ok(pending.length>0,'CI_GATES_ALREADY_MET_BUT_UI_LOCKED');
-  report.temporaryGates=pending;
+  assert.ok(before.every(g=>g.status==='BELUM'),'CI_EXPECT_FRESH_GATES');
+  report.temporaryGates=['C','D'];
   report.restored=false;
-  const change=async(from,to)=>{
-   const [r]=await db.query("UPDATE decision_gates SET status=? WHERE status=? AND code IN (?)",[to,from,pending]);
-   return r.affectedRows;
+  const set=async(c,d)=>{
+   const values=[c,d].map(v=>v?'TERPENUHI':'BELUM');
+   await db.execute("UPDATE decision_gates SET status=CASE code WHEN 'C' THEN ? ELSE ? END WHERE code IN ('C','D')",values);
+   assert.deepEqual((await gates()).map(g=>g.status),values,'CI_GATE_READBACK');
   };
-  const n=await change('BELUM','TERPENUHI');
-  try{
-   assert.equal(n,pending.length,'CI_GATE_CHANGE');
-   assert.ok((await gates()).every(r=>r.status==='TERPENUHI'),'CI_GATE_READBACK');
-   return await readTwice();
-  }finally{
-   await change('TERPENUHI','BELUM');
+  try{return await task(set)}
+  finally{
+   await set(false,false);
    assert.deepEqual(await gates(),before,'CI_GATE_RESTORE');
    report.restored=true;
   }
  }finally{await db.end()}
+}
+
+export async function verifyGateMatrix(baseUrl,cookies,sid,rid,set,report){
+ const base=local(baseUrl);
+ report.matrix={};report.requests=0;
+ for(const [c,d] of [[false,false],[false,true],[true,false],[true,true]]){
+  await set(c,d);
+  let received=0;
+  for(const role of ['ADMIN','SUPER_ADMIN','PIMPINAN','STAF_SDM','KOORDINATOR','VISITOR',null]){
+   const admin=role==='ADMIN'||role==='SUPER_ADMIN';
+   if(role)assert.ok(cookies[role]);
+   for(const list of [true,false]){
+    const tail=list?'list=1':'run_id='+rid;
+    const res=await fetch(base+'/api/fgd/evidence-review?session_id='+sid+'&'+tail,
+      {headers:role?{cookie:cookies[role]}:{},redirect:'error'});
+    const expected=!role?401:admin&&c?200:403;
+    assert.equal(res.status,expected,'CI_GATE_POLICY_'+Number(c)+Number(d)+'_'+String(role));
+    assert.match(res.headers.get('cache-control')||'',/no-store/i);
+    const j=await res.json();
+    if(expected!==200){
+     assert.ok(j.ok===false&&Object.keys(j).sort().join()==='code,ok');
+     assert.equal(j.code,!role?'NO_ACCESS':admin?'REVIEW_C_LOCKED':'FORBIDDEN');
+    }else{
+     assert.ok(j.ok===true);
+     if(list)assert.ok(!j.data&&j.runs.some(r=>r.sessionId===sid&&r.runId===rid));
+     else assert.ok(j.data.sessionId===sid&&j.data.rows.length>0);
+     received++;
+    }
+    report.requests++;
+   }
+  }
+  assert.equal(received,c?4:0);
+  report.matrix['C'+Number(c)+'D'+Number(d)]=received;
+ }
+ assert.equal(report.requests,56);
 }
 
 export async function cekBacaUlang({page,sessionId,runId,term}){
@@ -125,8 +156,12 @@ export async function cekBacaUlang({page,sessionId,runId,term}){
    report.buttonCount=await button.count();
    return body.fgdExecutionUnlocked;
   }
-  async function open(alreadySelected=false){
-   if(!alreadySelected)assert.equal(await selectSession(),true,'CI_GATES_STILL_LOCKED');
+  async function open(historyOnly=false){
+   assert.equal(await selectSession(),!historyOnly,'CI_EXECUTION_GATES');
+   await button.waitFor({state:'visible'});
+   report.buttonCount=await button.count();
+   assert.equal(report.buttonCount,1);
+   if(historyOnly)await page.getByTestId('review-history-only').waitFor({state:'visible'});
    phase='button';
    await button.click();
    phase='version';
@@ -153,23 +188,28 @@ export async function cekBacaUlang({page,sessionId,runId,term}){
    await search.fill('zzz-kata-uji-sengaja-tidak-ada-109');
    await panel.getByRole('button',{name:'Tampilkan semua segmen'}).click();
    await panel.locator('article').first().waitFor({state:'visible'});
-   report.reloads++;
+   if(historyOnly)report.historyOnlyRead=true;else report.reloads++;
    return {runId,key,seq,count:j.data.rows.length};
   }
-  const ready=await selectSession();
-  const twice=async()=>{
-   const a=await open(ready), b=await open();
-   assert.ok(a.key===b.key&&a.seq===b.seq&&a.count===b.count,'CI_VERSION_CHANGED');
-   return a.count;
-  };
-  if(!ready){
-   phase='locked-control';
-   await page.getByText('terkunci',{exact:true}).first().waitFor({state:'visible'});
+  async function expectBlocked(){
+   assert.equal(await selectSession(),false);
+   await page.getByTestId('review-c-locked').waitFor({state:'visible'});
    assert.equal(await button.count(),0,'CI_UNEXPECTED_REVIEW_BUTTON');
-   report.lockedControl=true;
-   phase='fixture';
   }
-  const count=ready?await twice():await withTestGates(origin,report,twice);
+  phase='fixture';
+  const count=await withReviewGates(origin,report,async set=>{
+   await expectBlocked();
+   await set(false,true);
+   await expectBlocked();
+   report.lockedControl=true;
+   report.dAloneBlocked=true;
+   await set(true,false);
+   const history=await open(true);
+   await set(true,true);
+   const a=await open(),b=await open();
+   assert.ok([history,b].every(v=>v.key===a.key&&v.seq===a.seq&&v.count===a.count),'CI_VERSION_CHANGED');
+   return a.count;
+  });
   phase='final';
   assert.equal(report.reloads,2);
   assert.equal(runs,0,'CI_REANALYSIS');

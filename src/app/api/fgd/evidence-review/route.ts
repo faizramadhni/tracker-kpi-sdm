@@ -16,7 +16,10 @@ function int(v:string|null){
 }
 const fields='r.id,r.session_id,r.version_number,r.transcript_id,r.transcript_version,s.is_simulation';
 const fromSql=' FROM fgd_analysis_runs r JOIN fgd_sessions s ON s.id=r.session_id ';
-const allowedSql=` WHERE r.session_id=? AND r.analysis_source='NATIVE' AND NOT EXISTS
+// Only historical access is covered here. Opening an existing version requires
+// the approved confidentiality protocol (C), independently of survey closure (D).
+const gateC="EXISTS (SELECT 1 FROM decision_gates g WHERE g.code='C' AND g.status='TERPENUHI')";
+const allowedSql=` WHERE r.session_id=? AND r.analysis_source='NATIVE' AND ${gateC} AND NOT EXISTS
  (SELECT 1 FROM fgd_session_exclusions e WHERE e.session_id=r.session_id AND e.user_id=?) `;
 export async function GET(req:NextRequest){
   try{
@@ -33,6 +36,9 @@ export async function GET(req:NextRequest){
     const actor={userId:user.userId,role:user.role,isExcluded:!!excluded};
     const gate=resolveEvidenceReviewAccess({actor,sessionId,snapshotMatchesRun:false});
     if(!gate.allowed)return fail(gate.status,gate.code);
+    const c=await queryAll<RowDataPacket>(
+      "SELECT code,status FROM decision_gates WHERE code='C'",[]);
+    if(c.length!==1||c[0].code!=='C'||c[0].status!=='TERPENUHI')return fail(403,'REVIEW_C_LOCKED');
     if(list){
       const rows=await queryAll<RowDataPacket & Omit<BoundRun,'input_fingerprint'>>(
         'SELECT '+fields+fromSql+allowedSql+' ORDER BY r.is_active DESC, r.version_number DESC,r.id DESC',

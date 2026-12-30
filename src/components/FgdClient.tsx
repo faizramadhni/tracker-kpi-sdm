@@ -2657,8 +2657,8 @@ export default function FgdClient({ user }: { user: ClientUser }) {
                 }}
               />
 
-              {activeThemeMode !== "ALL" && canEdit && unlocked && !loading && activeThemeSessionObj && (
-                <FgdReviewLoader canRead={canEdit && unlocked} key={activeThemeSessionObj.id} sessionId={activeThemeSessionObj.id} />
+              {activeThemeMode !== "ALL" && canEdit && !loading && activeThemeSessionObj && (
+                <FgdReviewLoader canRead={canEdit} executionUnlocked={unlocked} key={activeThemeSessionObj.id} sessionId={activeThemeSessionObj.id} />
               )}
 
               {activeThemeMode !== "ALL" && canEdit && unlocked && sessions.length > 0 && (

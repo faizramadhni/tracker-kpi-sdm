@@ -497,42 +497,55 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
     assert.ok(runId > 0, "Native analysis runId harus tersedia setelah POST");
 
     // Verify Evidence Review (Tinjauan Bukti SDM) live against real MySQL + 6 roles + anonymous
-    const { cekAksesTinjauan } = await import("../tests/review-ci/cek-integrasi.mjs");
-    let indexedRunId = runId;
-    const preCheck = await fetch(`${baseUrl}/api/fgd/evidence-review?session_id=101&run_id=${runId}`, {
-      headers: { Cookie: cookies.ADMIN },
-    });
-    if (preCheck.status === 409) {
-      // Legacy run from Part 1 (persisted without reviewSnapshot) must remain 409; create explicit draft
-      const draftRes = await fetch(`${baseUrl}/api/fgd/native-analysis`, {
-        method: "POST",
-        headers: postHdr(cookies.ADMIN),
-        body: JSON.stringify({ session_id: 101, replaceUnindexedRunId: runId }),
-      });
-      assert.equal(draftRes.status, 200, `Explicit draft failed: ${draftRes.status}`);
-      const draftJson = await draftRes.json();
-      indexedRunId = Number(draftJson.persistedRun?.runId || 0);
-      assert.ok(indexedRunId > 0 && indexedRunId !== runId, "Draft runId must differ from legacy runId");
-      const dupDraftRes = await fetch(`${baseUrl}/api/fgd/native-analysis`, {
-        method: "POST",
-        headers: postHdr(cookies.ADMIN),
-        body: JSON.stringify({ session_id: 101, replaceUnindexedRunId: runId }),
-      });
-      assert.equal(dupDraftRes.status, 409, "Duplicate replaceUnindexedRunId must return 409");
-      const stillLegacy = await fetch(`${baseUrl}/api/fgd/evidence-review?session_id=101&run_id=${runId}`, {
+    const { cekAksesTinjauan, withReviewGates, verifyGateMatrix } = await import("../tests/review-ci/cek-integrasi.mjs");
+    const gateChecks = { restored:false };
+    summary.parts.evidenceGateC = "FAIL";
+    summary.evidenceGateC = gateChecks;
+    flushD2();
+    const reviewAccess = await withReviewGates(baseUrl, gateChecks, async (setGates) => {
+      await setGates(true, true);
+      let indexedRunId = runId;
+      const preCheck = await fetch(`${baseUrl}/api/fgd/evidence-review?session_id=101&run_id=${runId}`, {
         headers: { Cookie: cookies.ADMIN },
       });
-      assert.equal(stillLegacy.status, 409, "Legacy unindexed run must stay 409");
-    }
-    const reviewAccess = await cekAksesTinjauan({
-      baseUrl,
-      cookies,
-      sessionId: 101,
-      runId: indexedRunId,
-      lines: ["Gaji pokok belum sesuai beban kerja.", "Usul evaluasi slip gaji."],
+      if (preCheck.status === 409) {
+        // Legacy run from Part 1 (persisted without reviewSnapshot) must remain 409; create explicit draft
+        const draftRes = await fetch(`${baseUrl}/api/fgd/native-analysis`, {
+          method: "POST",
+          headers: postHdr(cookies.ADMIN),
+          body: JSON.stringify({ session_id: 101, replaceUnindexedRunId: runId }),
+        });
+        assert.equal(draftRes.status, 200, `Explicit draft failed: ${draftRes.status}`);
+        const draftJson = await draftRes.json();
+        indexedRunId = Number(draftJson.persistedRun?.runId || 0);
+        assert.ok(indexedRunId > 0 && indexedRunId !== runId, "Draft runId must differ from legacy runId");
+        const dupDraftRes = await fetch(`${baseUrl}/api/fgd/native-analysis`, {
+          method: "POST",
+          headers: postHdr(cookies.ADMIN),
+          body: JSON.stringify({ session_id: 101, replaceUnindexedRunId: runId }),
+        });
+        assert.equal(dupDraftRes.status, 409, "Duplicate replaceUnindexedRunId must return 409");
+        const stillLegacy = await fetch(`${baseUrl}/api/fgd/evidence-review?session_id=101&run_id=${runId}`, {
+          headers: { Cookie: cookies.ADMIN },
+        });
+        assert.equal(stillLegacy.status, 409, "Legacy unindexed run must stay 409");
+      }
+      const reviewAccess = await cekAksesTinjauan({
+        baseUrl,
+        cookies,
+        sessionId: 101,
+        runId: indexedRunId,
+        lines: ["Gaji pokok belum sesuai beban kerja.", "Usul evaluasi slip gaji."],
+      });
+      await verifyGateMatrix(baseUrl, cookies, 101, indexedRunId, setGates, gateChecks);
+      return reviewAccess;
     });
+    assert.ok(gateChecks.restored);
+    gateChecks.status = "PASS";
+    summary.parts.evidenceGateC = "PASS";
     summary.evidenceReview = reviewAccess;
     summary.parts.evidenceReviewLive = "PASS";
+    flushD2();
 
     // PIMPINAN can ratify via PATCH, KOORDINATOR/STAF_SDM/VISITOR get 403
     const ratifyBody = JSON.stringify({ action: "RATIFY_RUN", run_id: runId, ratification_status: "DISAHKAN" });
@@ -833,6 +846,14 @@ Module._resolveFilename = function (req, parent, isMain, opts) {
   } finally {
     serverProc.kill("SIGKILL");
   }
+
+  // Separate full baseline rehearsal. Retain the earlier 5cfc133 and item tests.
+  summary.parts.upgradeDirectB14 = "FAIL";
+  flushD2();
+  const { upgradeDirectB14 } = await import("../tests/review-ci/upgrade-b14.mjs");
+  summary.upgradeDirectB14 = await upgradeDirectB14({outDist,preloadPath,commit});
+  assert.equal(summary.upgradeDirectB14.status,"PASS");
+  summary.parts.upgradeDirectB14 = "PASS";
 
   fs.writeFileSync("ci-integration-summary.json", JSON.stringify(summary, null, 2));
   console.log("CI_INTEGRATION_SUMMARY:", JSON.stringify(summary));

@@ -6,7 +6,7 @@ import type {ReviewData} from '../lib/fgd-review';
 import FgdEvidenceReview from './FgdEvidenceReview';
 
 function useReviewUrl(url:string){
-  const [s,set]=useState<{url:string;runs?:ReviewSelection[];data?:ReviewData;msg?:string}|null>(null);
+  const [s,set]=useState<{url:string;runs?:ReviewSelection[];data?:ReviewData;msg?:string;locked?:boolean}|null>(null);
   useEffect(()=>{
     const ac=new AbortController();
     const msg='Tinjauan belum dapat dibuka. Periksa akses dan pilihan versi.';
@@ -14,6 +14,10 @@ function useReviewUrl(url:string){
       const b=await res.json();
       if(ac.signal.aborted)return;
       if(!res.ok||b?.ok!==true) {
+        if(res.status===403&&b?.code==='REVIEW_C_LOCKED'){
+          set({url,locked:true,msg:'Tinjauan bukti terkunci sampai Gerbang C (protokol kerahasiaan) terpenuhi.'});
+          return;
+        }
         set({url,msg:res.status===409?'Bukti per segmen belum tersimpan pada versi ini.':
           res.status===422?'Sumber dan versi bukti tidak cocok. Data tidak ditampilkan.':msg});
         return;
@@ -37,12 +41,8 @@ function Selected({run,canRead}:{run:ReviewSelection;canRead:boolean}){
     transcriptId={run.transcriptId} transcriptVersion={run.transcriptVersion} canRead={canRead} loading={false}/>;
 }
 
-function RunList({sessionId,canRead}:{sessionId:number;canRead:boolean}){
-  const s=useReviewUrl('/api/fgd/evidence-review?session_id='+sessionId+'&list=1');
+function RunList({items,canRead}:{items:ReviewSelection[];canRead:boolean}){
   const [key,choose]=useState('');
-  if(!s)return <p role="status">Memuat versi analisis…</p>;
-  if(s.msg)return <p role="status">{s.msg}</p>;
-  const items=(Array.isArray(s.runs)?s.runs:[]).filter(r=>r.sessionId===sessionId);
   if(!items.length)return <p>Belum ada analisis Native untuk sesi ini.</p>;
   const run=items.find(r=>r.runKey===key);
   return <div>
@@ -54,21 +54,36 @@ function RunList({sessionId,canRead}:{sessionId:number;canRead:boolean}){
         </option>)}
       </select>
     </label>
-    {run&&canRead&&<Selected key={run.runKey} run={run} canRead={canRead}/>}
+    {run&&<Selected key={run.runKey} run={run} canRead={canRead}/>}
   </div>;
 }
 
-export default function FgdReviewLoader({sessionId,canRead}:{sessionId:number;canRead:boolean}){
+type LoaderProps={sessionId:number;canRead:boolean;executionUnlocked:boolean};
+export default function FgdReviewLoader(p:LoaderProps){
+  if(!p.canRead)return null;
+  return <ReviewEntry key={p.sessionId} {...p}/>;
+}
+
+function ReviewEntry({sessionId,canRead,executionUnlocked}:LoaderProps){
   const [open,toggle]=useState(false), [epoch,bump]=useState(0);
   const button='rounded-md border px-3 py-1.5 text-sm';
-  if(!canRead)return null;
+  // Only version metadata is loaded up front. Detail is requested on selection.
+  const s=useReviewUrl('/api/fgd/evidence-review?session_id='+sessionId+'&list=1&refresh='+epoch);
+  if(!s)return <p role="status">Memeriksa akses tinjauan…</p>;
+  if(s.msg||!Array.isArray(s.runs))return <p role="status" data-testid={s.locked?'review-c-locked':undefined}>
+    {s.msg||'Daftar versi belum tersedia.'}
+  </p>;
+  const items=s.runs.filter(r=>r.sessionId===sessionId);
   return <section className="ui-card p-4 space-y-3 text-sm">
     <h3 className="font-semibold">Tinjauan Bukti SDM</h3>
-    <p>Periksa transkrip satu versi. Membaca di sini tidak mengubah suara peserta atau status pengesahan.</p>
-    <button type="button" className={button} aria-expanded={open} onClick={()=>toggle(!open)}>
+    {!executionUnlocked&&<p data-testid="review-history-only">
+      Gerbang C terpenuhi. Bukti yang tersimpan dapat dibaca tanpa menunggu penutupan survei (Gerbang D).
+    </p>}
+    <p>Panel ini hanya untuk membaca. Membuka versi tidak menjalankan analisis ulang atau mengubah pengesahan.</p>
+    <button type="button" className={button} aria-expanded={open} onClick={()=>{if(!open)bump(n=>n+1);toggle(!open)}}>
       {open?'Tutup tinjauan':'Buka Tinjauan Bukti'}
     </button>
     {open&&<button type="button" className={button} onClick={()=>bump(n=>n+1)}>Muat ulang daftar</button>}
-    {open&&<RunList key={sessionId+'-'+epoch} sessionId={sessionId} canRead={canRead}/>}
+    {open&&<RunList key={sessionId+'-'+epoch} items={items} canRead={canRead}/>}
   </section>;
 }
